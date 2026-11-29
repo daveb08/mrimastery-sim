@@ -399,3 +399,28 @@ test("DWI is single-shot: one image takes TR x NEX, whatever the matrix", () => 
   assert.equal(P.calcScanTime(5000, 256, 1, 2, "DWI"), 10);
   assert.equal(P.computeModel(P.defaultParams("FSE", "3.0T", "DWI b1000")).scanSec, 10);
 });
+
+test("3-D MPRAGE is measured against the same reference as 2-D: voxel volume over the 2-D reference voxel, noise averaged over every partition", () => {
+  const p = P.defaultParams("FSE", "3.0T", "MPRAGE 3D T1"), m = P.computeModel(p);
+  assert.equal(p.seq, "MPRAGE");
+  const gre = P.computeModel({ ...P.defaultParams("GRE", "3.0T"), BW: p.BW, NEX: p.NEX, phaseMatrix: p.phaseMatrix });
+  near(m.volScale, m.voxelVol / P.REF_VOXEL_VOL, 1e-12, 0, "volume scale");
+  near(m.noiseFloor, gre.noiseFloor / Math.sqrt(p.nPartitions), 1e-12, 0, "noise floor");
+  // a 1 mm slice of a 2-D scan with 176 averages has the same voxel and the same number of read-outs per voxel
+  const same = P.computeModel({ ...P.defaultParams("GRE", "3.0T"), BW: p.BW, phaseMatrix: p.phaseMatrix, fovRead: p.fovRead,
+    fovPhase: p.fovPhase, freqMatrix: p.freqMatrix, sliceMm: 1, NEX: 176 });
+  near(m.volScale / m.noiseFloor, same.volScale / same.noiseFloor, 1e-12, 0, "SNR per unit signal");
+  assert.ok(m.snrs.WM > 5 && m.snrs.WM < 9, `WM SNR ${m.snrs.WM}`);
+});
+
+test("CSF T2 follows the measured 3 T and 7 T values and fat T2 barely changes with field", () => {
+  assert.equal(P.tissuesAt("3.0T").CSF.T2, 2000);
+  assert.equal(P.tissuesAt("7.0T").CSF.T2, 1050); // Spijkerman et al., MAGMA 2018
+  const high = ["3.0T", "4.7T", "7.0T", "9.4T", "11.7T"];
+  for (let i = 1; i < high.length; i++) {
+    const a = P.tissuesAt(high[i - 1]), b = P.tissuesAt(high[i]);
+    assert.ok(b.CSF.T2 < a.CSF.T2 && b.CSF.T2 >= 600, `${high[i]} CSF T2`);
+    assert.ok(b.CSF.T2s < b.CSF.T2, `${high[i]} CSF T2* below T2`);
+    assert.ok(b.Fat.T2 <= a.Fat.T2 && b.Fat.T2 >= 50, `${high[i]} fat T2`);
+  }
+});

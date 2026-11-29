@@ -199,17 +199,16 @@ export function computeModel(p, { scanFactor = 1, crossTalk = null } = {}) {
   for (const name of TISSUE_NAMES) baseSignals[name] = tissueSignal(seq, p, tissues[name], name === "Fat");
   if (crossTalk) for (const name of TISSUE_NAMES) baseSignals[name] *= crossTalk[name];
   const sliceForVol = is3d ? MPRAGE_SLAB_MM / p.nPartitions : p.sliceMm;
-  const refSlice = is3d ? MPRAGE_SLAB_MM / MPRAGE_NPART_DEFAULT : 5.0;
-  const refVox = (240.0 / 256.0) ** 2 * refSlice;
   const voxelVol = (p.fovRead / p.freqMatrix) * (p.fovPhase / p.phaseMatrix) * sliceForVol;
-  const volScale = voxelVol / refVox;
+  const volScale = voxelVol / REF_VOXEL_VOL; // 2-D and 3-D share the reference voxel (0.94 x 0.94 x 5 mm)
   const signals = {};
   for (const name of TISSUE_NAMES) signals[name] = baseSignals[name] * volScale * Math.sqrt(p.pfFraction);
 
   // Step 2: noise depends on bandwidth, field strength and how many read-outs are averaged into the image: NEX times the
   // phase-encode lines (times the partitions in 3-D). The frequency matrix does not enter: at a fixed bandwidth per pixel the
-  // read-out lasts the same time. So SNR goes as voxel volume x sqrt(NEX x lines / bandwidth).
-  const lines = (p.phaseMatrix / LINES_REF) * (is3d ? p.nPartitions / MPRAGE_NPART_DEFAULT : 1);
+  // read-out lasts the same time. So SNR goes as voxel volume x sqrt(NEX x lines x partitions / bandwidth), with one
+  // reference for 2-D and 3-D: a 3-D scan gains sqrt(partitions) over a single 2-D slice and loses by its thinner voxel.
+  const lines = (p.phaseMatrix / LINES_REF) * (is3d ? p.nPartitions : 1);
   const noiseFloor = (NOISE_REF / FIELD_SNR_SCALE[p.field]) * Math.sqrt(p.BW / BW_REF) / Math.sqrt((p.NEX / NEX_REF) * lines);
 
   // Step 3: SNR = Signal / Noise, no other dependencies.

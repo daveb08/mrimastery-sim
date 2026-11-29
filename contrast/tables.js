@@ -5,6 +5,11 @@
 //    7 T values and the 1.5 T row the 3 T values). 4.7, 9.4 and 11.7 T are filled in with R2* linear in field strength.
 //  - Protocol presets use a 240 mm field of view (was 400 mm). The STIR preset has no TI and no fat saturation: physics.js
 //    sets its TI to the fat null for the field.
+// Changes made 2026-11-29 (provisional: to be checked against the papers' own tables):
+//  - CSF T2 at 7 T is 1050 ms (was 350): Spijkerman et al., MAGMA 2018;31:415 (ventricles; 2.03 s at 3 T). 4.7 T (1500) is
+//    interpolated; 9.4 T (800) and 11.7 T (650) are extrapolated, not measured.
+//  - Fat T2 falls only from 60 ms at 3 T to 50 ms at 11.7 T (was 60 to 22): subcutaneous fat T2 was measured nearly
+//    unchanged between 3 T and 7 T (about 48 and 46 ms in the knee).
 // Base tissue properties (PD, ADC, colour), the per-field-strength T1/T2/T2*, SNR scaling,
 // maximum TR per field, and the teaching protocol presets.
 
@@ -167,12 +172,12 @@ export const FIELD_STRENGTH_TISSUES = {
     },
     "CSF": {
       "T1": 4500,
-      "T2": 400,
+      "T2": 1500,
       "T2s": 319
     },
     "Fat": {
       "T1": 400,
-      "T2": 40,
+      "T2": 58,
       "T2s": 11
     }
   },
@@ -189,12 +194,12 @@ export const FIELD_STRENGTH_TISSUES = {
     },
     "CSF": {
       "T1": 4500,
-      "T2": 350,
+      "T2": 1050,
       "T2s": 214
     },
     "Fat": {
       "T1": 500,
-      "T2": 35,
+      "T2": 55,
       "T2s": 7
     }
   },
@@ -211,12 +216,12 @@ export const FIELD_STRENGTH_TISSUES = {
     },
     "CSF": {
       "T1": 4500,
-      "T2": 300,
+      "T2": 800,
       "T2s": 160
     },
     "Fat": {
       "T1": 550,
-      "T2": 28,
+      "T2": 52,
       "T2s": 5
     }
   },
@@ -233,12 +238,12 @@ export const FIELD_STRENGTH_TISSUES = {
     },
     "CSF": {
       "T1": 4500,
-      "T2": 250,
+      "T2": 650,
       "T2s": 128
     },
     "Fat": {
       "T1": 600,
-      "T2": 22,
+      "T2": 50,
       "T2s": 4
     }
   }
