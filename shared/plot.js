@@ -70,7 +70,22 @@ export function draw(id, traces, lay, cfg = config) {
   const s = textScale();
   const result = Plotly.react(el, scaleFonts(traces, s), withLiveCameras(el, scaleFonts(lay, s)), { ...cfg, scrollZoom: el.classList.contains("plot-active") });
   wireScrollZoom(el);
+  wireCameraSave(el);
   return result;
+}
+
+// Plotly's 3D scene saves a rotated or zoomed camera into the layout object it was created with. draw() hands Plotly a
+// new layout object on every redraw, so those saves land in an object nothing reads, and Plotly's next own redraw (a
+// modebar tool change, say) snaps the view back to the camera in the current layout. So after each 3D interaction
+// (Plotly emits plotly_relayout at the end of a drag or wheel zoom), save the camera into the current layout too.
+function wireCameraSave(el) {
+  if (el.dataset.cameraWired || !el.on) return;
+  el.dataset.cameraWired = "1";
+  el.on("plotly_relayout", () => {
+    for (const [key, scene] of Object.entries(el._fullLayout ?? {})) {
+      if (/^scene\d*$/.test(key) && scene?._scene?.saveLayout) scene._scene.saveLayout(el.layout);
+    }
+  });
 }
 
 // ---- click to enable scroll-wheel zoom ----

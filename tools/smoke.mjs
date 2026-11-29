@@ -374,6 +374,25 @@ const PAGES = [
       for (const v of [0, 40, 200, 400, 900]) { t.value = v; t.dispatchEvent(new Event("input")); widths.push(t.getBoundingClientRect().width); }
       t.value = 0; t.dispatchEvent(new Event("input"));
       return Math.max(...widths) - Math.min(...widths) < 1; })()`],
+    ["expect", "the 3D view keeps its orientation when the tool changes from orbital rotation to pan", `(async () => {
+      const el = document.getElementById("scene"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const eye = () => { const e = el._fullLayout.scene._scene.getCamera().eye; return [e.x, e.y, e.z]; };
+      const tool = async (v) => { const b = el.querySelector('.modebar-btn[data-attr="scene.dragmode"][data-val="' + v + '"]');
+        b.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); b.click(); await wait(400); };
+      const start = eye();
+      await tool("orbit");
+      const cv = el._fullLayout.scene._scene.glplot.canvas, r = cv.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const ev = (t, dx, dy, b) => cv.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy, buttons: b, view: window }));
+      ev("mousedown", 0, 0, 1);
+      for (let k = 1; k <= 10; k++) { ev("mousemove", k * 12, k * 6, 1); await wait(30); }
+      ev("mouseup", 120, 60, 0); await wait(600);
+      const turned = eye();
+      if (Math.hypot(...turned.map((v, i) => v - start[i])) < 0.3) return "the drag did not turn the view";
+      await tool("pan");
+      const after = eye(), moved = Math.hypot(...after.map((v, i) => v - turned[i]));
+      await tool("turntable");
+      return moved < 0.05 || "the view moved by " + moved.toFixed(2) + " when the tool changed"; })()`],
     ["nowebgl"], ["expect", "with WebGL off, the 3D panel says so and the signal plots still draw", NO_WEBGL_OK(["scene"])],
     ["click", "play"], ["wait", 1000], ["click", "play"],
     ["expect", "with WebGL off, playback still moves the time readout", `!document.getElementById("readout").textContent.startsWith("0.00 ms")`],
