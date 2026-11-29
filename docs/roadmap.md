@@ -108,3 +108,14 @@ artifacts).
     fat comes from in the head phantom (the Colin27 labels may not include fat); whether fat needs a multi-peak spectrum or
     one peak is enough for teaching; and whether a B0 field map is simulated so students see the failure of two-point
     Dixon.
+- **Digital liver phantom** — added 2026-11-29; not designed. A body-section phantom for the Dixon and IDEAL sequences
+  (see that entry), used like the head phantom: the anatomy is stored as tissue labels and the simulator generates the
+  signal, so no contrast is baked in. Two ways to get the anatomy, to decide between when planning starts:
+  - **Procedural** (labels as a function of position, like the generated head phantom): liver, spleen, kidneys, vessels,
+    stomach and bowel, muscle, subcutaneous and visceral fat, with a fat-fraction map (so fatty liver can be switched
+    on), a B0 field map and R2* per tissue. Always licence-free, works at any slice and resolution.
+  - **Real anatomy** from a segmentation set under CC BY (TotalSegmentator MRI or AMOS), as Colin27 is used for the head.
+    Both still need checking: whether liver is labelled, which sequences they hold, and the licence text itself.
+  - **Data search, 2026-11-29:** the free liver MRI sets found so far either restrict modification or commercial use, or
+    state no licence, so none is cleared for use. Nothing was downloaded. Never commit downloaded data without the owner
+    confirming its licence (the BrainWeb rule).
