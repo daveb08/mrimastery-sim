@@ -91,3 +91,20 @@ artifacts).
   `shared/plot.js` (it redraws with `Plotly.react` and re-applies the live camera through `withLiveCameras`) and the
   `uirevision` settings on the Bloch scene (`bloch/ui.js`); switching tools changes the drag mode, which may trigger a
   redraw that drops the camera. Fix with a page check that rotates the view, switches tool and compares the camera.
+- **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29; not designed. The owner wants these as pulse
+  sequences, in this order:
+  1. **Basic (two-point) Dixon:** an in-phase and an opposed-phase echo. Water and fat precess at slightly different
+     frequencies (about 3.5 ppm apart: roughly 220 Hz at 1.5 T, 440 Hz at 3 T), so at some TEs they add and at others they
+     cancel. Water ≈ (in-phase + opposed-phase) / 2 and fat ≈ (in-phase − opposed-phase) / 2, giving water-only and
+     fat-only images. Teaching points: why the TEs depend on field strength, and what goes wrong when B0 is not uniform.
+  2. **IDEAL and the general multi-echo (six-point) Dixon chemical-shift sequence:** the modern version. It acquires
+     several echoes at unequal spacings and fits water, fat and the B0 field map together by least squares, so
+     off-resonance no longer breaks the separation. The owner's wording: "IDEAL, or a general 6-pt Dixon chemical shift
+     sequence". Six echoes also allow a fat-fraction map and R2* correction. Vendor names to confirm before writing any
+     page text: GE IDEAL / IDEAL-IQ, Philips mDIXON, Siemens Dixon (VIBE and quantitative variants).
+  - What the simulators already have: a fat tissue and fat suppression in the contrast simulator (`contrast/physics.js`),
+    event-list sequences and echo-train timing in `shared/sequence.js`, and the Fourier and sampling pages.
+  - Open questions for when planning starts: which page it belongs on (contrast simulator or k-space explorer); where
+    fat comes from in the head phantom (the Colin27 labels may not include fat); whether fat needs a multi-peak spectrum or
+    one peak is enough for teaching; and whether a B0 field map is simulated so students see the failure of two-point
+    Dixon.
