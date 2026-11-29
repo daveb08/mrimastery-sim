@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Coils in MRI: Transmit vs Receive, Explained | MRI Physics Bench</title>
+<meta name="description" content="How MRI RF coils work: transmit vs receive coils, the body coil and local arrays, why the signal is detected by induction rather than radio waves, and how to prevent RF burns. With free interactive simulators.">
+<link rel="canonical" href="https://mriphysicsbench.com/explainers/rf-coils/">
+<meta name="author" content="David Bennett, PhD">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="RF Coils in MRI: Transmit vs Receive, Explained | MRI Physics Bench">
+<meta property="og:description" content="How MRI RF coils work: transmit vs receive coils, the body coil and local arrays, why the signal is detected by induction rather than radio waves, and how to prevent RF burns. With free interactive simulators.">
+<meta property="og:url" content="https://mriphysicsbench.com/explainers/rf-coils/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "RF Coils in MRI: Transmit vs Receive, Explained", "description": "How MRI RF coils work: transmit vs receive coils, the body coil and local arrays, why the signal is detected by induction rather than radio waves, and how to prevent RF burns. With free interactive simulators.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "mainEntityOfPage": "https://mriphysicsbench.com/explainers/rf-coils/", "image": "https://mriphysicsbench.com/shared/og-image.png", "author": {"@type": "Person", "name": "David Bennett", "honorificSuffix": "PhD", "url": "https://davidbennettphd.com"}, "publisher": {"@type": "Organization", "name": "MRI Physics Bench", "url": "https://mriphysicsbench.com/"}, "about": ["MRI RF coil", "Transmit coil", "Receive coil", "Faraday induction", "RF burns"]}</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; background: #fff; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d5dbe3; }
+  h3 { font-size: 1rem; margin: 14px 0 2px; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 22px; margin: 4px 0; }
+  .sub { color: #5a6675; margin: 0 0 12px; }
+  .note { background: #fff6e0; border: 1px solid #e8c875; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .tip { color: #38506b; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid #e3e8ee; }
+  th { background: #f2f5f9; }
+  td:first-child { font-weight: 600; }
+  a { color: #1456a8; }
+  @media print { main { padding: 0; } h2 { break-after: avoid; } tr, .note { break-inside: avoid; } }
+  .site-foot { max-width: 760px; margin: 0 auto; padding: 14px 20px 28px; border-top: 1px solid #d5dbe3; color: #5a6675; font-size: .85rem; }
+  @media print { .site-foot { padding: 8px 0 0; } }
+  .formula { font: 1.05rem/1.6 "Cambria Math", "STIX Two Math", Georgia, serif; background: #f6f8fb; border-left: 3px solid #4D8DFF; padding: 8px 14px; margin: 10px 0; }
+  .try { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .short { font-size: 1.02rem; }
+  .crumb { font-size: .85rem; color: #5a6675; margin: 0 0 8px; }
+  .alist { list-style: none; padding: 0; }
+  .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
+  .alist a { font-weight: 600; font-size: 1.05rem; }
+</style>
+<link rel="stylesheet" href="../../shared/brand.css">
+</head>
+<body>
+<header class="site-top"><div class="site-top-in">
+  <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+  <nav aria-label="Site">
+    <a href="../../#modules">All simulators</a>
+    <a class="site-opt" href="../../guide/">Quick guide</a>
+    <a class="site-opt" href="../../explainers/">Explainers</a>
+    <a class="site-opt" href="https://davidbennettphd.com">davidbennettphd.com</a>
+    <a class="site-pill" href="../../#tour">Take the tour</a>
+  </nav>
+</div></header>
+<main>
+  <p class="crumb"><a href="../">Explainers</a></p>
+  <h1>RF Coils in MRI: Transmit vs Receive, Explained</h1>
+  <p class="sub">David Bennett, PhD &middot; November 28, 2026</p>
+
+  <p>Every MRI exam needs an RF coil to do two jobs: send energy into the patient, and pick up the signal that comes back. Sometimes that&#39;s the same coil, often it isn&#39;t. This explainer covers the difference, why it matters for image quality, and why the coils deserve respect from a safety point of view.</p>
+  <p class="short"><strong>The short version:</strong> the <em>transmit</em> coil tips the magnetization with a pulse of RF energy at the Larmor frequency. The <em>receive</em> coil detects the signal afterward, by induction. Transmit is usually done by the big body coil built into the scanner. Receive is usually done by a local coil placed close to the anatomy, because closer means more signal.</p>
+
+  <h2>What an RF coil does</h2>
+  <p>An RF coil is a loop (or a set of loops) of conductor (usually copper), tuned to one frequency: the Larmor frequency of hydrogen at the scanner&#39;s field strength. That&#39;s about 64 MHz at 1.5 T and about 128 MHz at 3 T.</p>
+  <p><strong>Analogy 1: tuning a radio.</strong> A radio picks out one station by being tuned to its frequency and ignoring the rest. An RF coil is tuned the same way, using special electronic device components called capacitors, so it works efficiently at the Larmor frequency and nowhere else. That&#39;s why a 1.5 T coil won&#39;t work on a 3 T scanner: it&#39;s tuned to the wrong station.</p>
+  <p>That&#39;s where the radio analogy ends, though. As you&#39;ll see below, the coil doesn&#39;t <em>listen</em> to a radio broadcast from the patient.</p>
+
+  <h2>Transmit coils: tipping the magnetization</h2>
+  <p>To get a signal, the scanner first has to tip the patient&#39;s net magnetization away from the main field (B0). The transmit coil does this by carrying a strong, but briefly applied, electrical current oscillating at the Larmor frequency. That oscillating current creates a small magnetic field that rotates at the Larmor frequency, called <strong>B1</strong>. Because B1 rotates in step with the precessing protons, a field of a few microtesla, more than 100,000 times weaker than B0, can tip the magnetization by 90&deg; in about a millisecond (pushing a child on a swing works the same way: small pushes, perfectly timed, can lead to large swings!).</p>
+  <p>In most exams the transmitter is the <strong>body coil</strong>, built into the scanner bore behind the covers. You never see it, but it&#39;s there in every exam. It&#39;s large, so it produces a fairly even B1 over a big volume, which is what you want when you&#39;re trying to give every part of the anatomy the same flip angle.</p>
+  <p>The transmit side is also where the power is. The RF energy that tips the magnetization is partly absorbed by the patient as heat, which is why the scanner tracks SAR (specific absorption rate), and why the safety section below matters.</p>
+
+  <h2>Receive coils: detecting the signal by induction</h2>
+  <p>After the pulse, the tipped magnetization precesses around B0 at the Larmor frequency. Picture it as a tiny bar magnet spinning about 64 million times a second (at 1.5 T). A spinning magnet near a loop of wire changes the magnetic flux through the loop, and by Faraday&#39;s law of induction a changing flux induces a voltage in the wire. That voltage is the MR signal.</p>
+  <div class="try"><strong>Try it:</strong> open the <a href="../../bloch/" target="_blank" rel="noopener">Bloch simulator</a>, choose the <strong>Pulse, then free precession</strong> experiment, switch the view to <strong>Lab frame</strong>, and press <strong>Play</strong> to watch the magnetization tip over and then precess around B0. That precessing magnetization is what the receive coil detects.</div>
+  <p><strong>Analogy 2: an electric guitar pickup.</strong> Under the strings of an electric guitar sits a pickup: a coil of wire around a magnet. When a steel string vibrates, it changes the magnetic flux through the coil and induces a small voltage, which the amplifier turns into sound. Nothing is broadcast through the air. The string is simply close to the coil. A receive coil works the same way, with the patient&#39;s precessing magnetization (in a certain tissue or tissues) playing the part of the string.</p>
+  <p>This is also why <strong>closer is better</strong>. The induced signal falls off quickly with distance, so a coil placed right on the anatomy picks up far more signal than the body coil in the bore wall. Most exams, therefore, receive with a <strong>local coil</strong>:</p>
+  <ul>
+    <li><strong>Head coil</strong> for brain imaging</li>
+    <li><strong>Knee coil</strong> wrapped around the joint</li>
+    <li><strong>Spine array</strong> built into the table under the patient</li>
+    <li><strong>Abdomen (body) array</strong> laid over the patient&#39;s abdomen and pelvis, working with the spine array underneath</li>
+  </ul>
+  <p>The arrays are made of many small loops (channels), each sensitive to the tissue just beneath it. Small loops pick up less noise from the rest of the body, and the scanner combines their signals into one image.</p>
+
+  <h2>Transmit/receive coils: one coil, both jobs</h2>
+  <p>Some local coils do both jobs. A <strong>transmit/receive (T/R) coil</strong>, such as some knee and head coils, sends the RF pulse and then switches to receiving the signal. Because only the anatomy inside the coil is exposed to RF, a T/R coil deposits less energy elsewhere in the body. The trade-off is coverage: it can only image what fits inside it.</p>
+  <p>When you select a coil on the scanner, you are really choosing who transmits and who receives:</p>
+  <table>
+    <thead><tr><th>Setup</th><th>Transmits</th><th>Receives</th><th>Typical example</th></tr></thead>
+    <tbody>
+      <tr><td>Body coil + local receive coil</td><td>Body coil</td><td>Local coil or array</td><td>Brain, spine, abdomen, most routine exams</td></tr>
+      <tr><td>Transmit/receive coil</td><td>Local coil</td><td>Same local coil</td><td>Some knee and head coils</td></tr>
+      <tr><td>Body coil alone</td><td>Body coil</td><td>Body coil</td><td>When no local coil fits; lower signal</td></tr>
+    </tbody>
+  </table>
+
+  <h2>A common misconception: &quot;the coil listens for radio waves&quot;</h2>
+  <p>Textbooks often say the patient &quot;emits a radio wave&quot; that the coil &quot;hears.&quot; It&#39;s an easy picture, but it isn&#39;t what happens. The signal is not a radio wave travelling through the air to an antenna. It is induced in the receive coil by the changing magnetic field of the precessing magnetization right next to it, the guitar-pickup picture above. The physicist David Hoult, one of the founders of modern MRI coil design, has written about this misunderstanding for decades. He showed that at clinical field strengths, radio waves make no significant contribution to the detected signal [1].</p>
+  <p>The frequency is in the radio band, which is why we call them RF coils. But the receive coil works by induction, not by tuning in to a broadcast.</p>
+
+  <h2>Try it in the Coil simulator</h2>
+  <div class="try"><strong>Try it:</strong> the <a href="../../coil/" target="_blank" rel="noopener">Coil simulator</a> draws the magnetic field a coil makes when current flows through it: the B1 field a transmit coil uses to tip the magnetization.
+    <ol>
+      <li>Choose <strong>Single circular loop</strong>. This is a simple surface coil. Notice that the field is strongest right next to the wire and fades quickly with distance. A small surface coil only reaches the tissue near it.</li>
+      <li>Increase the <strong>Radius</strong>. A bigger loop reaches deeper, but the field at the center gets weaker. Bigger coils cover more anatomy with less signal from any one spot.</li>
+      <li>Switch to <strong>Coaxial pair</strong> and leave <strong>Separation d / R</strong> at 1, the default. The field between the two loops becomes much more even. Volume coils, like the body coil and a head coil, use the same idea to give uniform coverage.</li>
+      <li>Open the <strong>RF excitation</strong> tab. It turns the coil&#39;s field into a flip-angle map. Where the field is uneven, so is the flip angle, which is one reason uniform transmit coils matter.</li>
+    </ol>
+  </div>
+
+  <h2>RF burns: why coils and cables need care</h2>
+  <p>The same RF energy that tips the magnetization can also induce currents in anything conductive inside the scanner: coil cables, monitoring leads, and the patient&#39;s own body. Where those currents are concentrated, tissue heats up. According to the FDA, second-degree burns are the most commonly reported MRI safety problem [2].</p>
+  <p>Most of these burns are preventable with a few habits:</p>
+  <ol>
+    <li><strong>No loops.</strong> Never let a coil cable or monitoring lead form a loop, and route cables out of the bore in a straight line. A loop of wire in the RF field picks up current by the same induction that makes the receive coil work, and that current heats it [3].</li>
+    <li><strong>Pad between the patient and anything that conducts.</strong> Use the manufacturer&#39;s insulating pads, at least 1 cm thick (a sheet is not enough), between the patient&#39;s skin and coil cables, leads, the transmit coil, and the bore wall [4].</li>
+    <li><strong>No skin-to-skin loops.</strong> Position the patient so that hands don&#39;t touch the hips and arms and legs aren&#39;t crossed. Put pads between the thighs or wherever skin might touch skin. A closed loop of skin is a conductive loop too [3, 4].</li>
+    <li><strong>Check the coil and its connections.</strong> Before every exam, make sure the coil cable is in good condition and firmly plugged in. A damaged cable or a loose connection can heat up, and it can also cost you signal.</li>
+  </ol>
+  <p>The first three rules come straight from FDA guidance and published safety reviews for technologists [2&ndash;4]. The fourth comes from experience: a scanner will usually tell you when a coil isn&#39;t detected, but it won&#39;t tell you a cable is frayed. (The coil can&#39;t complain. Your patient can, and will.)</p>
+
+  <h2>Registry check</h2>
+  <p><strong>Q: In a routine brain exam using a head receive coil, which coil usually transmits the RF pulse?</strong></p>
+  <ol>
+    <li>The head coil</li>
+    <li>The gradient coils</li>
+    <li>The body coil built into the scanner bore</li>
+    <li>The shim coils</li>
+  </ol>
+  <p><strong>Answer: 3.</strong> The body coil transmits; the head coil receives. The gradient coils encode position and the shim coils make B0 more uniform; neither transmits RF.</p>
+  <p><strong>Bonus: why should a coil cable never form a loop on the table?</strong> The loop picks up current from the RF field by induction and can heat up enough to burn the patient.</p>
+
+  <h2>References</h2>
+  <ol>
+    <li>Hoult DI. <a href="https://doi.org/10.1002/cmr.a.20142" target="_blank" rel="noopener">The origins and present status of the radio wave controversy in NMR</a>. Concepts in Magnetic Resonance Part A, 2009;34A(4):193&ndash;216.</li>
+    <li>RSNA News. <a href="https://www.rsna.org/news/2022/june/mri-safety-issues" target="_blank" rel="noopener">Radiologists address the most common safety issues for MRI</a>. June 2022.</li>
+    <li>U.S. Food and Drug Administration. <a href="https://www.fda.gov/media/94610/download" target="_blank" rel="noopener">MRI safety poster (PDF)</a>.</li>
+    <li>Mittendorff L, Young A, Sim J. <a href="https://doi.org/10.1002/jmrs.546" target="_blank" rel="noopener">A narrative review of current and emerging MRI safety issues: what every MRI technologist (radiographer) needs to know</a>. Journal of Medical Radiation Sciences, 2022;69(2):250&ndash;260 (published online September 2021).</li>
+  </ol>
+
+  <div class="note">The simulators are a teaching model with simplified physics. Real scanners and vendors differ, so treat the numbers as illustrative. This explainer is for education and does not replace your site&#39;s MR safety policies. Found an error? Please tell me through the <a href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">contact form on davidbennettphd.com</a>.</div>
+</main>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted anonymously with Cloudflare Web Analytics; no cookies.</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
