@@ -106,6 +106,24 @@ artifacts).
     fat comes from in the head phantom (the Colin27 labels may not include fat); whether fat needs a multi-peak spectrum or
     one peak is enough for teaching; and whether a B0 field map is simulated so students see the failure of two-point
     Dixon.
+- **HASTE / SSFSE (single-shot fast spin echo)** — added 2026-11-30; not designed. The owner wants this as a pulse
+  sequence. One excitation followed by a long train of refocusing pulses fills all of k-space (about half of it, plus
+  a few lines past the centre) in a single TR, so a slice takes a fraction of a second and motion freezes. Names by
+  vendor, to confirm before writing any page text: HASTE (Siemens, half-Fourier acquisition single-shot turbo spin
+  echo), SSFSE (GE, single-shot fast spin echo), SSH-TSE / single-shot TSE (Philips).
+  - Teaching points: why the effective TE is so long and T2 weighting heavy (CSF bright, the classic MRCP and fetal
+    look); T2 decay across the train blurs the image (the same filter the echo-train blur already shows for FSE); why
+    half-Fourier is needed (a full train would be too long) and what it costs in SNR (√ of the fraction acquired) and in
+    artefact; SAR from the many refocusing pulses (links to the SAR entry above); sensitivity to flow and B0 compared
+    with EPI.
+  - What the simulators already have: FSE with echo-train length and an effective TE in the contrast simulator
+    (`contrast/physics.js`), partial-Fourier fraction in the model, echo-train blur (`contrast/echotrain.js`), k-space
+    row order and event-list sequences in the k-space explorer (`kspace/scan.js`, `shared/sequence.js`), and a
+    single-shot EPI for comparison.
+  - Open questions for when planning starts: whether it is a new sequence choice or FSE with ETL equal to the number of
+    phase lines; how a very long ETL is limited (echo spacing, SAR, T2 decay); whether the refocusing flip angle is
+    reduced (variable flip angle) as real scanners do; and which page shows it first (contrast simulator or k-space
+    explorer).
 - **Digital liver phantom** — added 2026-11-29; not designed. A body-section phantom for the Dixon and IDEAL sequences
   (see that entry), used like the head phantom: the anatomy is stored as tissue labels and the simulator generates the
   signal, so no contrast is baked in. Two ways to get the anatomy, to decide between when planning starts:
