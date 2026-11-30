@@ -124,6 +124,23 @@ artifacts).
     phase lines; how a very long ETL is limited (echo spacing, SAR, T2 decay); whether the refocusing flip angle is
     reduced (variable flip angle) as real scanners do; and which page shows it first (contrast simulator or k-space
     explorer).
+- **Signal phase display (Bloch page first)** — added 2026-11-30; not designed. The owner wants students and sequence
+  developers to see the phase of the MR signal as well as its magnitude. Why it matters: a CPMG echo train only works
+  because the refocusing pulses are 90° out of phase with the excitation, which keeps the echoes' phase constant; a
+  non-CPMG fast spin echo has to manage the phase itself or the echoes interfere. The owner's wording: "visualize the
+  phase of the MR signal in addition to the magnitude, either in the Bloch simulator or in other aspects of the whole
+  MRI simulator".
+  - What the Bloch page shows now: Mx, My, Mz and the |Mxy| envelope as lines, and the 3D vectors (where phase is the
+    direction of the transverse arrow). It has no phase line and no readout of the phase angle. The RF phase is a single
+    control, and the spin echo program sets the refocusing pulse to that phase + 90° (`bloch/program.js`).
+  - Ideas to choose from when planning starts: a phase line, arg(Mxy), beside the magnitude on the signal plot; a
+    polar (phasor) view of the mean signal and of each isochromat; a per-pulse RF phase list so students can run CPMG
+    (refocus at 90°) and non-CPMG (refocus at 0°, or phase cycled) trains and compare the echoes; the same
+    comparison for a repeated-refocusing echo train (links to the HASTE / SSFSE entry).
+  - Open questions: the Bloch page has a spin echo but no multi-echo train, so a train program may be needed first;
+    the phase of a mean over spread isochromats is undefined when they cancel, so the display must say so; and
+    whether "other pages" means a phase image on the contrast and k-space pages (phase of the reconstructed image,
+    k-space phase) as well. Related: the B1(t) line entry above, which shares the signal plot.
 - **Digital liver phantom** — added 2026-11-29; not designed. A body-section phantom for the Dixon and IDEAL sequences
   (see that entry), used like the head phantom: the anatomy is stored as tissue labels and the simulator generates the
   signal, so no contrast is baked in. Two ways to get the anatomy, to decide between when planning starts:
