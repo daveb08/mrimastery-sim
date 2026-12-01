@@ -4,7 +4,7 @@ import { diagramSvg, diagramGeometry, gpeValueSvg } from "../shared/seqdiagram.j
 import { textScale, draw, layout, axisStyle, COLORS } from "../shared/plot.js";
 import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from "../contrast/physics.js";
 import { sampleSlice, composeSignal, labelSignals, toRgba } from "../contrast/image.js";
-import { kspaceOf, reconstruct, toInferno, autoWindowLevelObject } from "../contrast/kspace.js";
+import { kspaceOf, reconstruct, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { thumbMatrix, thumbRow, createSampleCache, pump } from "./strip.js";
 import { labelFactors, TISSUE_T1 } from "../shared/crosstalk.js";
 import { createPhantom } from "../phantom/phantom.js";
@@ -273,7 +273,18 @@ function drawRecon(force = false) {
   const ctx = cv.getContext("2d");
   if (count === 0) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, scan.nx, scan.ny); return; } // nothing acquired yet
   const rec = reconstruct(scan.K, m, scan.nx, scan.ny, 0);
-  ctx.putImageData(new ImageData(imageRgba(rec, autoWindowLevelObject(rec)), scan.nx, scan.ny), 0, 0);
+  ctx.putImageData(new ImageData(imageRgba(rec, reconWindowLevel(rec, completeRecon(), $("fixedWl").checked)), scan.nx, scan.ny), 0, 0);
+}
+
+// The finished image of the slice shown: every sample this scan acquires (so with partial Fourier, the partial-Fourier
+// image). Kept on scan.K, which is replaced whenever the scan or the selected slice changes.
+function completeRecon() {
+  if (!scan.K.complete) {
+    const m = new Uint8Array(scan.nx * scan.ny);
+    for (const shot of scan.shots) for (const p of shot.samples) m[p.row * scan.nx + p.col] = 1;
+    scan.K.complete = reconstruct(scan.K, m, scan.nx, scan.ny, 0);
+  }
+  return scan.K.complete;
 }
 
 function renderStatus() {
@@ -592,6 +603,7 @@ $("fillAll").addEventListener("click", () => { stop(); play.shot = scan.shots.le
 $("time").addEventListener("input", () => { stop(); play.t = (Number($("time").value) / 1000) * shotNow().seq.tr; renderFrame(true); });
 for (const el of document.querySelectorAll("input[name=view]")) el.addEventListener("change", () => { renderDiagram(); renderCursor(); });
 $("scale").addEventListener("change", () => { renderDiagram(); renderCursor(); });
+$("fixedWl").addEventListener("change", () => drawRecon(true));
 window.addEventListener("resize", () => { renderDiagram(); renderCursor(); });
 window.addEventListener("textsizechange", () => { renderDiagram(); renderFrame(true); });
 

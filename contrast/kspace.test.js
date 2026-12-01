@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fft, fftAny, ifftAny, fft2, fftshift2 } from "../shared/fft.js";
 import {
   kyRows, kxCols, fillMask, centricRows, partialFourierRows, applyPartialFourier, partialFourierMask, kspaceOf, reconstruct,
-  combineMasks, countFilled, logMagnitude, toInferno, autoWindowLevelOf, autoWindowLevelObject,
+  combineMasks, countFilled, logMagnitude, toInferno, autoWindowLevelOf, autoWindowLevelObject, reconWindowLevel,
 } from "./kspace.js";
 
 const golden = JSON.parse(readFileSync(new URL("./kspace_golden.json", import.meta.url), "utf8"));
@@ -150,4 +150,14 @@ test("object auto window ignores the surrounding air", () => {
   const wl = autoWindowLevelObject(v);
   assert.ok(Math.abs(wl.level - 1.5) < 1e-9 && Math.abs(wl.window - 1) < 1e-9);
   assert.ok(autoWindowLevelOf(v).level < 0.2); // the whole-image rule is dominated by air
+});
+
+test("reconWindowLevel: fixed mode uses the complete image's window and level, whatever the partial image holds", () => {
+  const complete = Float32Array.from({ length: 400 }, (_, i) => (i % 20 < 12 ? 0.5 + 0.4 * Math.sin(i) ** 2 : 0.01));
+  const partial = complete.map((v) => 0.1 * v);
+  assert.deepEqual(reconWindowLevel(partial, complete, true), autoWindowLevelObject(complete));
+  assert.deepEqual(reconWindowLevel(partial, complete, false), autoWindowLevelObject(partial));
+  assert.deepEqual(reconWindowLevel(partial, null, true), autoWindowLevelObject(partial));
+  const zero = reconWindowLevel(partial, new Float32Array(400), true);
+  assert.ok(Number.isFinite(zero.window) && Number.isFinite(zero.level));
 });

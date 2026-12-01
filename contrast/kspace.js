@@ -158,3 +158,9 @@ export function autoWindowLevelObject(values) {
   const obj = values.filter((v) => v > 0.2 * p99);
   return autoWindowLevelOf(obj.length ? obj : values);
 }
+
+// Window and level for a partly acquired image. Fixed: those of the complete image, so the build-up is seen on one
+// grey scale. Otherwise (or with no complete image) the scale is fitted to the partial image itself.
+export function reconWindowLevel(partial, complete, fixed) {
+  return autoWindowLevelObject(fixed && complete ? complete : partial);
+}

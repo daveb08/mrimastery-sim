@@ -29,6 +29,8 @@
   .diagram-wrap { position: relative; margin-top: 6px; min-width: 700px; }
   .diagram-wrap svg.cursor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .kpanels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .fixed-wl { display: block; margin-top: 6px; font-size: .9rem; color: var(--muted); }
+  .fixed-wl input { width: auto; margin-right: 4px; }
   .kpanels h2 { font-size: 1rem; margin: 0 0 6px; text-align: center; }
   .kpanels canvas { display: block; width: min(100%, 40vh); aspect-ratio: 1; margin: 0 auto; background: #000; border-radius: 4px; image-rendering: pixelated; }
   .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
@@ -96,7 +98,8 @@
         </select></div>
       <div class="kpanels">
         <div><h2>K-space: the path so far and the samples taken<span class="slice-of"></span></h2><canvas id="kCanvas" width="560" height="560"></canvas></div>
-        <div><h2>Image from the samples taken so far<span class="slice-of"></span></h2><canvas id="rCanvas" width="1" height="1"></canvas></div>
+        <div><h2>Image from the samples taken so far<span class="slice-of"></span></h2><canvas id="rCanvas" width="1" height="1"></canvas>
+          <label class="fixed-wl" title="Ticked: every frame uses the grey scale of the finished image, so you see the image build up on one scale; the first lines look dark because they hold little of the signal. Unticked: the grey scale is re-fitted to each frame, which exaggerates the change when the centre of k-space arrives."><input type="checkbox" id="fixedWl" checked> Keep brightness fixed (scale of the finished image)</label></div>
       </div>
       <div class="transport">
         <button class="btn" id="play">▶ Play</button>

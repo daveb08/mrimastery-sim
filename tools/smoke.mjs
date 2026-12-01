@@ -191,6 +191,21 @@ const PAGES = [
       const ok = document.querySelectorAll('#diagram .pe-ladder').length === 9 && !!document.querySelector('#cursor .gpe-now')
         && !document.getElementById("diagram").textContent.includes("of ±");
       s.value = "axis"; s.dispatchEvent(new Event("change")); return ok; })()`],
+    ["expect", "brightness is fixed by default: the first lines are much darker on the finished image's scale", `(() => { const b = document.getElementById("fixedWl"), cv = document.getElementById("rCanvas");
+      const mean = (on) => { b.checked = on; b.dispatchEvent(new Event("change"));
+        const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
+      if (!b.checked) return "not ticked by default";
+      const fixed = mean(true), auto = mean(false); b.checked = true; b.dispatchEvent(new Event("change"));
+      return (auto > 5 && fixed < 0.5 * auto) || "fixed " + fixed.toFixed(1) + ", re-fitted " + auto.toFixed(1); })()`],
+    ["click", "fillAll"],
+    ["expect", "the finished image is the same with brightness fixed or re-fitted", `(() => { const b = document.getElementById("fixedWl"), cv = document.getElementById("rCanvas");
+      const mean = (on) => { b.checked = on; b.dispatchEvent(new Event("change"));
+        const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
+      const fixed = mean(true), auto = mean(false); b.checked = true; b.dispatchEvent(new Event("change"));
+      return (fixed > 5 && Math.abs(fixed - auto) < 0.01) || "fixed " + fixed.toFixed(2) + ", re-fitted " + auto.toFixed(2); })()`],
+    ["click", "reset"],
     ["click", "play"], ["wait", 1500], ["click", "play"], ["click", "nextTr"], ["click", "fillAll"], ["click", "reset"],
     ["url", "?seq=GRE"], ["click", "fillAll"],
     ["url", "?seq=EPI"], ["click", "fillAll"],
