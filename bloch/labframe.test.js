@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runProgram } from "./bloch.js";
-import { LAB_DEG_PER_FRAME, labAngle, toLab, rfAt, rimArrow, flipSoFar } from "./labframe.js";
+import { runProgram, b1ForFlip, HZ_PER_MT_M_MM } from "./bloch.js";
+import { LAB_DEG_PER_FRAME, labAngle, toLab, rfAt, rimArrow, flipSoFar, b1Trace } from "./labframe.js";
 
 const near = (a, b, tol = 1e-3) =>
   assert.ok(Math.abs(a - b) <= tol, `${a} != ${b} (tol ${tol})`);
@@ -95,4 +95,38 @@ test("flipSoFar: nominal flip built up within the current pulse", () => {
   assert.equal(flipSoFar(events, ends, 0), null);
   assert.equal(flipSoFar(events, ends, 15), null);
   near(flipSoFar(events, ends, 25), 90);
+});
+
+// ---- B1(t) for the signal plot ----
+const DT = 0.05, HZ_PER_UT = HZ_PER_MT_M_MM;
+const run = (events) => runProgram(events, { T1: 1000, T2: 100, dtMs: DT });
+
+test("b1Trace: a rectangular pulse is flat at its B1 in µT and zero outside it", () => {
+  const events = [{ type: "rf", flipDeg: 90, phaseDeg: 0, durMs: 1, shape: "rect" }, { type: "delay", durMs: 5 }];
+  const r = run(events), b = b1Trace(events, r.eventEnds, r.frames.length);
+  assert.equal(b.length, r.frames.length);
+  assert.equal(b[0], 0);
+  for (let i = 1; i <= r.eventEnds[0]; i++) near(b[i], b1ForFlip(90, 1, "rect"), 1e-9);
+  for (let i = r.eventEnds[0] + 1; i < b.length; i++) assert.equal(b[i], 0);
+});
+
+test("b1Trace: a sinc has negative side lobes and its area gives the flip angle; the RF phase does not change it", () => {
+  const events = [{ type: "rf", flipDeg: 90, phaseDeg: 135, durMs: 0.5, shape: "sinc" }];
+  const r = run(events), b = b1Trace(events, r.eventEnds, r.frames.length), n = r.eventEnds[0];
+  assert.ok(b[1] < 0 && b[n] < 0, "side lobes");
+  assert.ok(b[Math.round(n / 2)] > 0, "main lobe");
+  let sum = 0;
+  for (const v of b) sum += v;
+  near(sum * (0.5 / n) * 1e-3 * HZ_PER_UT * 360, 90, 1e-6);
+});
+
+test("b1Trace: a 180 has twice the B1 of a 90 of the same duration; spoil frames and zero flips are zero", () => {
+  const events = [{ type: "rf", flipDeg: 90, durMs: 1 }, { type: "spoil" }, { type: "delay", durMs: 1 }, { type: "rf", flipDeg: 180, durMs: 1 },
+    { type: "rf", flipDeg: 0, durMs: 1 }];
+  const r = run(events), b = b1Trace(events, r.eventEnds, r.frames.length);
+  assert.equal(b.length, r.frames.length);
+  near(b[r.eventEnds[3]], 2 * b[r.eventEnds[0]], 1e-9);
+  assert.equal(b[r.eventEnds[1]], 0);
+  for (let i = r.eventEnds[3] + 1; i < b.length; i++) assert.equal(b[i], 0);
+  assert.ok(b.every(Number.isFinite));
 });

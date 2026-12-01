@@ -309,6 +309,13 @@ const PAGES = [
     ["set", "b1Num", 11.74], ["set", "pdurNum", 0.37], ["set", "pdurNum", 0.5],
     ["expect", "typed B1 and duration are used exactly", `document.getElementById("flipEq").textContent.includes("11.74 µT × 0.50 ms") && document.getElementById("flipV").textContent === "90°"`],
     ["set", "pmode", "flip"],
+    ["set", "shape", "sinc"],
+    ["expect", "the signal plot draws B1 in µT on its own axis, negative in a sinc's side lobes", `(() => {
+      const t = document.getElementById("traces").data.find((d) => d.name === "B1 (µT)");
+      if (!t) return "no B1 trace";
+      const lo = Math.min(...t.y), hi = Math.max(...t.y);
+      return (t.yaxis === "y2" && lo < 0 && hi > 0 && hi > -3 * lo) || "axis " + t.yaxis + ", min " + lo + ", max " + hi; })()`],
+    ["set", "shape", "rect"],
     ["set", "frame", "lab"], ["click", "play"], ["wait", 1500], ["click", "play"],
     ["expect", "lab frame shows its label", `!document.getElementById("labNote").hidden`],
     ["set", "program", "ir"],

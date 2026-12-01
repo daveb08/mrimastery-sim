@@ -3,7 +3,7 @@ import { draw } from "../shared/plot.js";
 import { buildProgram } from "./program.js";
 import { attachHints } from "../shared/hint.js";
 import { HINTS } from "./hints.js";
-import { labAngle, toLab, rfAt, rimArrow, flipSoFar } from "./labframe.js";
+import { labAngle, toLab, rfAt, rimArrow, flipSoFar, b1Trace } from "./labframe.js";
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 15;      // spins drawn as arrows
@@ -227,10 +227,23 @@ function drawTraces() {
     });
     curves.push({ x: t, y, name: "T2 decay", mode: "lines", line: { color: "#ffffff", width: 1, dash: "dash" } });
   }
+  // B1(t): the signed RF envelope in µT on its own axis (right-hand side), the same in both frames. Every frame of a
+  // pulse is kept (never decimated), with one zero on either side, so a short pulse keeps its shape when zoomed in.
+  const b1 = b1Trace(sim.events, sim.eventEnds, n), bt = [], bv = [];
+  let b1Max = 0;
+  for (let i = 0; i < n; i++) {
+    b1Max = Math.max(b1Max, Math.abs(b1[i]));
+    if (i === 0 || i === n - 1 || b1[i] !== 0 || b1[i - 1] !== 0 || b1[i + 1] !== 0) { bt.push(sim.t[i]); bv.push(b1[i]); }
+  }
+  const b1Range = b1Max > 0 ? 1.1 * b1Max : 1;
+  curves.push({ x: bt, y: bv, name: "B1 (µT)", mode: "lines", yaxis: "y2", line: { color: COLORS.b1, width: 2 } });
   draw("traces", curves, {
     paper_bgcolor: "#242424", plot_bgcolor: "#242424", font: { color: "#ccc", size: 11 },
     uirevision: "traces", // keep the user's zoom/pan across redraws
-    margin: { l: 44, r: 12, t: 8, b: 36 }, legend: { orientation: "h", y: 1.18 },
+    margin: { l: 44, r: 48, t: 8, b: 36 }, legend: { orientation: "h", y: 1.18 },
+    // symmetric about zero, so B1 = 0 lines up with M = 0 on the left-hand axis
+    yaxis2: { title: "B1 (µT)", overlaying: "y", side: "right", range: [-b1Range, b1Range], showgrid: false, zeroline: false,
+              tickfont: { color: COLORS.b1 }, titlefont: { color: COLORS.b1 } },
     // Only the time range changes between experiments, so reset just that axis.
     xaxis: { title: "Time (ms)", gridcolor: "#333", zeroline: false, uirevision: sim.program },
     yaxis: { range: [-1.05, 1.05], gridcolor: "#333", zerolinecolor: "#555" },

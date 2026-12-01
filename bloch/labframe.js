@@ -5,7 +5,7 @@
 // tens of MHz, cannot be animated, and the animation already stretches short pulses more than long delays.
 // The sense is clockwise seen from +z, the same as positive off-resonance in bloch.js (dM/dt = gamma M x B).
 
-import { envelope, scaleToFlip } from "./bloch.js";
+import { envelope, scaleToFlip, HZ_PER_MT_M_MM } from "./bloch.js";
 
 export const LAB_DEG_PER_FRAME = 8;
 
@@ -39,6 +39,19 @@ export function rfAt(events, eventEnds, frameIndex) {
   const amp = rfWave(ev)[frameIndex - start - 1] / peak;
   const ph = ((ev.phaseDeg ?? 0) * Math.PI) / 180;
   return { bx: amp * Math.cos(ph), by: amp * Math.sin(ph) };
+}
+
+// B1(t) for the signal plot: the signed RF envelope in µT at every frame, along the pulse's own axis (the RF phase is
+// not applied, so a sinc's side lobes are negative whatever the phase). Frame i holds the field of the step that
+// produced it; frame 0, delays and spoil frames are zero. HZ_PER_MT_M_MM is also gamma-bar in Hz per µT.
+export function b1Trace(events, eventEnds, frameCount) {
+  const out = new Float64Array(frameCount);
+  events.forEach((ev, k) => {
+    if (ev.type !== "rf") return;
+    const start = k === 0 ? 0 : eventEnds[k - 1], wave = rfWave(ev);
+    for (let j = 0; j < wave.length && start + 1 + j < frameCount; j++) out[start + 1 + j] = wave[j] / HZ_PER_MT_M_MM;
+  });
+  return out;
 }
 
 // B1 drawn as a field outside the unit sphere rather than as a vector from the origin, so it cannot be mistaken
