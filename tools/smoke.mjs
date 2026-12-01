@@ -330,6 +330,21 @@ const PAGES = [
       if (!t) return "no B1 trace";
       const lo = Math.min(...t.y), hi = Math.max(...t.y);
       return (t.yaxis === "y2" && lo < 0 && hi > 0 && hi > -3 * lo) || "axis " + t.yaxis + ", min " + lo + ", max " + hi; })()`],
+    ["expect", "box-zoom the signal plot with the mouse", `(async () => {
+      const g = document.getElementById("traces"), d = g.querySelector(".nsewdrag"), r = d.getBoundingClientRect(), before = g.layout.yaxis2.range[1];
+      const ev = (el, type, fx, fy) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0,
+        buttons: type === "mouseup" ? 0 : 1, clientX: r.left + fx * r.width, clientY: r.top + fy * r.height }));
+      ev(d, "mousedown", 0.3, 0.3);
+      for (const f of [0.35, 0.45, 0.6]) { ev(document, "mousemove", f, f); await new Promise((ok) => setTimeout(ok, 30)); }
+      ev(document, "mouseup", 0.6, 0.6);
+      await new Promise((ok) => setTimeout(ok, 300));
+      const after = g.layout.yaxis2.range[1];
+      return after < 0.9 * before || "B1 axis top " + before + " -> " + after; })()`],
+    ["set", "flip", 180],
+    ["expect", "the B1 axis follows a stronger pulse after the student has zoomed", `(() => {
+      const g = document.getElementById("traces"), t = g.data.find((d) => d.name === "B1 (µT)"), r = g.layout.yaxis2.range;
+      return r[1] > Math.max(...t.y) || "axis to " + r[1] + ", B1 peak " + Math.max(...t.y); })()`],
+    ["set", "flip", 90],
     ["set", "shape", "rect"],
     ["set", "frame", "lab"], ["click", "play"], ["wait", 1500], ["click", "play"],
     ["expect", "lab frame shows its label", `!document.getElementById("labNote").hidden`],

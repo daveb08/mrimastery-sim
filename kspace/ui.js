@@ -276,15 +276,18 @@ function drawRecon(force = false) {
   ctx.putImageData(new ImageData(imageRgba(rec, reconWindowLevel(rec, completeRecon(), $("fixedWl").checked)), scan.nx, scan.ny), 0, 0);
 }
 
-// The finished image of the slice shown: every sample this scan acquires (so with partial Fourier, the partial-Fourier
-// image). Kept on scan.K, which is replaced whenever the scan or the selected slice changes.
+// The finished image of the slice shown, with its window and level: every sample this scan acquires. scan.K is a cached
+// k-space shared by scans with the same contrast (phantomKspace), so the result is tagged with the shots it was made from
+// and rebuilt when they change.
 function completeRecon() {
-  if (!scan.K.complete) {
+  const K = scan.K;
+  if (K.completeShots !== scan.shots) {
     const m = new Uint8Array(scan.nx * scan.ny);
     for (const shot of scan.shots) for (const p of shot.samples) m[p.row * scan.nx + p.col] = 1;
-    scan.K.complete = reconstruct(scan.K, m, scan.nx, scan.ny, 0);
+    K.complete = reconstruct(K, m, scan.nx, scan.ny, 0);
+    K.completeShots = scan.shots;
   }
-  return scan.K.complete;
+  return K.complete;
 }
 
 function renderStatus() {
