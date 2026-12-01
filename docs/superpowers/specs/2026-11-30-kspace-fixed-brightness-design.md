@@ -11,8 +11,9 @@ real physics (the centre row holds about half of the k-space energy); the stretc
 
 ## What
 
-- A checkbox beside the image panel: "Keep brightness fixed (scale of the finished image)". **Ticked by default**
-  (the owner's choice).
+- A checkbox beside the image panel: "Keep brightness fixed (scale of the finished image)". **Unticked by default.**
+  (First built ticked by default; the owner changed it after the preview on 2026-12-01: with the box ticked the image
+  stays dark for most of the scan, and students think nothing is being reconstructed.)
 - Ticked: every frame is drawn with the window and level of the complete image (every line acquired) of the slice
   shown. The first lines look nearly black until the centre of k-space is acquired; that is the honest picture.
 - Unticked: today's behaviour (the scale is re-fitted on every frame).
