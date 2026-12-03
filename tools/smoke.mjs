@@ -359,7 +359,7 @@ const PAGES = [
       const svg = document.getElementById("diagram")?.innerHTML ?? document.body.innerHTML;
       const bad = Object.entries({ thumbs: caps.length === 12, captions: caps.every((c) => /CSF \\d+ %/.test(c)), thickness: document.getElementById("k_invThick")?.checkVisibility() && document.getElementById("k_invThick").value === "2",
         ti: !!document.getElementById("k_TI")?.checkVisibility(), labels: svg.includes("180° inv") && (svg.split(">S1</text>").length - 1) >= 2,
-        middleWorse: pct(5) > pct(0), info: document.getElementById("info").innerText.includes("Residual CSF, this slice"),
+        middleWorse: pct(5) > pct(0), labelNote: /residual signal of the nulled tissue/.test(document.getElementById("stripLabelNote").innerText) && !/white-matter/.test(document.getElementById("stripLabelNote").innerText), info: document.getElementById("info").innerText.includes("Residual CSF, this slice"),
         noAlert: !(${VISIBLE_ALERTS}) }).filter(([, ok]) => !ok).map(([k]) => k);
       return bad.length ? bad.join(", ") + " | " + caps.slice(0, 6).join(" / ") : true; })()`],
     ["expect", "FLAIR stack: the slice-profile plot leaves room for negative Mz", `document.getElementById("profilePlot").layout?.yaxis?.range?.[0] <= -1 || "range " + JSON.stringify(document.getElementById("profilePlot").layout?.yaxis?.range)`],

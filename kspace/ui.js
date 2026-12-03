@@ -471,6 +471,9 @@ function markStrip() {
   note.textContent = scan.C === 2 ? "Passes run one after another: pass 1 is complete before pass 2 starts."
     : "Passes run one after another: each is complete before the next starts.";
   if (!scan.xt) return;
+  $("stripLabelNote").textContent = strip.inverted
+    ? "Labels give the slice number, its place in the acquisition order and the residual signal of the nulled tissue (CSF or fat), as a percentage of that tissue's full signal: the neighbours' inversions raise it."
+    : "Labels give the slice number, its place in the acquisition order and the white-matter signal change.";
   for (const fig of $("strip").children) {
     const j = Number(fig.dataset.j), sl = scan.xt.slices[j], d = (sl.factor.WM - 1) * 100;
     // one inversion per slice: how much of the nulled tissue this slice still shows; otherwise the signed WM change
