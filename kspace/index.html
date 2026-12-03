@@ -25,9 +25,14 @@
   .kx-info { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; color: var(--muted); margin: 8px 0 0; }
   .kx-info b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   .viewbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 4px; }
-  .seq-hint { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 24px);
-    padding: 8px 14px; border-radius: 16px; text-align: center; border: 1px solid #4D8DFF; background: var(--panel);
-    color: inherit; font: inherit; font-size: .9rem; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .seq-hint { position: fixed; top: 10px; left: 0; right: 0; margin: 0 auto; width: max-content; z-index: 20; max-width: calc(100vw - 24px); box-sizing: border-box;
+    padding: 6px 8px 6px 14px; border-radius: 16px; border: 1px solid #4D8DFF; background: var(--panel);
+    color: var(--text); font-size: .9rem; box-shadow: 0 2px 10px rgba(0,0,0,.35);
+    display: flex; align-items: center; gap: 10px; }
+  .seq-hint button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px 0; }
+  .seq-hint .seq-show { text-align: center; }
+  .seq-hint .seq-ok { flex: none; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
+  .seq-hint .seq-ok:hover { border-color: #4D8DFF; }
   .seq-hint[hidden] { display: none; }
   .diagram-scroll { overflow-x: auto; } /* on a phone the diagram keeps a readable size and scrolls sideways on its own */
   .diagram-wrap { position: relative; margin-top: 6px; min-width: 700px; }
@@ -77,7 +82,7 @@
     k(t) = γ̄ ∫ G(t) dt. Play it and watch each gradient move the k-space position.</p>
 
   <div id="messages"></div>
-  <button type="button" class="seq-hint" id="seqHint" hidden>▲ The pulse sequence is playing above, in step with k-space. <u>Show it</u></button>
+  <div class="seq-hint" id="seqHint" role="status" hidden><button type="button" class="seq-show" id="seqHintShow">▲ The pulse sequence is playing above, in step with k-space. <u>Show it</u></button><button type="button" class="seq-ok" id="seqHintOk">Got it</button></div>
   <div class="kx-layout">
     <div>
 

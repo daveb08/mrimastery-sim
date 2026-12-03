@@ -594,10 +594,16 @@ function stop() { play.playing = false; updateSeqHint(); }
 
 // while it plays, point back to the sequence diagram if it has scrolled out of view: visitors watching k-space fill may
 // not know the diagram above is playing in step with it
-let diagramInView = true;
-function updateSeqHint() { $("seqHint").hidden = !(play.playing && !diagramInView); }
+// "Got it" hides it for good in this browser; storage can be missing or blocked, so fall back to this visit only
+let diagramInView = true, seqHintOff = false;
+try { seqHintOff = localStorage.getItem("kx.seqHintOff") === "1"; } catch { /* no storage: show it this visit */ }
+function updateSeqHint() { $("seqHint").hidden = seqHintOff || !(play.playing && !diagramInView); }
 new IntersectionObserver(([e]) => { diagramInView = e.isIntersecting; updateSeqHint(); }, { threshold: 0.15 }).observe($("diagramPanel"));
-$("seqHint").addEventListener("click", () => $("diagramPanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+$("seqHintShow").addEventListener("click", () => $("diagramPanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+$("seqHintOk").addEventListener("click", () => {
+  seqHintOff = true; updateSeqHint();
+  try { localStorage.setItem("kx.seqHintOff", "1"); } catch { /* fine: hidden for this visit */ }
+});
 
 $("play").addEventListener("click", () => {
   if (play.playing) { stop(); renderStatus(); return; }
