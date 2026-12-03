@@ -171,3 +171,13 @@ test("phaseEncodeAt shows a rewinder's value while it plays, then the phase enco
   assert.equal(phaseEncodeAt(gre, gradEnd(rw) + 1e-6), pe.amp);
   assert.equal(phaseEncodeAt(gre, pe.start + 1e-6), pe.amp);
 });
+
+test("inversion pulses of a multi-slice inversion-recovery sequence carry their slice label; other diagrams are unchanged", async () => {
+  const { createHash } = await import("node:crypto");
+  const rows = Array.from({ length: 8 }, (_, i) => 28 + i);
+  const h = (seq) => createHash("sha256").update(diagramSvg(seq)).digest("hex").slice(0, 16);
+  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500 }, rows)), "eec83bfbaaf8c183"); // one slice, as on the contrast page
+  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 3000, slices: 3 }, rows)), "5f785939442aedd2"); // several slices, no inversion
+  const svg = diagramSvg(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500, slices: 3 }, rows));
+  for (const s of ["S1", "S2", "S3"]) assert.equal(svg.split(`>${s}</text>`).length - 1, 2, `${s}: once at its inversion, once at its excitation`);
+});

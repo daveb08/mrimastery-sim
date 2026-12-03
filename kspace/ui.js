@@ -6,7 +6,8 @@ import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from ".
 import { sampleSlice, composeSignal, labelSignals, toRgba } from "../contrast/image.js";
 import { kspaceOf, reconstruct, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { thumbMatrix, thumbRow, createSampleCache, pump } from "./strip.js";
-import { labelFactors, TISSUE_T1 } from "../shared/crosstalk.js";
+import { TISSUE_T1 } from "../shared/crosstalk.js";
+import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
 import { buildShots, stackCrossTalk, trReadout } from "./scan.js";
@@ -31,6 +32,7 @@ const CONTROLS = [
   { key: "inversion", label: "Inversion", type: "select", when: INVERSION_SEQS,
     options: [["none", "None"], ["IR", "One inversion (FLAIR, STIR)"], ["DIR", "Two inversions (DIR)"]] },
   { key: "TI", label: "TI (ms)", min: RANGES.TI[0], max: RANGES.TI[1], step: 10 },
+  { key: "invThick", label: "Inversion thickness (× slice)", min: RANGES.invThick[0], max: RANGES.invThick[1], step: 0.25 },
   { key: "TI1", label: "TI1: first inversion (ms)", min: RANGES.TI1[0], max: RANGES.TI1[1], step: 10 },
   { key: "TI2", label: "TI2: second inversion (ms)", min: RANGES.TI2[0], max: RANGES.TI2[1], step: 10 },
   { key: "matrix", label: "Matrix (square)", type: "select", options: [[32, "32 × 32"], [64, "64 × 64"], [128, "128 × 128"], [256, "256 × 256"]] },
@@ -81,6 +83,10 @@ function buildScan() {
   for (const s of shots) for (const g of s.seq.events) if (g.kind === "grad") scan.peaks[g.axis] = Math.max(scan.peaks[g.axis], Math.abs(g.amp));
 }
 
+// one inversion per slice with several slices (FLAIR, STIR): the neighbours act through their inversions
+const invertedStack = (P) => P.inversion === "IR" && (P.slices ?? 1) > 1;
+const residualText = (r) => `${r.tissue === "CSF" ? "CSF" : "fat"} ${(r.value * 100).toFixed(0)} %`;
+
 // k-space of the noise-free phantom slice with this sequence's contrast
 // Generated is the default; BrainWeb replaces it once its data has loaded (choosePhantom). Every cache that depends on
 // the image carries the phantom's source in its key.
@@ -96,13 +102,13 @@ function modelParams(P, seq) {
 }
 function phantomKspace(P, seq) {
   const z = scan.xt ? scan.xt.slices[state.sel].zMm : 14;
-  const factors = scan.xt ? labelFactors(scan.xt.slices[state.sel].factor) : null;
   const { name, p } = modelParams(P, seq);
-  const key = [phantomSource, name, p.TR.toFixed(1), p.TE.toFixed(2), p.FA, p.TI1.toFixed(1), p.TI2.toFixed(1), P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(4)).join(",") : "-"].join("|");
+  // this slice's signals: scaled by its neighbours' pulses, or (one inversion per slice) shifted by their inversions
+  const lut = sliceLabelSignals(p, scan.xt ? scan.xt.slices[state.sel] : null, invertedStack(P));
+  const factors = scan.xt ? lut : null;
+  const key = [phantomSource, name, p.TR.toFixed(1), p.TE.toFixed(2), p.FA, p.TI1.toFixed(1), p.TI2.toFixed(1), P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
   if (!kCache.has(key)) {
     const sampled = sampleSlice(phantom, "axial", z, { nx: P.nx, ny: P.ny, fovRead: P.fovRead, fovPhase: P.fovPhase, thicknessMm: P.sliceMm });
-    const lut = labelSignals(computeModel(p), p);
-    if (factors) for (let i = 0; i < lut.length; i++) lut[i] *= factors[i]; // slices excited by their neighbours' pulses
     const v = composeSignal(sampled, lut);
     const K = kspaceOf(v, P.nx, P.ny);
     let max = 0;
@@ -132,7 +138,7 @@ function mask() {
 
 // ---- controls ----
 // whether control c is shown for settings s
-const shown = (c, s) => (c.when ? c.when.includes(s.seq) && (s.slices ?? 1) <= 1 : c.always || applies(c.key, s));
+const shown = (c, s) => (c.when ? c.when.includes(s.seq) : c.always || applies(c.key, s));
 // settings s with the slice count on the other side of 1 (the controls the Slices slider can show or hide)
 const otherSide = (s) => ({ ...s, slices: (s.slices ?? 1) > 1 ? 1 : 2 });
 
@@ -166,7 +172,7 @@ function syncControls() {
 }
 
 function set(key, value, rebuildControls = true) {
-  if (key === "seq") state = { ...state, ...DEFAULTS, ...SEQ_DEFAULTS[value], seq: value, slices: state.slices, gapPct: state.gapPct, sliceOrder: state.sliceOrder, conc: state.conc, sel: state.sel, fov: state.fov, gMax: state.gMax, slew: state.slew, from: undefined };
+  if (key === "seq") state = { ...state, ...DEFAULTS, ...SEQ_DEFAULTS[value], seq: value, invThick: state.invThick, slices: state.slices, gapPct: state.gapPct, sliceOrder: state.sliceOrder, conc: state.conc, sel: state.sel, fov: state.fov, gMax: state.gMax, slew: state.slew, from: undefined };
   else if (key === "matrix") state.nx = state.ny = Number(value);
   else if (key === "inversion") { state.inversion = value; if (value !== "none") state.TR = Math.max(state.TR, INVERSION_TR[value]); }
   else if (key === "slices") state.slices = Math.max(RANGES.slices[0], Math.min(RANGES.slices[1], Math.round(Number(value))));
@@ -314,7 +320,7 @@ function renderStatus() {
   if (rf) {
     const where = rf.slice !== undefined ? ` of slice ${rf.slice + 1} (offset ${rf.freqHz.toFixed(0)} Hz)` : "";
     parts.push(rf.role === "excite" ? `RF excitation${where} (${rf.flip}°): k is set to 0`
-      : rf.role === "invert" ? "180° inversion pulse: Mz is flipped to −Mz; there is no transverse signal yet, so k is not involved"
+      : rf.role === "invert" ? `180° inversion pulse${where}: Mz is flipped to −Mz; there is no transverse signal yet, so k is not involved`
         : `180° refocusing pulse${where}: k jumps to −k`);
   }
   if (active.length) parts.push(`gradients on: ${[...new Set(active)].join(", ")} (Gx ${g[0].toFixed(1)}, Gy ${g[1].toFixed(1)}, Gz ${g[2].toFixed(1)} mT/m)`);
@@ -349,15 +355,20 @@ function renderInfo() {
       ["Slice spacing", `${(th + gap).toFixed(1)} mm`],
       ["Coverage", `${(N * th + (N - 1) * gap).toFixed(1)} mm`], ["Selected slice", `${state.sel + 1}`],
       ["RF offset", `${sl.freqHz.toFixed(0)} Hz`]);
-    for (const t of ["WM", "GM", "CSF"]) items.push([`Cross-talk signal change, ${t}`, pct(t)]);
+    if (invertedStack(scan.P)) {
+      const r = sliceResidual(modelParams(scan.P, { tr: scan.tr, te: scan.te, ti: i.ti }).p, sl), name = r.tissue === "CSF" ? "CSF" : "fat";
+      items.push([`Residual ${name}, this slice`, `${(r.value * 100).toFixed(0)} % of its signal without the inversion`], [`Residual ${name}, one slice alone`, `${(r.alone * 100).toFixed(0)} %`]);
+    } else for (const t of ["WM", "GM", "CSF"]) items.push([`Cross-talk signal change, ${t}`, pct(t)]);
   }
   if (i.minTE !== undefined) items.push(["Minimum TE", `${i.minTE.toFixed(2)} ms`]);
   if (i.esp !== undefined) items.push(["Echo spacing", `${i.esp.toFixed(2)} ms`]);
   if (scan.eff !== undefined) items.push(["Effective echo", `${scan.eff + 1} of ${state.ETL}`]);
   items.push(["TRs to fill k-space", `${scan.shots.length}`], ["Scan time", `${Math.floor(scanSec / 60)}:${String(Math.round(scanSec % 60)).padStart(2, "0")}${scan.C > 1 ? ` (TR × TRs × ${scan.C} concatenations)` : ""}`]);
   $("info").innerHTML = items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
-  const note = (state.slices ?? 1) > 1 && INVERSION_SEQS.includes(state.seq)
-    ? `<div class="info">Inversion is off with more than one slice: interleaving inversions across slices is not modelled yet.</div>` : "";
+  const multiInv = (state.slices ?? 1) > 1 && INVERSION_SEQS.includes(state.seq) ? state.inversion ?? "none" : "none";
+  const note = multiInv === "DIR" ? `<div class="info">Two inversions (DIR) are off with more than one slice: that is not modelled yet. One inversion (FLAIR, STIR) is.</div>`
+    : multiInv === "IR" ? `<div class="info">Every slice has its own inversion, one TI before its read-out. While a slice waits out its TI, the inversions and read-outs of other slices are played. `
+      + `An inversion thicker than the slice also inverts part of its neighbours, which spoils their null: compare the residual under each slice, then try more concatenations, a wider gap or a thinner inversion.</div>` : "";
   const from = state.from ? `<div class="info">Opened from the contrast simulator (${state.from}) with its settings. ${contrastNote(state.from)}</div>` : "";
   const passes = (i.messages ?? []).map((m) => `<div class="info">${m}.</div>`).join("");
   $("passNote").textContent = scan.C > 1 ? `Pass ${scan.pass + 1} of ${scan.C} · slices played in the order ${[...i.slices].sort((a, b) => a.acq - b.acq).map((s) => s.index + 1).join(", ")} (neighbouring slices go to ${scan.C === 2 ? "the other pass" : "other passes"})` : "";
@@ -432,6 +443,7 @@ function buildStrip() {
   const P = scan.P, N = scan.xt.slices.length, m = thumbMatrix(P.ny);
   const { p } = modelParams(P, { tr: scan.tr, te: scan.te, ti: scan.info.ti });
   strip.m = m;
+  strip.p = p; strip.inverted = invertedStack(P);
   strip.lut = labelSignals(computeModel(p), p);
   if (strip.cache.size > 80) strip.cache.clear();
   // One window/level for every thumbnail, so a slice that loses signal looks dimmer. It comes from the brightest
@@ -457,12 +469,13 @@ function markStrip() {
   if (!scan.xt) return;
   for (const fig of $("strip").children) {
     const j = Number(fig.dataset.j), sl = scan.xt.slices[j], d = (sl.factor.WM - 1) * 100;
-    const sign = Math.abs(d) < 0.05 ? "" : d > 0 ? "+" : "−";
+    // one inversion per slice: how much of the nulled tissue this slice still shows; otherwise the signed WM change
+    const effect = strip.inverted ? residualText(sliceResidual(strip.p, sl)) : `WM ${Math.abs(d) < 0.05 ? "" : d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} %`;
     const where = scan.C > 1 ? `P${sl.pass + 1} #${sl.acq + 1}` : `#${sl.acq + 1}`;
     // a slice in another pass: passes run one after another, so an earlier one is finished and a later one not started
     const passState = scan.C > 1 && sl.pass !== scan.pass ? `pass ${sl.pass + 1} · ${sl.pass < scan.pass ? "done" : "not started"}` : "";
     const cap = fig.querySelector("figcaption");
-    cap.textContent = `S${j + 1} · ${where} · WM ${sign}${Math.abs(d).toFixed(1)} %`;
+    cap.textContent = `S${j + 1} · ${where} · ${effect}`;
     if (passState) { const s = document.createElement("span"); s.className = "pass-state"; s.textContent = passState; cap.append(s); }
     fig.classList.toggle("sel", j === state.sel);
     fig.classList.toggle("other", sl.pass !== scan.pass); // in another pass: not played in the TRs shown
@@ -506,10 +519,10 @@ function thumbMask() {
 function renderThumb(j) {
   const fig = $("strip").children[j];
   if (!fig || !strip.lut) return;
-  const P = scan.P, m = strip.m, sl = scan.xt.slices[j], factors = labelFactors(sl.factor);
+  const P = scan.P, m = strip.m, sl = scan.xt.slices[j];
   if (!strip.K[j]) { // the thumbnail's k-space does not depend on how much has been acquired
     const sampled = strip.cache.get(sl.zMm, P.sliceMm, [P.fovRead, P.fovPhase], m);
-    const lut = Float32Array.from(strip.lut, (v, i) => v * factors[i]);
+    const lut = sliceLabelSignals(strip.p, sl, strip.inverted);
     strip.K[j] = kspaceOf(composeSignal(sampled, lut), m, m);
     // a brighter isolated slice than any so far sets the shared window; redraw the thumbnails drawn with the old one
     const alone = composeSignal(sampled, strip.lut), p99 = percentile99(alone);

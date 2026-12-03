@@ -199,7 +199,7 @@ export function diagramSvg(seq, opts = {}) {
       const halfW = label.length * fs * 0.27; // rough half width of the bold label, so one at the edge is not clipped
       const x = Math.min(W - right - halfW, Math.max(left + halfW, X(rf.center)));
       body.push(`<text x="${f(x)}" y="${f(top - 4)}" fill="#FFD700" font-size="${f(fs * 0.9)}" text-anchor="middle" font-weight="bold">${label}</text>`);
-      if (rf.slice !== undefined && rf.role === "excite") {
+      if (rf.slice !== undefined && (rf.role === "excite" || rf.role === "invert")) { // which slice a pulse starts or inverts
         const sl = `S${rf.slice + 1}`, sfs = fs * 0.8, sw = sl.length * sfs * 0.6;
         const sx = Math.min(W - right - sw, x + halfW + 3); // beside the flip label, kept inside the plot
         body.push(`<text x="${f(sx)}" y="${f(top - 4)}" fill="#FFD700" fill-opacity=".75" font-size="${f(sfs)}" text-anchor="start">${sl}</text>`);

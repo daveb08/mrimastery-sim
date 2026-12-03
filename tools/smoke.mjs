@@ -169,6 +169,9 @@ const PAGES = [
     ["expect", "the inversion-thickness value is not on the slider's row (dragging must not resize the slider)", `(() => {
       const v = document.getElementById("c_invThickV").getBoundingClientRect(), s = document.getElementById("c_invThick").getBoundingClientRect();
       return v.bottom <= s.top + 1; })()`],
+    ["expect", "FLAIR with 12 slices: the explorer link carries the stack, the inversion and its thickness", `(() => {
+      const q = new URL(document.getElementById("kExplorer").href).searchParams;
+      return (q.get("slices") === "12" && q.get("inv") === "IR" && q.get("invt") === "2" && q.get("sel") === "5") || document.getElementById("kExplorer").href; })()`],
     ["expect", "the strip's words TI, invert, read and idle each have a '?' explanation; focusing TI's opens it", `(() => {
       const btn = (id) => document.getElementById(id).nextElementSibling;
       const all = ["trhTI", "trhInv", "trhRead", "trhIdle"].every((id) => btn(id)?.classList.contains("hint-btn") && btn(id).checkVisibility());
@@ -341,12 +344,33 @@ const PAGES = [
       return def && document.body.dataset.phantom !== "brainweb" && document.getElementById("bwCredit").hidden
         && document.getElementById("bwStatus").hidden && !location.search.includes("phantom") && thumbs; })()`],
     ["expect", "no sequence error shown", `(${VISIBLE_ALERTS}) || true`],
-    // dragging Slices across 1 shows the gap and order and hides the inversion, without a rebuild of the slider
+    // dragging Slices across 1 shows the gap and order, without a rebuild of the slider; the inversion choice stays
     ["url", "?seq=SE"], ["set", "k_slices", 5],
     ["expect", "slices 5: gap and order shown", `!!document.getElementById("k_gapPct")?.checkVisibility() && !!document.getElementById("k_sliceOrder")?.checkVisibility()`],
-    ["expect", "slices 5: inversion hidden", `!document.getElementById("k_inversion")?.checkVisibility()`],
+    ["expect", "slices 5: inversion still offered", `!!document.getElementById("k_inversion")?.checkVisibility()`],
     ["set", "k_slices", 1],
     ["expect", "slices 1: inversion shown, gap hidden", `!!document.getElementById("k_inversion")?.checkVisibility() && !document.getElementById("k_gapPct")?.checkVisibility()`],
+    // one inversion per slice with several slices (FLAIR): interleaved inversions, residual CSF under every thumbnail
+    ["url", "?seq=FSE&inv=IR&ti=2500&tr=9000&te=90&etl=16&slices=12&gap=20&invt=2&matrix=64"], ["wait", 3000],
+    ["expect", "FLAIR stack: 12 thumbnails with a residual CSF caption, inversion thickness 2, slice labels on the inversions, no error", `(() => {
+      const caps = [...document.querySelectorAll("#strip figcaption")].map((c) => c.innerText);
+      const pct = (j) => Number(caps[j].match(/CSF (\\d+) %/)?.[1]);
+      window.__mid1 = pct(5);
+      const svg = document.getElementById("diagram")?.innerHTML ?? document.body.innerHTML;
+      const bad = Object.entries({ thumbs: caps.length === 12, captions: caps.every((c) => /CSF \\d+ %/.test(c)), thickness: document.getElementById("k_invThick")?.checkVisibility() && document.getElementById("k_invThick").value === "2",
+        ti: !!document.getElementById("k_TI")?.checkVisibility(), labels: svg.includes("180° inv") && (svg.split(">S1</text>").length - 1) >= 2,
+        middleWorse: pct(5) > pct(0), info: document.getElementById("info").innerText.includes("Residual CSF, this slice"),
+        noAlert: !(${VISIBLE_ALERTS}) }).filter(([, ok]) => !ok).map(([k]) => k);
+      return bad.length ? bad.join(", ") + " | " + caps.slice(0, 6).join(" / ") : true; })()`],
+    ["click", "play"], ["wait", 1500], ["click", "play"],
+    ["expect", "FLAIR stack: playback runs (time has advanced) and the note names the events", `document.getElementById("kNote").innerText.length > 0 && !(${VISIBLE_ALERTS})`],
+    ["set", "k_conc", 2], ["wait", 2500],
+    ["expect", "FLAIR stack, 2 concatenations: the middle slice's residual CSF drops", `(() => {
+      const c = document.querySelector('#strip figure[data-j="5"] figcaption').innerText, v = Number(c.match(/CSF (\\d+) %/)?.[1]);
+      return v < window.__mid1 ? true : "was " + window.__mid1 + ", now " + c; })()`],
+    ["url", "?seq=FSE&inv=DIR&tr=8000&slices=3"], ["wait", 1500],
+    ["expect", "DIR with several slices: the note says it is off, captions show the WM change, no thickness control", `document.body.innerText.includes("Two inversions (DIR) are off with more than one slice")
+      && /WM/.test(document.querySelector("#strip figcaption").innerText) && !document.getElementById("k_invThick")?.checkVisibility() && !document.getElementById("k_TI1")?.checkVisibility()`],
     // a tall stack reaching into the air: thumbnails share a window from the brightest slice, air is black
     ["url", "?seq=FSE&slices=32&slice=10&gap=100"], ["wait", 3000],
     ["expect", "tall stack: a thumbnail has a black corner", `[...document.querySelectorAll("#strip canvas")].some((c) => {
