@@ -104,7 +104,12 @@ export function labelFactors(factor) {
 //     the excitation and rephaser) for GRE/EPI, or w = b2·conj(m) with b2 of j's first refocusing pulse for SE/FSE
 //     (for FSE the first 180 stands for the train; stimulated echoes are not modelled).
 //   - factor = signal with all slices / signal with only slice j's pulses (same pulses, same TR).
-// Returns { z, slices: [{ index, zMm, acq, freqHz, factor, mzBefore }], profiles: { excite, refocus } } with
+//   - level = { all, alone }: the signed, profile-weighted Mz before slice j's excitation, with all slices and with the
+//     slice alone: Re(S(Mz)·conj(S(1))) / |S(1)|², S(m) = Σ_z m(z)·w_j(z)·dz. Inversion recovery needs it: near a null the
+//     lone-slice signal is about zero, so the factor (a ratio) says nothing, and the sign matters.
+//   - Inversion pulses (role "invert", multi-slice inversion recovery) are pulses like any other: each acts with the
+//     profile of its own, possibly weaker, slice-select gradient, on its own slice and on its neighbours.
+// Returns { z, slices: [{ index, zMm, acq, freqHz, factor, level, mzBefore }], profiles: { excite, refocus } } with
 // profiles.excite[j] = |Mxy| and profiles.refocus[j] = zz of j's first refocusing pulse, on z (refocus empty for GRE/EPI).
 export function crossTalk(seq, tissues) {
   const info = seq.info, th = info?.sliceMm;
@@ -159,14 +164,20 @@ export function crossTalk(seq, tissues) {
       wIm.push(bIm.map((v, i) => v * mRe[i] - bRe[i] * mIm[i]));
     } else { wRe.push(mRe); wIm.push(mIm); }
   }
-  const signal = (mz, j) => {
+  const complexSignal = (mz, j) => {
     const wr = wRe[j], wi = wIm[j];
     let re = 0, im = 0;
     for (let i = 0; i < nz; i++) { re += mz[i] * wr[i]; im += mz[i] * wi[i]; }
-    return Math.hypot(re, im) * dz;
+    return [re * dz, im * dz];
+  };
+  const signal = (mz, j) => Math.hypot(...complexSignal(mz, j));
+  const ones = new Float64Array(nz).fill(1), full = Array.from({ length: N }, (_, j) => complexSignal(ones, j));
+  const levelOf = (mz, j) => {
+    const [re, im] = complexSignal(mz, j), [fr, fi] = full[j], f2 = fr * fr + fi * fi;
+    return f2 > 0 ? (re * fr + im * fi) / f2 : 0;
   };
 
-  const slices = info.slices.map((s, j) => ({ index: s.index, zMm: s.zMm, acq: s.acq, freqHz: freqHz[j], factor: {}, mzBefore: {} }));
+  const slices = info.slices.map((s, j) => ({ index: s.index, zMm: s.zMm, acq: s.acq, freqHz: freqHz[j], factor: {}, level: {}, mzBefore: {} }));
   const own = Array.from({ length: N }, (_, j) => pulses.filter((p) => p.slice === j));
   const a = new Float64Array(nz), b = new Float64Array(nz), m = new Float64Array(nz);
   // Compose recovery-by-e then pulse zz onto the map (a, b).
@@ -191,16 +202,22 @@ export function crossTalk(seq, tissues) {
       for (let i = 0; i < nz; i++) m[i] *= zz[i];
     }
 
-    // Slice j alone: its map from just before its excitation round one TR, whose fixed point is Mz before it.
+    // Slice j alone: its map from just before its first pulse round one TR, whose fixed point is Mz before that pulse.
     for (let j = 0; j < N; j++) {
       const ps = own[j], t0 = ps[0].t;
       a.fill(1); b.fill(0);
       for (let k = 0; k < ps.length; k++) step(k ? Math.exp(-(ps[k].t - ps[k - 1].t) / T1) : 1, ps[k].zz);
       step(Math.exp(-(TR - (ps[ps.length - 1].t - t0)) / T1), null);
       for (let i = 0; i < nz; i++) m[i] = b[i] / (1 - a[i]);
+      // With an inversion in front, the slice's first pulse is not its excitation: carry Mz on to just before it.
+      for (let k = 0; !ps[k].excite; k++) {
+        const e = Math.exp(-(ps[k + 1].t - ps[k].t) / T1), r = 1 - e, zz = ps[k].zz;
+        for (let i = 0; i < nz; i++) m[i] = m[i] * zz[i] * e + r;
+      }
       // Can exceed 1: neighbours may saturate edges whose transverse phase opposes the centre's (coherent sum).
       const den = signal(m, j);
       slices[j].factor[name] = den > 0 ? signal(slices[j].mzBefore[name], j) / den : 1;
+      slices[j].level[name] = { all: levelOf(slices[j].mzBefore[name], j), alone: levelOf(m, j) };
     }
   }
   return { z, slices, profiles: { excite, refocus } };

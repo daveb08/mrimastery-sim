@@ -379,3 +379,33 @@ test("per-pass cross-talk: each pass has less neighbour interaction than the sin
     for (const s of ct.slices) assert.ok(Math.abs(s.factor.WM - 1) < Math.abs(base[s.index] - 1), `pass ${pass} slice ${s.index}`);
   }
 });
+
+// ---- level: signed Mz before the excitation; multi-slice inversion recovery ----
+const FLAIR = { ...SMALL, TR: 9000, TI: 2500, TE: 90, ETL: 16, sliceMm: 5, inversion: "IR" };
+const csfLevel = (extra, slice) => {
+  const ct = crossTalk(build("FSE", { ...FLAIR, ...extra }), TS);
+  return ct.slices.find((s) => s.index === slice).level.CSF;
+};
+test("level: for a sequence without inversion, all / alone is the factor", () => {
+  const ct = crossTalk(build("GRE", { ...SMALL, TR: 500, TE: 10, flip: 30, slices: 5, gapPct: 10 }), TS);
+  for (const s of ct.slices) {
+    assert.ok(s.level.WM.alone > 0 && s.level.WM.all > 0);
+    assert.ok(Math.abs(s.level.WM.all / s.level.WM.alone - s.factor.WM) < 1e-6);
+  }
+});
+test("FLAIR slices far apart with a 1x inversion: neighbours leave the CSF level alone", () => {
+  const l = csfLevel({ slices: 3, gapPct: 400, invThick: 1 }, 1);
+  assert.ok(Math.abs(l.all - l.alone) < 0.01, JSON.stringify(l));
+});
+test("default FLAIR, 12 slices, 20 % gap, 2x inversion: one concatenation spoils the CSF null, two restore most of it (the spec's stop rule)", () => {
+  const P12 = { slices: 12, gapPct: 20, invThick: 2 };
+  const one = csfLevel({ ...P12, concatenations: 1 }, 5);
+  const two = csfLevel({ ...P12, concatenations: 2, pass: 1 }, 5);
+  const d1 = Math.abs(one.all - one.alone), d2 = Math.abs(two.all - two.alone);
+  assert.ok(d1 > 0.05, `1 concatenation: all ${one.all}, alone ${one.alone}`);
+  assert.ok(d2 < d1 / 10, `2 concatenations: all ${two.all}, alone ${two.alone}; shift ${d2} against ${d1}`);
+});
+test("levels are finite and within ±1.05 for every slice and tissue", () => {
+  const ct = crossTalk(build("FSE", { ...FLAIR, slices: 12, gapPct: 20, invThick: 3 }), TS);
+  for (const s of ct.slices) for (const l of Object.values(s.level)) for (const v of [l.all, l.alone]) assert.ok(Number.isFinite(v) && Math.abs(v) <= 1.05, `${v}`);
+});
