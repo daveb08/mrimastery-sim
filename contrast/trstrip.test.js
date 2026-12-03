@@ -49,3 +49,24 @@ test("single slice and 3D give no strip", () => {
   assert.equal(trStripLayout({ mode: "single", N: 1, passes: [[0]] }, 500, "interleaved", 10), null);
   assert.equal(trStripLayout({ mode: "3d", N: 1, passes: [[0]] }, 500, "interleaved", 10), null);
 });
+
+test("inversion recovery: each slice has an inversion mark and a read-out block one r0 apart, plus the TI span", () => {
+  const ir = { invMs: 6, slotMs: 194, r0Ms: 2406, deltaMs: 200, n: 12 };
+  const L = trStripLayout({ mode: "ir", N: 4, maxSlices: 33, concatenations: 1, slotMs: 194, passes: [[0, 1, 2, 3]], ir }, 9000, "interleaved", 288);
+  const blocks = L.rows[0].blocks, inv = blocks.filter((b) => b.kind === "inv"), read = blocks.filter((b) => b.kind === "read");
+  assert.equal(blocks.length, 8);
+  assert.deepEqual(inv.map((b) => b.slice), [1, 3, 2, 4]);
+  assert.deepEqual(read.map((b) => b.slice), [1, 3, 2, 4]);
+  inv.forEach((b, a) => {
+    assert.ok(Math.abs(b.x0 - a * 200 / 9000) < 1e-12 && Math.abs(b.x1 - b.x0 - 6 / 9000) < 1e-12);
+    assert.ok(Math.abs(read[a].x0 - b.x0 - 2406 / 9000) < 1e-12 && Math.abs(read[a].x1 - read[a].x0 - 194 / 9000) < 1e-12);
+  });
+  assert.deepEqual(L.ti, { x0: 0, x1: 2406 / 9000 });
+  assert.ok(Math.abs(L.rows[0].idleFrom - (600 + 2406 + 194) / 9000) < 1e-12);
+  assert.equal(L.caption, "4 of max 33 slices per TR · 1 concatenation · TA 4:48");
+});
+test("inversion recovery with one slice gives no strip; other modes carry no kind or ti", () => {
+  assert.equal(trStripLayout({ mode: "ir", N: 1, maxSlices: null, concatenations: 1, passes: [[0]] }, 9000, "interleaved", 100), null);
+  const L = trStripLayout(packed(5, 1, 21, 20), 500, "interleaved", 288);
+  assert.equal(L.ti, undefined); assert.equal(L.rows[0].blocks[0].kind, undefined);
+});
