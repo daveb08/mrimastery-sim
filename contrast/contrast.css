@@ -83,6 +83,8 @@ a.btn:hover { border-color: var(--accent); }
 .trstrip[hidden] { display: none; }
 .trstrip svg { display: block; width: 100%; height: auto; max-width: 100%; }
 .trstrip .caption { margin: 4px 0 0; }
+.trlegend .lg { margin-left: .9em; white-space: nowrap; }
+.trlegend .lg[hidden] { display: none; }
 .stackck { justify-content: flex-end; margin: 0 0 4px; font-size: .92rem; }
 .stackck[hidden] { display: none; }
 .frame .sl { position: absolute; left: 0; right: 0; height: 1px; background: rgba(102, 153, 255, .6); pointer-events: none; }

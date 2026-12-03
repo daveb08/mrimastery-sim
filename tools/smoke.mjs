@@ -169,6 +169,14 @@ const PAGES = [
     ["expect", "the inversion-thickness value is not on the slider's row (dragging must not resize the slider)", `(() => {
       const v = document.getElementById("c_invThickV").getBoundingClientRect(), s = document.getElementById("c_invThick").getBoundingClientRect();
       return v.bottom <= s.top + 1; })()`],
+    ["expect", "the strip's words TI, invert, read and idle each have a '?' explanation; focusing TI's opens it", `(() => {
+      const btn = (id) => document.getElementById(id).nextElementSibling;
+      const all = ["trhTI", "trhInv", "trhRead", "trhIdle"].every((id) => btn(id)?.classList.contains("hint-btn") && btn(id).checkVisibility());
+      btn("trhTI").focus();
+      if (!document.hasFocus()) btn("trhTI").dispatchEvent(new FocusEvent("focus")); // headless pages never have window focus
+      const pop = document.querySelector(".hint-pop:not([hidden])"), open = !!pop && pop.textContent.includes("Inversion time");
+      btn("trhTI").blur();
+      return all && open ? true : "buttons " + all + ", popup " + open + ": " + ["trhTI", "trhInv", "trhRead", "trhIdle"].map((id) => id + "=" + (btn(id)?.className ?? "none") + "/" + !!btn(id)?.checkVisibility()).join(" ") + " | " + (pop?.textContent ?? "no popup").slice(0, 40); })()`],
     ["set", "c_concatenations", 2],
     ["expect", "2 concatenations: the residual CSF drops and the advice goes; two passes are drawn", `(() => {
       const r = document.getElementById("irResidual"), v = Number(r.dataset.residual);
@@ -186,6 +194,7 @@ const PAGES = [
     ["set", "seq", "DIR"], ["click", "tabBtnGeometry"],
     ["expect", "DIR: slices input disabled, 'coming next' note, no strip", `document.getElementById("c_slices").disabled && document.getElementById("sliceNote").innerText.includes("coming next") && document.getElementById("trstrip").hidden`],
     ["set", "seq", "FSE"], ["click", "tabBtnGeometry"],
+    ["expect", "FSE: the strip explains idle but not TI, invert or read", `document.getElementById("trhIdle").nextElementSibling.checkVisibility() && !document.getElementById("trhTI").checkVisibility() && !document.getElementById("trhRead").checkVisibility()`],
     ["expect", "FSE with the 12 slices kept: the plain strip, no residual read-out or inversion control", `!document.getElementById("trstrip").hidden && !document.querySelector('#trstripSvg rect[data-kind]')
       && !document.getElementById("irResidual").checkVisibility() && !document.getElementById("irLimits").checkVisibility() && document.querySelector('[data-key="invThick"]').hidden`],
     ["set", "c_slices", 1],

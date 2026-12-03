@@ -21,6 +21,7 @@ import { acquisitionPlan, maskAt, progressLabel, stepProgress, trajectory } from
 import { explorerUrl } from "../kspace/settings.js";
 import { trStripLayout } from "./trstrip.js";
 import { slicePositions } from "../shared/sequence.js";
+import { attachHints } from "../shared/hint.js";
 import { PROTOCOL_DEFAULTS, protocolMode, protocolTiming, middleSliceFactors, middleSliceIrShift, irResidual, defaultInvThick, invThickOf } from "./protocol.js";
 
 const $ = (id) => document.getElementById(id);
@@ -357,12 +358,28 @@ function renderPsd(m) {
     : `${p.seq} has no pulse-sequence diagram yet.`;
 }
 
+// Explanations for the words drawn in the TR strip (hover, focus or tap the "?" beside each word under the strip).
+attachHints({
+  trhTI: "Inversion time: the wait from a slice's inversion pulse to its own read-out. The bracket shows it for the first slice; every slice "
+    + "waits the same TI. The scanner does not sit still during that wait: it plays the inversions, and later the read-outs, of the other "
+    + "slices. TI is chosen so that the tissue to be suppressed (CSF for FLAIR, fat for STIR) passes through zero just as the slice is read out.",
+  trhInv: "One thin mark per slice: its 180° inversion pulse. The mark has the colour of that slice's read-out block. The marks are spaced "
+    + "so that the read-out of an earlier slice fits between two later inversions.",
+  trhRead: "One block per slice: its excitation and echo train, starting exactly one TI after the mark of the same colour. S1, S2, ... are "
+    + "the slice numbers, in the order they are played.",
+  trhIdle: "The part of the TR left over after the last slice's read-out. Nothing is played and the magnetization recovers. More slices, "
+    + "up to the maximum per TR, fill this time without making the scan longer. A shorter TR removes idle time but changes the contrast "
+    + "(and, for FLAIR and STIR, the TI that nulls the tissue).",
+});
+
 // TR timeline strip: one bar per concatenation (at most four), one block per slice in acquisition order.
 const SVGNS = "http://www.w3.org/2000/svg";
 function renderTrStrip(m) {
   const L = trStripLayout(timing, p.TR, p.sliceOrder, m.scanSec);
   $("trstrip").hidden = !L;
   if (!L) return;
+  $("trLegend").hidden = timing.mode === "sequential"; // slice-by-slice: no idle time and no inversion lanes to explain
+  for (const g of document.querySelectorAll("#trLegend [data-ir]")) g.hidden = !L.ti;
   // Drawn in CSS pixels (viewBox = rendered width) so the labels are real font sizes that follow the site's text scale.
   const FS = Math.round(12 * textScale() * 10) / 10, ROW = Math.round(FS * 2), GAP = 6;
   const W = Math.max(280, Math.round($("trstripSvg").parentElement.clientWidth || 600));
