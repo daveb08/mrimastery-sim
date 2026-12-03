@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GAMMA_BAR, DEFAULTS, DEFAULT_LIMITS, gradArea, gradEnd, shortestTrap, spinEcho, gradientEcho, fastSpinEcho, epi, BUILDERS,
-  withInversion, slicePositions, acquisitionOrder, RF_SHAPE, concatenationSlices, sliceTiming,
+  withInversion, slicePositions, acquisitionOrder, RF_SHAPE, concatenationSlices, sliceTiming, irSchedule, irSliceTiming,
 } from "./sequence.js";
 import { areaUpTo, prepare, adcSamples, adcTimes } from "./ktraj.js";
+import { createHash } from "node:crypto";
+import { explorerParams } from "../kspace/settings.js";
 import { echoTrainReadouts, acquiredRows } from "../contrast/acquisition.js";
 
 const P = { ...DEFAULTS, nx: 64, ny: 64 };
@@ -233,8 +235,8 @@ test("sliceTiming reports a TR shorter than one slice", () => {
   assert.ok(t.messages.some((m) => /shorter than one slice/.test(m)), t.messages.join("|"));
   assert.ok(!sliceTiming({ seq: "FSE", ...P, ETL: 8, TR: 5000, slices: 3 }, rowsAll(8)).messages.some((m) => /shorter than one slice/.test(m)));
 });
-test("multi-slice forces the inversion off", () => {
-  const seq = BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", slices: 3 }, rowsAll(8));
+test("multi-slice double inversion is not modelled yet: the inversions are left out", () => {
+  const seq = BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "DIR", slices: 3 }, rowsAll(8));
   assert.ok(!seq.events.some((e) => e.kind === "rf" && e.role === "invert"));
 });
 
@@ -362,4 +364,81 @@ test("sliceTiming needs a known sequence", () => {
   assert.throws(() => sliceTiming({ ...P }, 32), /no sequence given/);
   assert.throws(() => sliceTiming({ ...P, seq: "bSSFP" }, 32), /unknown sequence "bSSFP"/);
   assert.throws(() => sliceTiming({ ...P, seq: "toString" }, 32), /unknown sequence/);
+});
+
+// ---- multi-slice inversion recovery (docs/superpowers/specs/2026-12-03-multislice-ir-design.md) ----
+test("without an inversion every builder's output is what it was before multi-slice inversion recovery", () => {
+  const was = { SE1: "637bbf2086ced08c", SE5: "e45fbdd347c80db5", GRE1: "6fca64865a9ea76b", GRE5: "5d524ec84243e31b",
+    FSE1: "a4a43dc304f8b9ba", FSE5: "36a8549d7fa2c78c", EPI1: "6e3eb872df937734", EPI5: "36e0295b696c648e" };
+  for (const [k, rows] of MS_CASES) for (const n of [1, 5]) {
+    const h = createHash("sha256").update(JSON.stringify(BUILDERS[k]({ ...P, TR: 3000, slices: n }, rows))).digest("hex").slice(0, 16);
+    assert.equal(h, was[`${k}${n}`], `${k} with ${n} slices`);
+  }
+});
+test("irSchedule: a long TI interleaves, a short TI plays invert-wait-read per slice, and at least one slice always fits", () => {
+  assert.deepEqual(irSchedule({ TR: 9000, invMs: 6, slotMs: 194, r0Ms: 2406 }), { n: 12, deltaMs: 200, maxSlices: 33 });
+  assert.deepEqual(irSchedule({ TR: 3000, invMs: 6, slotMs: 100, r0Ms: 90 }), { n: 0, deltaMs: 190, maxSlices: 15 });
+  assert.equal(irSchedule({ TR: 2000, invMs: 6, slotMs: 194, r0Ms: 2406 }).maxSlices, 1);
+});
+test("irSliceTiming: a TR shorter than TI plus one slice is reported, nothing throws", () => {
+  const t = irSliceTiming({ seq: "FSE", ...P, ETL: 16, TR: 2000, TI: 2500, inversion: "IR", slices: 12 }, rowsAll(16));
+  assert.equal(t.maxSlices, 1);
+  assert.match(t.messages.join("|"), /TR/);
+  assert.equal(t.concatenations, 12);
+  assert.throws(() => irSliceTiming({ seq: "FSE", ...P, ETL: 8, slices: 3 }, rowsAll(8)), /inversion/);
+});
+const irCase = (extra, etl) => {
+  const base = { ...P, ETL: etl, inversion: "IR", ...extra };
+  const seq = BUILDERS.FSE(base, rowsAll(etl)), one = fastSpinEcho({ ...base, slices: 1, inversion: "none", TR: Infinity }, rowsAll(etl));
+  const rf = seq.events.filter((e) => e.kind === "rf");
+  return { seq, one, inv: rf.filter((e) => e.role === "invert"), ex: rf.filter((e) => e.role === "excite") };
+};
+for (const [label, extra, etl] of [["FLAIR-like", { TI: 2500, TR: 9000, slices: 12, invThick: 2 }, 16], ["STIR-like", { TI: 200, TR: 3000, slices: 6 }, 8]]) {
+  test(`multi-slice inversion recovery (${label}): every slice is read out exactly TI after its own inversion, nothing overlaps, all inside TR`, () => {
+    const { seq, one, inv, ex } = irCase(extra, etl), N = extra.slices;
+    assert.deepEqual(seq.errors, []);
+    assert.equal(inv.length, N); assert.equal(ex.length, N);
+    assert.deepEqual(inv.map((e) => e.slice), acquisitionOrder(N, "interleaved"));
+    assert.deepEqual(ex.map((e) => e.slice), inv.map((e) => e.slice));
+    for (const e of ex) assert.ok(Math.abs(e.center - inv.find((i) => i.slice === e.slice).center - extra.TI) < 1e-6);
+    for (const e of inv) { assert.ok(Number.isFinite(e.gss) && e.gss > 0); assert.ok(near(e.freqHz, GAMMA_BAR * 1000 * e.gss * e.zMm)); }
+    const { invMs, slotMs, r0Ms, deltaMs } = seq.info.ir;
+    const exC = one.events.find((e) => e.kind === "rf" && e.role === "excite").center;
+    const lobes = seq.events.filter((e) => e.kind === "grad" && e.label === "inversion slice select");
+    const blocks = [...lobes.map((g) => [g.start, g.start + invMs]), ...ex.map((e) => [e.center - exC, e.center - exC + slotMs])].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < blocks.length; i++) assert.ok(blocks[i][0] >= blocks[i - 1][1] - 1e-6, `block ${i} starts at ${blocks[i][0]}, the one before ends at ${blocks[i - 1][1]}`);
+    assert.ok(Math.max(...seq.events.filter((e) => e.kind === "grad").map(gradEnd)) <= seq.tr + 1e-6);
+    assert.equal(seq.tr, extra.TR);
+    assert.ok(near(lobes[1].start - lobes[0].start, deltaMs) && r0Ms > 0);
+    // every slice samples the single-slice k positions
+    const s1 = adcSamples(one), sN = adcSamples(seq);
+    assert.equal(sN.filter((s) => s.slice === 1).length, s1.length);
+  });
+}
+test("multi-slice inversion recovery: exactly maxSlices fit in TR; one more in a single pass raises TR with an error", () => {
+  const base = { ...P, ETL: 8, inversion: "IR", TI: 800, TR: 2000 };
+  const max = BUILDERS.FSE({ ...base, slices: 2 }, rowsAll(8)).info.maxSlices;
+  assert.ok(max >= 2);
+  const fits = BUILDERS.FSE({ ...base, slices: max }, rowsAll(8));
+  assert.deepEqual(fits.errors, []); assert.equal(fits.info.concatenations, 1);
+  const over = BUILDERS.FSE({ ...base, slices: max + 1, concatenations: 1, overflow: "tr" }, rowsAll(8));
+  assert.ok(over.tr > 2000 && over.errors.some((e) => e.startsWith("TR too short")));
+  const auto = BUILDERS.FSE({ ...base, slices: max + 1 }, rowsAll(8));
+  assert.equal(auto.info.concatenations, 2); assert.deepEqual(auto.errors, []);
+});
+test("the inversion thickness divides the inversion's slice-select gradient", () => {
+  const g = (invThick) => irCase({ TI: 2500, TR: 9000, slices: 4, invThick }, 8).inv[0].gss;
+  assert.ok(near(g(2) * 2, g(1)));
+  const single = (invThick) => withInversion(fastSpinEcho)({ ...P, ETL: 8, TR: 9000, inversion: "IR", invThick }, rowsAll(8)).events.find((e) => e.label === "inversion slice select").amp;
+  assert.ok(near(single(2) * 2, single(1)));
+});
+test("too many inversion-recovery slices for a fixed single concatenation: more concatenations, with a message", () => {
+  const t = irSliceTiming({ seq: "FSE", ...P, ETL: 16, TR: 3000, TI: 2500, inversion: "IR", slices: 32, concatenations: 1, overflow: "passes" }, rowsAll(16));
+  assert.ok(t.concatenations > 1);
+  assert.match(t.messages.join("|"), /cannot hold/);
+});
+test("the k-space explorer with an inversion and several slices still plays no inversion (unchanged in stage 1)", () => {
+  const s = { seq: "FSE", inversion: "IR", TI: 2500, TR: 9000, TE: 80, ETL: 8, ny: 64, fov: 240, bw: 260, sliceMm: 5, slices: 3, gMax: 40, slew: 150 };
+  const seq = BUILDERS.FSE(explorerParams(s), rowsAll(8));
+  assert.ok(!seq.events.some((e) => e.kind === "rf" && e.role === "invert"));
 });

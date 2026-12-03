@@ -13,7 +13,7 @@ const CRUSH_CYCLES = 2; // crusher area: cycles of phase across the slice
 
 export const DEFAULTS = {
   fovRead: 240, fovPhase: 240, nx: 128, ny: 128, bw: 260, sliceMm: 5, TE: 20, TR: 500, ETL: 8, flip: 90,
-  rfExcite: 2.0, rfRefocus: 2.0, rfInvert: 4.0, inversion: "none", TI: 2500, TI1: 3400, TI2: 800, limits: DEFAULT_LIMITS,
+  rfExcite: 2.0, rfRefocus: 2.0, rfInvert: 4.0, invThick: 1, inversion: "none", TI: 2500, TI1: 3400, TI2: 800, limits: DEFAULT_LIMITS,
   slices: 1, gapPct: 20, sliceOrder: "interleaved", stackCenterMm: 14,
   concatenations: "auto", overflow: "passes", pass: 0, // overflow "passes": too many slices make more passes; "tr": one pass, longer TR
 };
@@ -210,8 +210,9 @@ export function epi(P0, rows) {
 // P.inversion is "none" | "IR" | "DIR". Inversion times run from each inversion's centre to the excitation's centre:
 // IR uses P.TI; DIR uses P.TI1 (first inversion) and P.TI2 (second, so TI2 < TI1). An inversion only flips Mz, so it
 // leaves k alone; the spoiler after it dephases any transverse magnetisation an imperfect inversion leaves behind.
+// P.invThick (1 by default) makes the inverted slab that many slice thicknesses wide: same pulse, weaker gradient.
 function inversionBlock(P, center) {
-  const lim = P.limits, d = P.rfInvert, gss = sliceSelect(P, d, []);
+  const lim = P.limits, d = P.rfInvert, gss = sliceSelect(P, d, []) / (P.invThick > 0 ? P.invThick : 1);
   const lobe = trap("z", 0, gss, d, lim, "inversion slice select");
   const spoil = shortestTrap("z", 0, 4 / (GAMMA_BAR * P.sliceMm), lim, "spoiler");
   const start = center - lobe.rise - d / 2;
@@ -277,8 +278,7 @@ export function concatenationSlices(n, c) {
 }
 
 // Packing from the slot (one slice's latest gradient end): how many slices fit in TR, and how many passes N slices need.
-function packSlices(P, N, slotMs) {
-  const maxSlices = Math.max(1, Math.floor(P.TR / slotMs));
+function packSlices(P, N, slotMs, maxSlices = Math.max(1, Math.floor(P.TR / slotMs))) {
   const need = Math.ceil(N / maxSlices), messages = [];
   let C;
   if (P.concatenations === "auto" || P.concatenations == null) C = need;
@@ -294,7 +294,8 @@ function packSlices(P, N, slotMs) {
 }
 
 const RAW_BUILDERS = { SE: spinEcho, GRE: gradientEcho, FSE: fastSpinEcho, EPI: epi };
-// Slice timing for the sequence named by P.seq (SE, GRE, FSE or EPI) or for an explicit `build`. Never inversion recovery.
+// Slice timing for the sequence named by P.seq (SE, GRE, FSE or EPI) or for an explicit `build`. Never inversion recovery
+// (that is irSliceTiming).
 export function sliceTiming(P0, rows, build) {
   const P = { ...DEFAULTS, ...P0 };
   if (!build) {
@@ -309,10 +310,52 @@ export function sliceTiming(P0, rows, build) {
   return timing;
 }
 
+// ---- multi-slice inversion recovery: a regular interleave ----
+// Every slice has its own inversion, and its read-out block starts r0Ms after its inversion block starts (so the
+// excitation is exactly TI after the inversion). Inversions are deltaMs apart. With a long TI, deltaMs = (r0Ms − invMs) / n
+// for the largest n that leaves room for one inversion block and one read-out block per period: each period then holds an
+// inversion followed directly by the read-out of the slice inverted n periods earlier. With a short TI (n = 0) each slice
+// is inverted, waits and is read out before the next. Everything of a TR ends inside it, which sets maxSlices.
+export function irSchedule({ TR, invMs, slotMs, r0Ms }) {
+  const n = Math.max(0, Math.floor((r0Ms - invMs) / (invMs + slotMs) + 1e-9));
+  const deltaMs = n >= 1 ? (r0Ms - invMs) / n : r0Ms + slotMs;
+  return { n, deltaMs, maxSlices: Math.max(1, Math.floor((TR - r0Ms - slotMs) / deltaMs + 1e-9) + 1) };
+}
+
+// The pieces of the schedule for imaging block `img` (built with TR: Infinity and no inversion).
+function irPieces(P, img, errors) {
+  const probe = inversionBlock(P, 0);
+  const exCenter = img.events.find((e) => e.kind === "rf" && e.role === "excite").center;
+  const slotMs = Math.max(...img.events.filter((e) => e.kind === "grad").map(gradEnd));
+  const minTI = probe.tail + exCenter;
+  let ti = P.TI;
+  if (ti < minTI - 1e-9) { errors.push(`TI too short: the minimum TI is ${Math.ceil(minTI)} ms`); ti = minTI; }
+  const invMs = probe.lead + probe.tail, r0Ms = probe.lead + ti - exCenter;
+  return { probe, ti, minTI, ir: { invMs, slotMs, r0Ms, ...irSchedule({ TR: P.TR, invMs, slotMs, r0Ms }) } };
+}
+
+// Slice timing of an inversion-recovery sequence (P.inversion "IR") with one inversion per slice: what sliceTiming
+// returns, plus ir: { invMs, slotMs, r0Ms, deltaMs, n, maxSlices }.
+export function irSliceTiming(P0, rows, build) {
+  const P = { ...DEFAULTS, ...P0 };
+  if (!build) {
+    build = Object.hasOwn(RAW_BUILDERS, P0.seq) ? RAW_BUILDERS[P0.seq] : null;
+    if (!build) throw new Error(P0.seq == null ? "irSliceTiming: no sequence given" : `irSliceTiming: unknown sequence "${P0.seq}"`);
+  }
+  if (P.inversion !== "IR") throw new Error("irSliceTiming: needs a single inversion (inversion \"IR\")");
+  const img = build({ ...P0, slices: 1, TR: Infinity, inversion: "none" }, rows);
+  const messages = [], { ir } = irPieces(P, img, messages);
+  const timing = packSlices(P, Math.max(1, Math.floor(P.slices ?? 1)), ir.slotMs, ir.maxSlices);
+  timing.messages.unshift(...messages);
+  if (P.TR < ir.r0Ms + ir.slotMs - 1e-9) timing.messages.push(`TR ${P.TR} ms is shorter than TI plus one slice (${Math.ceil(ir.r0Ms + ir.slotMs)} ms)`);
+  return { ...timing, ir };
+}
+
 export function multiSlice(build) {
   return (P0, rows) => {
     const P = { ...DEFAULTS, ...P0 }, N = Math.floor(P.slices ?? 1);
     if (N <= 1) return build(P0, rows);
+    if (P.inversion === "IR") return multiSliceIR(build, P0, P, N, rows);
     const img = build({ ...P0, TR: Infinity, inversion: "none" }, rows);
     const grads = img.events.filter((e) => e.kind === "grad");
     const block = Math.max(...grads.map(gradEnd));
@@ -347,6 +390,43 @@ export function multiSlice(build) {
     return { events, te: img.te, tr: TR, errors, info: { ...img.info, slices, block, maxSlices: max, requestedTR: P.TR, sliceMm: P.sliceMm, order: P.sliceOrder,
       passes: timing.passes, pass, concatenations: timing.concatenations, scanFactor: timing.scanFactor, slotMs: block, messages: timing.messages } };
   };
+}
+
+function multiSliceIR(build, P0, P, N, rows) {
+  const img = build({ ...P0, TR: Infinity, inversion: "none" }, rows);
+  const errors = [...img.errors], { probe, ti, minTI, ir } = irPieces(P, img, errors);
+  const grads = img.events.filter((e) => e.kind === "grad");
+  const timing = packSlices(P, N, ir.slotMs, ir.maxSlices), max = timing.maxSlices;
+  const pass = Math.min(timing.concatenations - 1, Math.max(0, Math.floor(P.pass ?? 0)));
+  const members = timing.passes[pass], m = members.length;
+  const need = (m - 1) * ir.deltaMs + ir.r0Ms + ir.slotMs;
+  let TR = P.TR;
+  if (TR < need - 1e-6) {
+    errors.push(`TR too short for ${m} slice${m > 1 ? "s" : ""} with the inversion: the minimum TR is ${Math.ceil(need)} ms (at most ${max} slice${max > 1 ? "s" : ""} fit in TR ${P.TR} ms)`);
+    TR = need;
+  }
+  const zs = slicePositions(N, P.sliceMm, P.gapPct, P.stackCenterMm), order = acquisitionOrder(m, P.sliceOrder);
+  const gssAt = (e) => grads.find((g) => g.axis === "z" && g.label === "slice select" && e.center >= g.start + g.rise - 1e-9 && e.center <= g.start + g.rise + g.flat + 1e-9).amp;
+  const invGss = inversionBlock(P, probe.lead).events[0].amp;
+  const events = [];
+  order.forEach((member, a) => {
+    const t0 = a * ir.deltaMs, dt = t0 + ir.r0Ms, slice = members[member], zMm = zs[slice];
+    for (const e of inversionBlock(P, t0 + probe.lead).events) {
+      events.push(e.kind === "rf" ? { ...e, slice, zMm, gss: invGss, freqHz: GAMMA_BAR * 1000 * invGss * zMm } : e);
+    }
+    for (const e of img.events) {
+      if (e.kind === "adc") events.push({ ...e, tc: e.tc + dt, slice });
+      else if (e.kind === "rf") {
+        const gss = gssAt(e);
+        events.push({ ...e, center: e.center + dt, slice, zMm, gss, freqHz: GAMMA_BAR * 1000 * gss * zMm });
+      } else events.push({ ...e, start: e.start + dt });
+    }
+  });
+  events.sort((x, y) => (x.start ?? x.center ?? x.tc) - (y.start ?? y.center ?? y.tc));
+  const slices = members.map((index, i) => ({ index, zMm: zs[index], acq: order.indexOf(i) }));
+  return { events, te: img.te, tr: TR, errors, info: { ...img.info, slices, block: ir.slotMs, maxSlices: max, requestedTR: P.TR, sliceMm: P.sliceMm,
+    order: P.sliceOrder, passes: timing.passes, pass, concatenations: timing.concatenations, scanFactor: timing.scanFactor, slotMs: ir.slotMs,
+    messages: timing.messages, minTI, ti: [ti], ir } };
 }
 
 const wrap = (b) => multiSlice(withInversion(b));
