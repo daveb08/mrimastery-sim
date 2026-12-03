@@ -409,3 +409,8 @@ test("levels are finite and within ±1.05 for every slice and tissue", () => {
   const ct = crossTalk(build("FSE", { ...FLAIR, slices: 12, gapPct: 20, invThick: 3 }), TS);
   for (const s of ct.slices) for (const l of Object.values(s.level)) for (const v of [l.all, l.alone]) assert.ok(Number.isFinite(v) && Math.abs(v) <= 1.05, `${v}`);
 });
+test("irShiftOf: per tissue, the level with all slices minus the level of the slice alone", async () => {
+  const { irShiftOf } = await import("./crosstalk.js");
+  const sl = crossTalk(build("FSE", { ...FLAIR, slices: 5, gapPct: 20, invThick: 2 }), TS).slices[2], sh = irShiftOf(sl);
+  for (const t of Object.keys(TS)) assert.equal(sh[t], sl.level[t].all - sl.level[t].alone);
+});

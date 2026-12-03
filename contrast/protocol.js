@@ -1,7 +1,7 @@
 // DOM-free: the contrast simulator's settings mapped onto the shared slice timing (shared/sequence.js) and cross-talk.
 import { sliceTiming, irSliceTiming, BUILDERS, DEFAULTS } from "../shared/sequence.js";
 import { shotRows } from "../kspace/scan.js";
-import { crossTalk } from "../shared/crosstalk.js";
+import { crossTalk, irShiftOf } from "../shared/crosstalk.js";
 import { tissuesAt } from "./physics.js";
 import { EPI_MIN_TIMING_BW } from "../kspace/settings.js";
 import { EXTRA_TISSUES } from "./image.js";
@@ -92,11 +92,7 @@ export function middleSliceFactors(p) {
 // the textbook longitudinal term (physics.js flairSignal), so one slice stays exactly the textbook equation.
 export function middleSliceIrShift(p) {
   if (protocolMode(p.seq) !== "ir" || nSlices(p) <= 1 || !p.crossTalkOn) return null;
-  return memo(shiftCache, keyOf(p), () => {
-    const out = {};
-    for (const [n, l] of Object.entries(middleSlice(p).level)) out[n] = l.all - l.alone;
-    return out;
-  });
+  return memo(shiftCache, keyOf(p), () => irShiftOf(middleSlice(p)));
 }
 
 // How much of the nulled tissue is left (FLAIR: CSF, STIR: fat), as a fraction of its signal at this TR without the

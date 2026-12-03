@@ -187,3 +187,45 @@ test("inversion recovery with two concatenations: a slice of the other pass has 
   assert.equal(xt.passes.length, 2);
   for (let j = 0; j < 6; j++) { assert.equal(xt.slices[j].pass, j % 2); assert.ok(Number.isFinite(xt.slices[j].level.CSF.all) && Number.isFinite(xt.slices[j].level.CSF.alone)); }
 });
+
+// ---- per-slice signals and residual (the explorer must agree with the contrast page) ----
+test("sliceLabelSignals without an inversion is the plain signals times the cross-talk factors", async () => {
+  const { sliceLabelSignals } = await import("./slicesignal.js");
+  const { labelSignals } = await import("../contrast/image.js");
+  const { labelFactors } = await import("../shared/crosstalk.js");
+  const p = { ...defaultParams("FSE", "3.0T"), freqMatrix: 64, phaseMatrix: 64 };
+  const xt = stackCrossTalk("FSE", params("FSE", { slices: 5, gapPct: 0 }), TISSUE_T1());
+  const lut = labelSignals(computeModel(p), p), f = labelFactors(xt.slices[2].factor), got = sliceLabelSignals(p, xt.slices[2], false);
+  got.forEach((v, i) => assert.ok(Math.abs(v - lut[i] * f[i]) < 1e-6)); // Float32 values
+  assert.deepEqual(Array.from(sliceLabelSignals(p, null, false)), Array.from(lut));
+});
+test("FLAIR stack opened from the contrast page: the explorer's middle-slice CSF signal and residual equal the contrast page's", async () => {
+  const { sliceLabelSignals, sliceResidual } = await import("./slicesignal.js");
+  const { labelSignals } = await import("../contrast/image.js");
+  const { irShiftOf } = await import("../shared/crosstalk.js");
+  const { middleSliceIrShift, irResidual } = await import("../contrast/protocol.js");
+  const { LABELS } = await import("../phantom/phantom.js");
+  const p = { ...defaultParams("FLAIR", "3.0T"), ...PROTOCOL_DEFAULTS, freqMatrix: 256, phaseMatrix: 256, fovRead: 280, fovPhase: 280, slices: 12, gapPct: 20, invThick: 2 };
+  const shift = middleSliceIrShift(p), want = labelSignals(computeModel(p, { irShift: shift }), p);
+  const st = initialState("?" + explorerUrl("../kspace/", p, protocolTiming(p)).split("?")[1]), P = explorerParams(st);
+  assert.deepEqual([P.inversion, P.slices, P.invThick, st.sel], ["IR", 12, 2, 5]);
+  const xt = stackCrossTalk("FSE", P, TISSUE_T1()), sl = xt.slices[st.sel];
+  const mine = irShiftOf(sl);
+  assert.ok(Math.abs(mine.CSF - shift.CSF) < 1e-6, `explorer shift ${mine.CSF}, contrast page ${shift.CSF}`);
+  const got = sliceLabelSignals(p, sl, true);
+  assert.ok(Math.abs(got[LABELS.CSF] - want[LABELS.CSF]) < 1e-6 * want[LABELS.CSF]);
+  const r = sliceResidual(p, sl), ref = irResidual(p, shift.CSF);
+  assert.equal(r.tissue, "CSF");
+  assert.ok(Math.abs(r.value - ref.value) < 1e-6 && Math.abs(r.alone - ref.alone) < 1e-9);
+  assert.ok(sliceResidual(p, xt.slices[0]).value < r.value, "an end slice has one neighbour");
+});
+test("sliceResidual names the tissue the TI nulls: fat at a short TI; a TI below the minimum uses the TI actually played", async () => {
+  const { sliceResidual } = await import("./slicesignal.js");
+  const P = IRP({ TR: 3000, TI: 200, invThick: 1 }), xt = stackCrossTalk("FSE", P, TISSUE_T1());
+  const p = { ...defaultParams("FLAIR", "3.0T"), TR: 3000, TI: 200 };
+  assert.equal(sliceResidual(p, xt.slices[2]).tissue, "Fat");
+  const short = buildShots("FSE", IRP({ TI: 1 }));
+  assert.ok(short.first.info.ti[0] > 1 && short.first.errors.some((e) => e.startsWith("TI too short")));
+  const r = sliceResidual({ ...p, TR: 9000, TI: short.first.info.ti[0] }, stackCrossTalk("FSE", IRP({ TI: 1 }), TISSUE_T1()).slices[2]);
+  assert.ok(Number.isFinite(r.value) && Number.isFinite(r.alone));
+});

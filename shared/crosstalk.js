@@ -94,6 +94,14 @@ export function labelFactors(factor) {
   return out;
 }
 
+// What the other slices add to one slice's signed Mz before its excitation, per tissue: level with all slices − level of
+// the slice alone (slice: an entry of crossTalk(...).slices). Used for multi-slice inversion recovery.
+export function irShiftOf(slice) {
+  const out = {};
+  for (const [name, l] of Object.entries(slice.level)) out[name] = l.all - l.alone;
+  return out;
+}
+
 // Steady-state cross-talk of a multi-slice sequence (shared/sequence.js, slices > 1) for tissues { name: T1 ms }.
 // Model (docs/superpowers/specs/2026-11-04-multislice-design.md, "Cross-talk engine"):
 //   - Each pulse acts at its centre and only on Mz: Mz ← zz(z)·Mz. Transverse magnetisation is spoiled between
