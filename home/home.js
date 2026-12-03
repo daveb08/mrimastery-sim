@@ -342,6 +342,7 @@ function startKspace() {
     const img = filled ? reconFromRows(kData.k, N, rows) : new Float64Array(N * N);
     paint($("ki"), img, 1);
     $("klines").textContent = `${filled} of ${N} lines`;
+    $("kcap").textContent = filled >= N ? "Full image" : "Image so far";
     $("show").dataset.klines = filled;
   };
   step();
