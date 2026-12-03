@@ -587,15 +587,22 @@ function tick(time) {
   advance(dt);
   renderFrame();
   if (play.playing) requestAnimationFrame(tick);
-  else renderFrame(true);
+  else { renderFrame(true); updateSeqHint(); }
 }
 
-function stop() { play.playing = false; }
+function stop() { play.playing = false; updateSeqHint(); }
+
+// while it plays, point back to the sequence diagram if it has scrolled out of view: visitors watching k-space fill may
+// not know the diagram above is playing in step with it
+let diagramInView = true;
+function updateSeqHint() { $("seqHint").hidden = !(play.playing && !diagramInView); }
+new IntersectionObserver(([e]) => { diagramInView = e.isIntersecting; updateSeqHint(); }, { threshold: 0.15 }).observe($("diagramPanel"));
+$("seqHint").addEventListener("click", () => $("diagramPanel").scrollIntoView({ behavior: "smooth", block: "start" }));
 
 $("play").addEventListener("click", () => {
   if (play.playing) { stop(); renderStatus(); return; }
   if (play.shot >= scan.shots.length - 1 && play.t >= shotNow().seq.tr) { play.shot = 0; play.t = 0; renderDiagram(); }
-  play.playing = true; play.lastT = 0;
+  play.playing = true; play.lastT = 0; updateSeqHint();
   requestAnimationFrame(tick);
 });
 $("reset").addEventListener("click", () => { stop(); play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true); });
