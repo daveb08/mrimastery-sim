@@ -21,7 +21,7 @@ import { acquisitionPlan, maskAt, progressLabel, stepProgress, trajectory } from
 import { explorerUrl } from "../kspace/settings.js";
 import { trStripLayout } from "./trstrip.js";
 import { slicePositions } from "../shared/sequence.js";
-import { PROTOCOL_DEFAULTS, protocolMode, protocolTiming, middleSliceFactors } from "./protocol.js";
+import { PROTOCOL_DEFAULTS, protocolMode, protocolTiming, middleSliceFactors, middleSliceIrShift, irResidual, defaultInvThick, invThickOf } from "./protocol.js";
 
 const $ = (id) => document.getElementById(id);
 const COLOR = Object.fromEntries(TISSUE_NAMES.map((n) => [n, TISSUES_BASE[n].color]));
@@ -78,6 +78,7 @@ $("seq").addEventListener("change", () => {
   const keep = Object.fromEntries(GEOMETRY_KEEP.map((k) => [k, p[k]]));
   p = freshStart({ ...defaultParams($("seq").value, p.field), ...keep });
   if (p.seq === "MPRAGE") p.nPartitions = 176;
+  p.invThick = defaultInvThick(p.seq);
   clearPreset(); buildControls(); update();
 });
 $("field").addEventListener("change", () => {
@@ -92,6 +93,7 @@ $("preset").addEventListener("change", () => {
   if (!key) { clearPreset(); return; }
   basePreset = key; customOption.hidden = customOption.disabled = true;
   p = { ...PROTOCOL_DEFAULTS, ...defaultParams(null, p.field, key) }; // protocol presets are single-slice
+  p.invThick = defaultInvThick(p.seq);
   $("seq").value = p.seq;
   buildControls(); update();
 });
@@ -186,6 +188,7 @@ function buildSliceControls(geometry) {
     gapPct: slider("gapPct", "Slice gap (% of thickness)", 0, 100, 10),
     sliceOrder: selectControl("sliceOrder", "Order", [["interleaved", "Interleaved"], ["sequential", "Sequential"]]),
     concatenations: selectControl("concatenations", "Concatenations", [["auto", "Auto"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]]),
+    invThick: slider("invThick", "Inversion thickness (× slice)", 1, 3, 0.25, (v) => `${v}×`),
     crossTalkOn: checkbox("crossTalkOn", "Include cross-talk (Bloch-simulated slice profiles)"),
   };
   for (const [k, w] of Object.entries(wraps)) { w.dataset.key = k; geometry.append(w); }
@@ -196,8 +199,9 @@ function syncSliceControls() {
   const g = $("paneGeometry");
   if (!g.querySelector('[data-key="slices"]')) return;
   const mode = protocolMode(p.seq), many = timing.N > 1;
+  const packs = mode === "packed" || mode === "ir";
   const show = {
-    slices: true, gapPct: many, sliceOrder: many, concatenations: many && mode === "packed", crossTalkOn: many && mode === "packed",
+    slices: true, gapPct: many, sliceOrder: many, concatenations: many && packs, invThick: many && mode === "ir", crossTalkOn: many && packs,
   };
   for (const [k, on] of Object.entries(show)) g.querySelector(`[data-key="${k}"]`).hidden = !on;
   const sl = $("c_slices"), single = mode === "single";
@@ -205,8 +209,14 @@ function syncSliceControls() {
   sl.value = single ? 1 : p.slices;
   $("c_slicesV").textContent = sl.value;
   $("c_gapPctV").textContent = `${p.gapPct} % · ${(p.gapPct * p.sliceMm / 100).toFixed(1)} mm`;
+  p.invThick = invThickOf(p);
+  $("c_invThick").value = p.invThick;
+  $("c_invThickV").textContent = `${p.invThick}×`;
   $("sliceNote").textContent = single
-    ? "Multi-slice inversion recovery (interleaved inversions, CSF nulling and concatenations) is coming next."
+    ? "Multi-slice double inversion recovery is coming next."
+    : mode === "ir" && many ? "Every slice has its own inversion pulse, one TI before its read-out. "
+      + (p.seq === "FLAIR" ? "An inversion 2× the slice thickness is a Siemens-like default for head FLAIR: a wider inversion also inverts CSF about to flow into the slice, but it overlaps the neighbouring slices."
+        : "For STIR the inversion is as thick as the slice: fat does not flow into the slice, so a wider inversion gains nothing.")
     : p.seq === "bSSFP" ? "bSSFP keeps one slice in steady state at a time, so slices are acquired one after another."
     : p.seq === "DWI" ? "Slice timing uses an EPI readout bandwidth of at least 1500 Hz/px; the diffusion gradients are not timed here."
     : p.seq === "EPI (single-shot)" ? "Slice timing uses an EPI readout bandwidth of at least 1500 Hz/px." : "";
@@ -312,7 +322,7 @@ function renderPlots(m) {
   if (!$("tabCurves").hidden) {
     const { first, second } = sweepSpec(p.seq, p);
     [["plotCurve1", first], ["plotCurve2", second]].forEach(([id, spec]) => {
-      const { x, y } = sweep(p.seq, p, spec.key, spec.max);
+      const { x, y } = sweep(p.seq, p, spec.key, spec.max, 120, m.irShift);
       const now = spec.key === "TR" && p.seq === "bSSFP" ? p.TR : p[spec.key];
       draw(id, TISSUE_NAMES.map((n) => ({ type: "scatter", mode: "lines", x, y: y[n], name: n, line: { color: COLOR[n], width: 2 } })),
         layout({ title: TITLE(`Signal vs ${spec.label}`), xaxis: axisStyle({ title: spec.label }),
@@ -357,6 +367,9 @@ function renderTrStrip(m) {
   const FS = Math.round(12 * textScale() * 10) / 10, ROW = Math.round(FS * 2), GAP = 6;
   const W = Math.max(280, Math.round($("trstripSvg").parentElement.clientWidth || 600));
   const LEFT = L.rows.length > 1 ? Math.ceil(FS * 4.2) : 0, X = W - LEFT - 2;
+  const ir = !!L.ti, TOP = ir ? Math.ceil(FS * 1.5) : 0; // inversion recovery: room for the TI bracket, and two lanes per row
+  if (ir) { renderIrStrip(L, { FS, ROW, GAP, W, TOP }); return; }
+  $("irResidual").hidden = $("irLimits").hidden = true;
   const H = L.rows.length * (ROW + GAP) + (L.more ? Math.ceil(FS * 1.6) : 0) + 2;
   const svg = $("trstripSvg");
   svg.replaceChildren();
@@ -382,12 +395,68 @@ function renderTrStrip(m) {
   if (L.more) el("text", { x: LEFT, y: H - 4, fill: "#FFAA44", "font-size": FS }, `+ ${L.more} more pass${L.more > 1 ? "es" : ""}`);
   $("trCaption").textContent = L.caption + (timing.mode === "packed" ? " (each bar is one TR)" : " (each block is one slice's whole acquisition)");
 }
+
+// Inversion recovery: per pass, an upper lane of inversion marks and a lower lane of read-out blocks. A slice's mark and
+// block share a colour; the bracket on top spans one TI (first slice's inversion to its read-out).
+const sliceHue = (slice) => `hsl(${(slice * 137.5) % 360} 65% 62%)`;
+function renderIrStrip(L, { FS, ROW, GAP, W, TOP }) {
+  const LANE_I = Math.round(ROW * 0.6), LANE_R = ROW, RH = LANE_I + LANE_R;
+  const LEFT = Math.ceil(FS * (L.rows.length > 1 ? 6.2 : 4.4)), X = W - LEFT - 2;
+  const H = TOP + L.rows.length * (RH + GAP) + (L.more ? Math.ceil(FS * 1.6) : 0) + 2;
+  const svg = $("trstripSvg");
+  svg.replaceChildren();
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", H);
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    svg.append(e);
+  };
+  const x0 = LEFT + L.ti.x0 * X, x1 = LEFT + L.ti.x1 * X, by = TOP - 4;
+  el("path", { d: `M${x0} ${by + 3}V${by}H${x1}V${by + 3}`, fill: "none", stroke: "#ddd", "stroke-width": 1 });
+  el("text", { x: (x0 + x1) / 2, y: by - 3, fill: "#ddd", "font-size": FS, "text-anchor": "middle" }, "TI");
+  L.rows.forEach((row, r) => {
+    const y = TOP + r * (RH + GAP), pass = L.rows.length > 1 ? `P${r + 1} ` : "";
+    el("text", { x: 0, y: y + LANE_I / 2 + FS * 0.35, fill: "#aaa", "font-size": FS }, `${pass}invert`);
+    el("text", { x: 0, y: y + LANE_I + LANE_R / 2 + FS * 0.35, fill: "#aaa", "font-size": FS }, `${pass}read`);
+    el("rect", { x: LEFT, y, width: X, height: RH, fill: "#1a1a1a", stroke: "#444", "stroke-width": 1 });
+    el("line", { x1: LEFT, x2: LEFT + X, y1: y + LANE_I, y2: y + LANE_I, stroke: "#333", "stroke-width": 1 });
+    for (const b of row.blocks) {
+      const inv = b.kind === "inv", w = Math.max(inv ? 2 : 0.5, (b.x1 - b.x0) * X), bx = LEFT + b.x0 * X, label = `S${b.slice}`;
+      el("rect", { x: bx, y: inv ? y : y + LANE_I, width: w, height: inv ? LANE_I : LANE_R, fill: sliceHue(b.slice), "data-kind": b.kind,
+        "data-slice": b.slice, stroke: "#1a1a1a", "stroke-width": inv ? 0 : 1 });
+      if (!inv && w >= label.length * FS * 0.62 + 4) el("text", { x: bx + w / 2, y: y + LANE_I + LANE_R / 2 + FS * 0.35, fill: "#111", "font-size": FS, "text-anchor": "middle" }, label);
+    }
+    if ((1 - row.idleFrom) * X > FS * 5) el("text", { x: LEFT + (row.idleFrom + 1) / 2 * X, y: y + LANE_I + LANE_R / 2 + FS * 0.35, fill: "#aaa", "font-size": FS, "text-anchor": "middle" }, "idle");
+  });
+  if (L.more) el("text", { x: LEFT, y: H - 4, fill: "#FFAA44", "font-size": FS }, `+ ${L.more} more pass${L.more > 1 ? "es" : ""}`);
+  $("trCaption").textContent = L.caption + " (each bar is one TR; a slice's inversion mark and read-out block share a colour)";
+  renderIrResidual();
+}
+
+// How much of the nulled tissue (FLAIR: CSF, STIR: fat) the middle slice still shows, and what to do about it.
+const IR_NOTE_AT = 0.05; // the advice appears when the neighbours add this much (as a fraction of the un-nulled signal)
+function renderIrResidual() {
+  const r = irResidual(p, model.irShift?.[p.seq === "FLAIR" ? "CSF" : "Fat"] ?? 0), box = $("irResidual");
+  box.hidden = $("irLimits").hidden = !r;
+  if (!r) return;
+  const pct = (v) => `${(v * 100).toFixed(0)} %`, name = r.tissue === "CSF" ? "CSF" : "fat";
+  let text = `Residual ${name}: ${pct(r.value)} of its signal without the inversion (one slice alone: ${pct(r.alone)}).`;
+  if (!p.crossTalkOn) text += " Cross-talk is switched off, so the neighbouring inversions are not counted.";
+  else if (r.value - r.alone >= IR_NOTE_AT) {
+    text += ` Neighbouring inversions overlap this slice. Try ${timing.concatenations + 1} concatenations or a wider gap.`;
+    if (p.seq === "FLAIR" && p.concatenations === "auto" && timing.concatenations === 1) text += " Siemens recommends at least 2 concatenations for head FLAIR for this reason.";
+  }
+  box.textContent = text;
+  box.dataset.residual = r.value.toFixed(4);
+}
 window.addEventListener("resize", () => { if (model) renderTrStrip(model); });
 
 function update() {
   normalize(p);
   timing = protocolTiming(p);
-  model = computeModel(p, { scanFactor: timing.scanFactor, crossTalk: middleSliceFactors(p) });
+  model = computeModel(p, { scanFactor: timing.scanFactor, crossTalk: middleSliceFactors(p), irShift: middleSliceIrShift(p) });
   syncSliceControls();
   $("stackWrap").hidden = !(timing.N > 1 && timing.mode !== "3d");
   renderMeters(model); renderChips(model); renderMessages(model); renderNotes(model); renderPlots(model); renderPsd(model); renderTrStrip(model); scheduleImages();

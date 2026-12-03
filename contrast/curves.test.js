@@ -72,3 +72,14 @@ test("every sequence yields finite, non-negative CNR sweeps for both axes", () =
     }
   }
 });
+test("FLAIR curves hold the inversion shift of several slices, so they pass through the page's values", async () => {
+  const { computeModel, defaultParams } = await import("./physics.js");
+  const { sweep, cnrSweep } = await import("./curves.js");
+  const p = defaultParams("FLAIR", "3.0T"), irShift = { WM: -0.01, GM: 0.01, CSF: 0.2, Fat: 0 };
+  const m = computeModel(p, { irShift });
+  const s = sweep("FLAIR", p, "TI", 2 * p.TI, 120, irShift);
+  assert.ok(Math.abs(s.y.CSF[59] - m.baseSignals.CSF) < 1e-9); // point 60 of 120 is TI itself
+  assert.notEqual(s.y.CSF[59], sweep("FLAIR", p, "TI", 2 * p.TI).y.CSF[59]);
+  const c = cnrSweep(p, m, "TI", 2 * p.TI);
+  assert.ok(Math.abs(c.y.wmCsf[59] - m.cnr.wmCsf) < 1e-6);
+});

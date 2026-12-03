@@ -98,3 +98,10 @@ test("cross-talk factors scale the muscle and lesion label signals", () => {
   assert.ok(Math.abs(b[LABELS.MUSCLE] - a[LABELS.MUSCLE] * 0.25) < 1e-6);
   assert.ok(Math.abs(b[LABELS.WM] - a[LABELS.WM]) < 1e-6);
 });
+test("the inversion shift of several FLAIR slices reaches the muscle and lesion label signals too", () => {
+  const p = defaultParams("FLAIR", "3.0T");
+  const a = labelSignals(computeModel(p), p);
+  const b = labelSignals(computeModel(p, { irShift: { WM: 0, GM: 0, CSF: 0.2, Fat: 0, muscle: 0.1, lesion: 0.1 } }), p);
+  assert.ok(b[LABELS.CSF] > a[LABELS.CSF] && b[LABELS.MUSCLE] !== a[LABELS.MUSCLE] && b[LABELS.LESION] !== a[LABELS.LESION]);
+  assert.equal(b[LABELS.WM], a[LABELS.WM]);
+});

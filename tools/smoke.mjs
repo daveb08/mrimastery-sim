@@ -151,8 +151,44 @@ const PAGES = [
     ["set", "c_slices", 1],
     ["expect", "slices 1: strip and stack checkbox hidden", `document.getElementById("trstrip").hidden && document.getElementById("stackWrap").hidden`],
     ["expect", "slices 1: gap and cross-talk hidden", `!document.getElementById("c_gapPct").checkVisibility() && !document.getElementById("c_crossTalkOn").checkVisibility()`],
-    ["set", "seq", "FLAIR"],
-    ["expect", "FLAIR: slices input disabled, note visible", `document.getElementById("c_slices").disabled && document.getElementById("sliceNote").innerText.includes("coming next")`],
+    ["set", "seq", "FLAIR"], ["click", "tabBtnGeometry"],
+    ["expect", "FLAIR with one slice: slices enabled, no strip, no residual read-out, no inversion-thickness control", `!document.getElementById("c_slices").disabled && document.getElementById("trstrip").hidden
+      && !document.getElementById("irResidual").checkVisibility() && document.querySelector('[data-key="invThick"]').hidden`],
+    ["set", "c_slices", 12],
+    ["expect", "FLAIR with 12 slices: 12 inversion marks and 12 read-outs with a TI bracket, residual CSF with the Siemens advice, inversion 2x", `(() => {
+      const svg = document.getElementById("trstripSvg"), r = document.getElementById("irResidual");
+      window.__res1 = Number(r.dataset.residual);
+      const bad = Object.entries({ strip: !document.getElementById("trstrip").hidden, marks: svg.querySelectorAll('rect[data-kind="inv"]').length === 12,
+        readouts: svg.querySelectorAll('rect[data-kind="read"]').length === 12, bracket: svg.textContent.includes("TI"),
+        text: /Residual CSF: \\d+ % of its signal without the inversion \\(one slice alone: \\d+ %\\)/.test(r.innerText),
+        advice: r.innerText.includes("Try 2 concatenations") && r.innerText.includes("Siemens recommends at least 2 concatenations"),
+        limits: document.getElementById("irLimits").checkVisibility(), control: !document.querySelector('[data-key="invThick"]').hidden,
+        value: document.getElementById("c_invThick").value === "2" && document.getElementById("c_invThickV").textContent === "2×",
+        residual: window.__res1 > 0.08 }).filter(([, ok]) => !ok).map(([k]) => k);
+      return bad.length ? bad.join(", ") + " | " + r.innerText : true; })()`],
+    ["expect", "the inversion-thickness value is not on the slider's row (dragging must not resize the slider)", `(() => {
+      const v = document.getElementById("c_invThickV").getBoundingClientRect(), s = document.getElementById("c_invThick").getBoundingClientRect();
+      return v.bottom <= s.top + 1; })()`],
+    ["set", "c_concatenations", 2],
+    ["expect", "2 concatenations: the residual CSF drops and the advice goes; two passes are drawn", `(() => {
+      const r = document.getElementById("irResidual"), v = Number(r.dataset.residual);
+      return v < window.__res1 - 0.05 && !r.innerText.includes("Try") && !r.innerText.includes("Siemens") && document.getElementById("trstripSvg").textContent.includes("P2 read"); })()`],
+    ["set", "c_concatenations", "auto"], ["set", "c_invThick", 1],
+    ["expect", "inversion as thick as the slice: no overlap advice", `!document.getElementById("irResidual").innerText.includes("Try") && document.getElementById("c_invThickV").textContent === "1×"`],
+    ["set", "seq", "STIR"], ["click", "tabBtnGeometry"],
+    ["expect", "STIR keeps the 12 slices, inversion 1x, and reports residual fat", `(() => {
+      const r = document.getElementById("irResidual").innerText;
+      const bad = Object.entries({ slices: document.getElementById("c_slices").value === "12", value: document.getElementById("c_invThick").value === "1",
+        text: /Residual fat: \\d+ %/.test(r), marks: document.querySelectorAll('#trstripSvg rect[data-kind="inv"]').length === 12 }).filter(([, ok]) => !ok).map(([k]) => k);
+      return bad.length ? bad.join(", ") + " | " + r : true; })()`],
+    ["set", "seq", "FLAIR"], ["click", "tabBtnGeometry"],
+    ["expect", "back to FLAIR: inversion thickness returns to 2x", `document.getElementById("c_invThick").value === "2"`],
+    ["set", "seq", "DIR"], ["click", "tabBtnGeometry"],
+    ["expect", "DIR: slices input disabled, 'coming next' note, no strip", `document.getElementById("c_slices").disabled && document.getElementById("sliceNote").innerText.includes("coming next") && document.getElementById("trstrip").hidden`],
+    ["set", "seq", "FSE"], ["click", "tabBtnGeometry"],
+    ["expect", "FSE with the 12 slices kept: the plain strip, no residual read-out or inversion control", `!document.getElementById("trstrip").hidden && !document.querySelector('#trstripSvg rect[data-kind]')
+      && !document.getElementById("irResidual").checkVisibility() && !document.getElementById("irLimits").checkVisibility() && document.querySelector('[data-key="invThick"]').hidden`],
+    ["set", "c_slices", 1],
     ["set", "seq", "MPRAGE"],
     ["expect", "MPRAGE: no slice controls", `!document.getElementById("c_slices")`],
     // the link to the explorer carries the stack and the resolved concatenations; the explorer opens on the middle slice

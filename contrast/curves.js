@@ -13,13 +13,14 @@ export function sweepSpec(seq, p) {
   return { first, second };
 }
 
-export function sweep(seq, p, key, max, n = 120) {
+// shift: the model's irShift (multi-slice FLAIR and STIR), held at its current values along the sweep.
+export function sweep(seq, p, key, max, n = 120, shift = null) {
   const tissues = tissuesAt(p.field);
   const x = Array.from({ length: n }, (_, i) => (max * (i + 1)) / n);
   const y = {};
   for (const name of TISSUE_NAMES) {
     y[name] = x.map((v) => tissueSignal(seq, { ...p, [key]: v, ...(seq === "bSSFP" && key === "TR" ? { TE: v / 2 } : {}) },
-      tissues[name], name === "Fat"));
+      tissues[name], name === "Fat", shift?.[name] ?? 0));
   }
   return { x, y };
 }
@@ -32,11 +33,11 @@ export const CNR_PAIRS = [
 ];
 
 // CNR against one parameter, in the model's own CNR units: signal difference x voxel-volume scale / noise. TR, TE, TI and
-// flip angle do not change the noise, so one scale serves the whole sweep. Cross-talk factors are held at their current
+// flip angle do not change the noise, so one scale serves the whole sweep. Cross-talk factors and inversion shifts are held at their current
 // values, so the curve passes exactly through the CNR numbers on the page.
 // peak is the highest point of the WM-GM curve, or null when that is at either end of the sweep (still rising or falling).
 export function cnrSweep(p, model, key, max, n = 120) {
-  const { x, y: s } = sweep(p.seq, p, key, max, n);
+  const { x, y: s } = sweep(p.seq, p, key, max, n, model.irShift);
   const scale = (model.volScale * Math.sqrt(p.pfFraction ?? 1)) / model.noiseFloor;
   const ct = model.crossTalk ?? {};
   const y = {};
