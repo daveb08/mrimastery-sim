@@ -20,6 +20,13 @@
   body[data-phantom="brainweb"] .bwonly { display: inline; }
   body[data-phantom="brainweb"] .gen, body[data-phantom="colin27"] .gen { display: none; }
   .c27only { display: none; }
+  /* the Phantom menu appears once the Colin27 file answers (it ships with the site); keep its slot meanwhile so the
+     controls do not reflow and push the images down as the page loads */
+  #phantomSrcBox[hidden] { display: block !important; visibility: hidden; }
+  #phantomSrcBox[hidden] > #phantomSrc[hidden] { display: inline-block !important; }
+  #legend:empty { min-height: 20px; }
+  /* the loading line, then the anatomy credit and "Cite", take turns here: hold the credit's space from the start */
+  @media (min-width: 761px) { .srcnote { min-height: 5.55rem; } }
   body[data-phantom="colin27"] span.c27only { display: inline; }
   body[data-phantom="colin27"] p.c27only { display: block; }
   .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -86,6 +93,7 @@
       <div><label for="xpos">Sagittal slice (x, mm) <span class="v" id="xposV"></span></label>
         <input id="xpos" type="range" min="-70" max="70" step="1" value="5"></div>
     </div>
+    <div class="srcnote">
     <p class="caption" id="bwStatus" role="status" hidden></p>
     <p class="caption" id="c27Credit" hidden>Anatomy: <a href="https://nist.mni.mcgill.ca/colin-27-average-brain-2008/" target="_blank" rel="noopener">Colin 27 Average Brain, high-resolution version 2008</a>: the tissue classes of one normal adult's head, covering the head down to about the skull base. Copyright (C) 1993&ndash;2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Only tissue membership is stored; the simulator computes the signal.</p>
     <details id="c27Cite" hidden><summary>Cite Colin27</summary>
@@ -101,6 +109,7 @@
     <li>D.L. Collins, A.P. Zijdenbos, V. Kollokian, J.G. Sled, N.J. Kabani, C.J. Holmes, A.C. Evans: Design and Construction of a Realistic Digital Brain Phantom. IEEE Transactions on Medical Imaging 17(3):463-468, 1998.</li>
     <li>B. Aubert-Broche, M. Griffin, G.B. Pike, A.C. Evans, D.L. Collins: Twenty new digital brain phantoms for creation of validation image data bases. IEEE Transactions on Medical Imaging 25(11):1410-1416, 2006.</li>
     </ul></details>
+    </div>
     <div class="legend" id="legend"></div>
   </div>
 

@@ -29,6 +29,10 @@
   #circuit svg { width: 100%; max-width: 640px; height: auto; display: block; margin: 0 auto; }
   /* plots take what is left of the window once the header, readouts and circuit are placed */
   .plot { height: max(280px, calc(100vh - 560px)); }
+  /* reserve the space the script fills, so the plots do not jump down as the page loads */
+  #status:empty { min-height: 40px; }
+  #readouts:empty { min-height: 99px; }
+  @media (max-width: 700px) { #readouts:empty { min-height: 204px; } }
 </style>
 <script src="../shared/text-size.js"></script>
 <link rel="stylesheet" href="../shared/brand.css">

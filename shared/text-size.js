@@ -36,12 +36,15 @@
     + ".text-size button:focus-visible{outline:2px solid #FFD700;outline-offset:2px}"
     + ".sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}";
 
+  // The bar is built at DOMContentLoaded, after the first paint, so until it exists reserve its height (36 px control +
+  // 8 px margin, fixed in px) above the page; otherwise the whole page jumps down 44 px (a layout shift Google counts).
+  var style = document.createElement("style");
+  style.textContent = CSS + "main:not(:has(> .topbar))::before{content:'';display:block;height:44px}";
+  document.head.appendChild(style);
+
   function build() {
     var main = document.querySelector("main");
     if (!main || main.querySelector(".text-size")) return;
-    var style = document.createElement("style");
-    style.textContent = CSS;
-    document.head.appendChild(style);
 
     var group = document.createElement("div");
     group.className = "text-size";

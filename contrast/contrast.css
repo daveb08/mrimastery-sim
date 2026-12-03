@@ -89,3 +89,13 @@ a.btn:hover { border-color: var(--accent); }
 .stackck[hidden] { display: none; }
 .frame .sl { position: absolute; left: 0; right: 0; height: 1px; background: rgba(102, 153, 255, .6); pointer-events: none; }
 .frame .sl.mid { background: rgba(150, 195, 255, 1); height: 2px; margin-top: -.5px; }
+
+/* Reserve the space the script fills, so the page does not jump as it loads (a layout shift Google counts).
+   Each rule applies only while the block is still empty. The views are three squares plus labels: a third of the
+   panel's width + 47 px; the sequence diagram is 3:8. */
+#meters:empty { min-height: 158px; }
+#chips:empty { min-height: 22px; }
+#tabImages { container-type: inline-size; }
+#views:empty { min-height: calc(33.3cqw + 47px); }
+#psd:empty { aspect-ratio: 8 / 3; }
+#paneContrast:empty { min-height: 176px; }

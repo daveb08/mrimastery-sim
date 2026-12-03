@@ -34,6 +34,9 @@
   .seq-hint .seq-ok { flex: none; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
   .seq-hint .seq-ok:hover { border-color: #4D8DFF; }
   .seq-hint[hidden] { display: none; }
+  /* reserve the space the script fills (diagram, controls, info), so the page does not jump as it loads */
+  #diagram { min-height: 280px; }
+  @media (min-width: 1001px) { #controls { min-height: 37rem; } #info { min-height: 10rem; } }
   .diagram-scroll { overflow-x: auto; } /* on a phone the diagram keeps a readable size and scrolls sideways on its own */
   .diagram-wrap { position: relative; margin-top: 6px; min-width: 700px; }
   .diagram-wrap svg.cursor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
