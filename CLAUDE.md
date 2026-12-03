@@ -20,6 +20,8 @@ node tools/smoke.mjs --baseline                  # run, then save the screenshot
   pattern, not a directory.
 - `tools/smoke.mjs` serves the repo root, allows HTTP 404s under `/data/brainweb/`, and each page entry is a list of steps
   (`click`, `url`, `expect`, ...). Backslashes inside the `expect` template strings must be doubled (`\\d`).
+- Edit regular expressions in `tools/smoke.mjs` with the editor, not through a shell heredoc: the shell tool halves the
+  backslashes. Headless pages never have window focus, so a check that needs a focus event must dispatch it.
 - A smoke check that times a slider redraw (under 500 ms) can miss by a few ms on this machine; it fails on older
   commits too, so it is the machine, not the change.
 - `/qc` (project skill in `.claude/skills/qc`) runs the tests and the smoke test. GitHub Actions runs both on every push but

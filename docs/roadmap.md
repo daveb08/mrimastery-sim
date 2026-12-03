@@ -26,7 +26,10 @@ Recorded 2026-11-01; order agreed 2026-11-04 (basic ideas first). Nothing here s
      inversions simulated with their own slice profiles, a residual CSF / fat read-out, and a TR strip with inversion
      marks and read-outs. The need for 2 concatenations in FLAIR comes out of the simulation. Design:
      `docs/superpowers/specs/2026-12-03-multislice-ir-design.md`; physics reference:
-     `docs/2d-flair-concatenations-reference.md`. Still to do: stage 2, the k-space explorer (own short design); then DIR.
+     `docs/2d-flair-concatenations-reference.md`. Stage 2 built 2026-12-03 (k-space explorer): "One inversion" works
+     with several slices, the to-scale diagram and playback show the interleaved inversions and read-outs, every slice
+     thumbnail shows its residual CSF or fat, and the link from the contrast page carries the stack (design:
+     `docs/superpowers/specs/2026-12-03-multislice-ir-explorer-design.md`). Still to do: DIR with several slices.
      Not modelled: CSF inflow, adiabatic inversion pulses, SAR.
 2. **3D imaging** — a second phase-encode axis (partition encoding along z): a 3D k-space volume, the scan-time and SNR
    trade-off against 2D, slab-selective excitation, and slab-edge wrap. Links to MPRAGE in the contrast simulator,
@@ -52,8 +55,8 @@ artifacts).
 
 ## Backlog (not ordered, not started)
 
-- **Ask-the-simulator assistant (every page)** — added 2026-12-03. The owner wants this as the next enhancement after
-  multi-slice inversion recovery.
+- **Ask-the-simulator assistant (every page)** — added 2026-12-03. Order agreed with the owner on 2026-12-03: multi-slice
+  inversion recovery (contrast page, k-space explorer, then DIR), then Dixon / IDEAL, then this assistant.
   - Aim: a student should never have to struggle to work out why a diagram or number looks the way it does for the
     current settings. On any simulator page they can ask a built-in assistant, and the answer refers to the exact
     settings and results on that page at that moment.
