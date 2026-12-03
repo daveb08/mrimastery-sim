@@ -52,6 +52,18 @@ artifacts).
 
 ## Backlog (not ordered, not started)
 
+- **Ask-the-simulator assistant (every page)** — added 2026-12-03. The owner wants this as the next enhancement after
+  multi-slice inversion recovery.
+  - Aim: a student should never have to struggle to work out why a diagram or number looks the way it does for the
+    current settings. On any simulator page they can ask a built-in assistant, and the answer refers to the exact
+    settings and results on that page at that moment.
+  - Requirements from the owner: reasonably smart, but frugal with context and tokens (a Claude model such as Sonnet
+    is the first idea).
+  - Known constraints: the site is static, so the API key cannot be in the page; a small server-side proxy with rate
+    limits is needed. Each page would hand the assistant a compact summary of its settings and computed values, not
+    the whole page. The earlier "Explain contrast" feature of the retired Streamlit app is the starting point.
+  - Not designed yet: cost limits and who pays, abuse protection, what each page sends, how answers are kept accurate.
+
 - **Real-subject phantom option (OpenNeuro)** — added 2026-11-03.
   - A "Phantom: generated / real subject" switch, with the procedural phantom kept as the default.
   - Source: a healthy adult's 1 mm 3D T1 (plus T2 if available) from a CC0 OpenNeuro dataset, segmented offline
