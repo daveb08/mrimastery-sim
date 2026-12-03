@@ -101,9 +101,11 @@ export function middleSliceIrShift(p) {
 
 // How much of the nulled tissue is left (FLAIR: CSF, STIR: fat), as a fraction of its signal at this TR without the
 // inversion: |1 − 2e^(−TI/T1) + e^(−TR/T1) + shift| / (1 − e^(−TR/T1)). `alone` is the same for one slice (shift 0).
+// `added` is the size of the neighbours' contribution on the same scale. It is not value − alone: below the null TI the
+// lone-slice term is negative, so the neighbours can lower the residual while disturbing the slice just as much.
 export function irResidual(p, shift = 0) {
   if (p.seq !== "FLAIR" && p.seq !== "STIR") return null;
   const tissue = p.seq === "FLAIR" ? "CSF" : "Fat", T1 = tissuesAt(p.field)[tissue].T1;
   const L = 1 - 2 * Math.exp(-p.TI / T1) + Math.exp(-p.TR / T1), den = 1 - Math.exp(-p.TR / T1);
-  return { tissue, value: Math.abs(L + shift) / den, alone: Math.abs(L) / den };
+  return { tissue, value: Math.abs(L + shift) / den, alone: Math.abs(L) / den, added: Math.abs(shift) / den };
 }

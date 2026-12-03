@@ -158,3 +158,11 @@ test("EPI and DWI are timed at an EPI readout bandwidth", () => {
   assert.ok(e.maxSlices > 1); assert.ok(e.slotMs < 300, `slot ${e.slotMs}`); // 256 lines at 1500 Hz/px; the brief guessed under 200 ms
   assert.ok(Math.abs(d.slotMs - e.slotMs) < 1e-9);
 });
+
+test("irResidual reports how much the neighbours add, even when that happens to lower the residual (TI below the null)", () => {
+  const p = mk("FLAIR", { ...FLAIR12, concatenations: 1, TI: 2000 });
+  const r = irResidual(p, middleSliceIrShift(p).CSF);
+  assert.ok(r.value < r.alone, JSON.stringify(r)); // the lone-slice term is negative here, the neighbours push it towards zero
+  assert.ok(r.added >= 0.05, JSON.stringify(r));
+  assert.equal(irResidual(p).added, 0);
+});

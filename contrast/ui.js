@@ -444,8 +444,10 @@ function renderIrResidual() {
   const pct = (v) => `${(v * 100).toFixed(0)} %`, name = r.tissue === "CSF" ? "CSF" : "fat";
   let text = `Residual ${name}: ${pct(r.value)} of its signal without the inversion (one slice alone: ${pct(r.alone)}).`;
   if (!p.crossTalkOn) text += " Cross-talk is switched off, so the neighbouring inversions are not counted.";
-  else if (r.value - r.alone >= IR_NOTE_AT) {
-    text += ` Neighbouring inversions overlap this slice. Try ${timing.concatenations + 1} concatenations or a wider gap.`;
+  else if (r.added >= IR_NOTE_AT) {
+    text += r.value >= r.alone ? " Neighbouring inversions overlap this slice."
+      : " Neighbouring inversions overlap this slice and have moved its null: at this TI that happens to lower the residual, but the slice no longer behaves as it would alone.";
+    text += ` Try ${timing.concatenations + 1} concatenations or a wider gap.`;
     if (p.seq === "FLAIR" && p.concatenations === "auto" && timing.concatenations === 1) text += " Siemens recommends at least 2 concatenations for head FLAIR for this reason.";
   }
   box.textContent = text;
