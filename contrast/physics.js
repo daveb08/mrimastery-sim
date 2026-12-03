@@ -62,8 +62,9 @@ export function greSignal(TR, TE, FA, T1, T2s, PD, fatSat = false, isFat = false
   if (fatSat && isFat) S *= FAT_SAT_FACTOR;
   return S;
 }
-export function flairSignal(TR, TI, TE, T1, T2, PD, fatSat = false, isFat = false) {
-  let S = PD * Math.abs(1 - 2 * Math.exp(-TI / T1) + Math.exp(-TR / T1)) * Math.exp(-TE / T2);
+// shift: what the other slices' pulses add to the longitudinal term (multi-slice inversion recovery, contrast/protocol.js).
+export function flairSignal(TR, TI, TE, T1, T2, PD, fatSat = false, isFat = false, shift = 0) {
+  let S = PD * Math.abs(1 - 2 * Math.exp(-TI / T1) + Math.exp(-TR / T1) + shift) * Math.exp(-TE / T2);
   if (fatSat && isFat) S *= FAT_SAT_FACTOR;
   return S;
 }
@@ -125,14 +126,14 @@ export function tissuesAt(field) {
 }
 
 // Signal of one tissue for the selected sequence (0-1 scale, before voxel-volume scaling).
-export function tissueSignal(seq, p, tissue, isFat) {
+export function tissueSignal(seq, p, tissue, isFat, shift = 0) {
   const { TR, TE, TI, TI1, TI2, FA, b, fatSat } = p;
   const fs = !!fatSat;
   switch (seq) {
     case "FSE": return fseSignal(TR, TE, tissue.T1, tissue.T2, tissue.PD, fs, isFat);
     case "GRE": return greSignal(TR, TE, FA, tissue.T1, tissue.T2s, tissue.PD, fs, isFat);
     case "FLAIR":
-    case "STIR": return flairSignal(TR, TI, TE, tissue.T1, tissue.T2, tissue.PD, fs, isFat);
+    case "STIR": return flairSignal(TR, TI, TE, tissue.T1, tissue.T2, tissue.PD, fs, isFat, shift);
     case "bSSFP": { const S = bssfpSignal(TR, FA, tissue.T1, tissue.T2, tissue.PD); return fs && isFat ? S * FAT_SAT_FACTOR : S; }
     case "DIR": { const S = dirSignal(TR, TI1, TI2, TE, tissue.T1, tissue.T2, tissue.PD); return fs && isFat ? S * FAT_SAT_FACTOR : S; }
     case "DWI": { const S = dwiSignal(TR, TE, b, tissue.T1, tissue.T2, tissue.PD, tissue.ADC); return fs && isFat ? S * FAT_SAT_FACTOR : S; }
@@ -189,14 +190,15 @@ export function derivedTiming(seq, p) {
 // ---- the full model: Signal -> Noise -> SNR, plus scan time and contrast metrics ----
 // p: {seq, field, TR, TE, TI, TI1, TI2, FA, b, ETL, NEX, BW, fovRead, fovPhase, freqMatrix, phaseMatrix,
 //     sliceMm, nPartitions, fatSat, pfFraction}
-export function computeModel(p, { scanFactor = 1, crossTalk = null } = {}) {
+// irShift: { tissue: shift } for FLAIR and STIR with several slices (see flairSignal), or null.
+export function computeModel(p, { scanFactor = 1, crossTalk = null, irShift = null } = {}) {
   const seq = p.seq;
   const tissues = tissuesAt(p.field);
   const is3d = seq === "MPRAGE";
 
   // Step 1: pure physics signals, then the voxel-volume scale (and sqrt of partial-Fourier fraction).
   const baseSignals = {};
-  for (const name of TISSUE_NAMES) baseSignals[name] = tissueSignal(seq, p, tissues[name], name === "Fat");
+  for (const name of TISSUE_NAMES) baseSignals[name] = tissueSignal(seq, p, tissues[name], name === "Fat", irShift?.[name] ?? 0);
   if (crossTalk) for (const name of TISSUE_NAMES) baseSignals[name] *= crossTalk[name];
   const sliceForVol = is3d ? MPRAGE_SLAB_MM / p.nPartitions : p.sliceMm;
   const voxelVol = (p.fovRead / p.freqMatrix) * (p.fovPhase / p.phaseMatrix) * sliceForVol;
@@ -217,7 +219,7 @@ export function computeModel(p, { scanFactor = 1, crossTalk = null } = {}) {
 
   const scanSec = calcScanTime(p.TR, p.phaseMatrix, p.ETL, p.NEX, seq, p.nPartitions) * p.pfFraction * scanFactor;
   return {
-    scanFactor, crossTalk, seq, tissues, is3d, baseSignals, signals, noiseFloor, snrs, voxelVol, volScale, scanSec,
+    scanFactor, crossTalk, irShift, seq, tissues, is3d, baseSignals, signals, noiseFloor, snrs, voxelVol, volScale, scanSec,
     scanMinutes: Math.trunc(scanSec / 60), scanSeconds: Math.trunc(scanSec % 60),
     cnr: {
       wmGm: Math.abs(snrs.WM - snrs.GM), wmCsf: Math.abs(snrs.WM - snrs.CSF), gmCsf: Math.abs(snrs.GM - snrs.CSF),

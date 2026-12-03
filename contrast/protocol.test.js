@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultParams, SEQUENCES, computeModel } from "./physics.js";
-import { protocolMode, builderName, builderParams, protocolTiming, middleSliceFactors, PROTOCOL_DEFAULTS } from "./protocol.js";
+import { defaultParams, SEQUENCES, computeModel, tissuesAt, csfNullTi } from "./physics.js";
+import { protocolMode, builderName, builderParams, protocolTiming, middleSliceFactors, PROTOCOL_DEFAULTS,
+  middleSliceIrShift, irResidual, defaultInvThick } from "./protocol.js";
 import { sliceTiming } from "../shared/sequence.js";
 import { shotRows } from "../kspace/scan.js";
 
@@ -16,11 +17,79 @@ test("N = 1 is today", () => {
   }
 });
 
-test("inversion sequences run single-slice", () => {
-  for (const seq of ["FLAIR", "STIR", "DIR"]) {
-    const p = mk(seq, { slices: 20 }), t = protocolTiming(p);
-    assert.equal(t.N, 1); assert.equal(t.scanFactor, 1); assert.equal(middleSliceFactors(p), null);
+test("FLAIR and STIR take several slices (mode ir); DIR stays single-slice", () => {
+  for (const seq of ["FLAIR", "STIR"]) {
+    const t = protocolTiming(mk(seq, { slices: 12 }));
+    assert.equal(protocolMode(seq), "ir");
+    assert.equal(t.mode, "ir"); assert.equal(t.N, 12);
+    assert.ok(Number.isFinite(t.maxSlices) && t.maxSlices >= 1 && t.ir.deltaMs > 0 && t.ir.r0Ms > 0, seq);
+    assert.equal(t.scanFactor, t.concatenations);
   }
+  const p = mk("DIR", { slices: 20 }), t = protocolTiming(p);
+  assert.equal(t.N, 1); assert.equal(t.scanFactor, 1); assert.equal(middleSliceFactors(p), null); assert.equal(middleSliceIrShift(p), null);
+});
+
+test("FLAIR with one slice is today's page: no shift, the same model", () => {
+  const p = mk("FLAIR", { slices: 1 }), t = protocolTiming(p);
+  assert.equal(t.N, 1); assert.equal(t.scanFactor, 1); assert.equal(t.mode, "ir");
+  assert.equal(middleSliceIrShift(p), null); assert.equal(middleSliceFactors(p), null);
+  const a = computeModel(p, { scanFactor: t.scanFactor, crossTalk: middleSliceFactors(p), irShift: middleSliceIrShift(p) }), b = computeModel(p);
+  assert.deepEqual(a.signals, b.signals); assert.deepEqual(a.snrs, b.snrs); assert.equal(a.scanSec, b.scanSec);
+});
+
+test("inversion-recovery builder parameters: FSE with the inversion, TI and inversion thickness", () => {
+  const P = builderParams(mk("FLAIR", { slices: 12, invThick: 2.5 }));
+  assert.equal(P.seq, "FSE"); assert.equal(P.inversion, "IR"); assert.equal(P.TI, 2500); assert.equal(P.invThick, 2.5);
+  assert.equal(builderName(mk("STIR", { ETL: 1 })), "SE");
+  assert.equal(builderParams(mk("FSE", { slices: 5 })).inversion, "none");
+});
+
+test("a missing or bad inversion thickness falls back: 2 for FLAIR, 1 for STIR, clamped to 1-3", () => {
+  for (const bad of [undefined, NaN, null, "x"]) {
+    assert.equal(builderParams(mk("FLAIR", { slices: 3, invThick: bad })).invThick, 2);
+    assert.equal(builderParams(mk("STIR", { slices: 3, invThick: bad })).invThick, 1);
+  }
+  assert.equal(builderParams(mk("FLAIR", { slices: 3, invThick: 9 })).invThick, 3);
+  assert.equal(builderParams(mk("FLAIR", { slices: 3, invThick: 0.2 })).invThick, 1);
+  assert.equal(defaultInvThick("FLAIR"), 2); assert.equal(defaultInvThick("STIR"), 1); assert.equal(defaultInvThick("FSE"), 1);
+});
+
+test("irResidual: the nulled tissue's signal against its signal without the inversion", () => {
+  const p = mk("FLAIR"), T1 = tissuesAt("3.0T").CSF.T1, den = 1 - Math.exp(-p.TR / T1);
+  const atNull = { ...p, TI: csfNullTi(p.TR, T1) };
+  assert.equal(irResidual(atNull).tissue, "CSF");
+  assert.ok(irResidual(atNull).alone < 0.01 && irResidual(atNull).value < 0.01);
+  const r = irResidual(atNull, 0.2);
+  assert.ok(Math.abs(r.value - 0.2 / den) < 1e-3 && r.alone < 0.01, JSON.stringify(r));
+  assert.equal(irResidual(mk("STIR")).tissue, "Fat");
+  assert.equal(irResidual(mk("FSE")), null); assert.equal(irResidual(mk("DIR")), null);
+});
+
+const FLAIR12 = { slices: 12, gapPct: 20, sliceOrder: "interleaved", invThick: 2 };
+test("default FLAIR with 12 slices: one concatenation leaves clearly more CSF than two; cross-talk off gives no shift", () => {
+  const res = (c) => { const p = mk("FLAIR", { ...FLAIR12, concatenations: c }); return irResidual(p, middleSliceIrShift(p).CSF); };
+  const one = res(1), two = res(2);
+  assert.ok(one.value - two.value > 0.05, `1: ${one.value}, 2: ${two.value}`);
+  assert.ok(Math.abs(two.value - two.alone) < 0.02);
+  assert.equal(middleSliceIrShift(mk("FLAIR", { ...FLAIR12, crossTalkOn: false })), null);
+  assert.equal(middleSliceFactors(mk("FLAIR", FLAIR12)), null);
+});
+
+test("changing only TI or only the inversion thickness changes the timing or the shift (cache key)", () => {
+  const a = protocolTiming(mk("FLAIR", { ...FLAIR12, TI: 2500 })), b = protocolTiming(mk("FLAIR", { ...FLAIR12, TI: 1500 }));
+  assert.notEqual(a.ir.r0Ms, b.ir.r0Ms);
+  const s2 = middleSliceIrShift(mk("FLAIR", { ...FLAIR12, concatenations: 1 })).CSF, s1 = middleSliceIrShift(mk("FLAIR", { ...FLAIR12, concatenations: 1, invThick: 1 })).CSF;
+  assert.notEqual(s1, s2);
+});
+
+test("32 slices, ETL 32, 3x inversion: finite shifts, and a TI change recomputes in under 500 ms", () => {
+  const base = { slices: 32, ETL: 32, TE: 120, invThick: 3 };
+  for (const v of Object.values(middleSliceIrShift(mk("FLAIR", base)))) assert.ok(Number.isFinite(v));
+  const t0 = performance.now();
+  const s = middleSliceIrShift(mk("FLAIR", { ...base, TI: 2550 }));
+  const ms = performance.now() - t0;
+  for (const v of Object.values(s)) assert.ok(Number.isFinite(v));
+  assert.ok(ms < 500 * SLOW, `${ms.toFixed(0)} ms`);
 });
 
 test("MPRAGE ignores slices", () => {

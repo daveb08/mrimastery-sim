@@ -424,3 +424,16 @@ test("CSF T2 follows the measured 3 T and 7 T values and fat T2 barely changes w
     assert.ok(b.Fat.T2 <= a.Fat.T2 && b.Fat.T2 >= 50, `${high[i]} fat T2`);
   }
 });
+
+test("flairSignal: an optional shift adds to the longitudinal term (multi-slice inversion recovery)", () => {
+  const { csfNullTi, flairSignal, defaultParams, computeModel } = P;
+  const T1 = 4000, TR = 9000, TI = csfNullTi(TR, T1);
+  assert.equal(flairSignal(TR, 2500, 90, T1, 2000, 1, false, false, 0), flairSignal(TR, 2500, 90, T1, 2000, 1, false, false));
+  assert.ok(Math.abs(flairSignal(TR, TI, 90, T1, 2000, 0.9, false, false, 0.2) - 0.9 * 0.2 * Math.exp(-90 / 2000)) < 1e-9);
+  const p = { ...defaultParams("FLAIR", "3.0T") };
+  const plain = computeModel(p), shifted = computeModel(p, { irShift: { CSF: 0.2 } });
+  assert.ok(shifted.baseSignals.CSF > plain.baseSignals.CSF);
+  assert.equal(shifted.baseSignals.WM, plain.baseSignals.WM);
+  const fse = { ...defaultParams("FSE", "3.0T") };
+  assert.deepEqual(computeModel(fse, { irShift: { CSF: 0.2 } }).baseSignals, computeModel(fse).baseSignals);
+});
