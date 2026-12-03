@@ -362,8 +362,13 @@ const PAGES = [
         middleWorse: pct(5) > pct(0), info: document.getElementById("info").innerText.includes("Residual CSF, this slice"),
         noAlert: !(${VISIBLE_ALERTS}) }).filter(([, ok]) => !ok).map(([k]) => k);
       return bad.length ? bad.join(", ") + " | " + caps.slice(0, 6).join(" / ") : true; })()`],
-    ["click", "play"], ["wait", 1500], ["click", "play"],
-    ["expect", "FLAIR stack: playback runs (time has advanced) and the note names the events", `document.getElementById("kNote").innerText.length > 0 && !(${VISIBLE_ALERTS})`],
+    ["expect", "FLAIR stack: the slice-profile plot leaves room for negative Mz", `document.getElementById("profilePlot").layout?.yaxis?.range?.[0] <= -1 || "range " + JSON.stringify(document.getElementById("profilePlot").layout?.yaxis?.range)`],
+    ["expect", "FLAIR stack: remember the clock, then play at 1 TR per second", `(window.__clock0 = document.getElementById("clock").innerText, true)`],
+    ["set", "speed", "tr1"], ["click", "play"], ["wait", 2600], ["click", "play"],
+    ["expect", "FLAIR stack: playback went through whole TRs of interleaved inversions and read-outs without an error", `(() => {
+      const c = document.getElementById("clock").innerText, tr = Number(c.match(/TR (\\d+)/)?.[1]);
+      return (c !== window.__clock0 && tr >= 2 && !(${VISIBLE_ALERTS})) || "clock: " + window.__clock0 + " -> " + c; })()`],
+    ["set", "speed", "2"],
     ["set", "k_conc", 2], ["wait", 2500],
     ["expect", "FLAIR stack, 2 concatenations: the middle slice's residual CSF drops", `(() => {
       const c = document.querySelector('#strip figure[data-j="5"] figcaption').innerText, v = Number(c.match(/CSF (\\d+) %/)?.[1]);

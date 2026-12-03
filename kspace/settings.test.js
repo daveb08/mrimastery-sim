@@ -176,3 +176,16 @@ test("fromContrast carries a FLAIR or STIR stack with its inversion thickness", 
   assert.equal(fromContrast({ ...flair, invThick: undefined }, t).invThick, 2);
   assert.equal(fromContrast({ ...flair, slices: 1 }, protocolTiming({ ...flair, slices: 1 })).invThick, undefined);
 });
+test("a one-echo FLAIR or STIR opens as a spin echo with its inversion, as the contrast page times it", () => {
+  const s = fromContrast({ ...defaultParams("FLAIR", "3.0T"), ETL: 1 });
+  assert.deepEqual([s.seq, s.inversion, s.ETL], ["SE", "IR", undefined]);
+  assert.equal(fromContrast({ ...defaultParams("STIR", "3.0T"), ETL: 1 }).seq, "SE");
+  assert.equal(fromContrast({ ...defaultParams("FLAIR", "3.0T"), ETL: 4 }).seq, "FSE");
+});
+test("a contrast protocol at another field strength says so in the link (the explorer's tissue values are for 3 T)", () => {
+  const s = fromContrast(defaultParams("STIR", "1.5T"));
+  assert.equal(s.field, "1.5T");
+  assert.equal(fromQuery(toQuery(s)).field, "1.5T");
+  assert.equal(fromContrast(defaultParams("STIR", "3.0T")).field, undefined);
+  assert.equal(fromQuery("field=<b>").field, undefined);
+});

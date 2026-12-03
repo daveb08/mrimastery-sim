@@ -78,7 +78,8 @@ function buildScan() {
   scan.xt = N > 1 ? stackXt(P) : null; // steady-state cross-talk between the slices of each pass
   scan.K = phantomKspace(P, { tr: first.tr, te, ti: first.info.ti }); // the inversion times actually played
   // largest gradient on each axis over the whole scan, so every TR's diagram uses the same heights
-  // (every slice block repeats the single-slice gradients, so the single-slice shots give the same peaks)
+  // (every slice block repeats the single-slice gradients; an inversion's own lobes are not in these shots, and the
+  // diagram takes the larger of these peaks and the sequence's own, which is the same in every TR)
   scan.peaks = { x: 0, y: 0, z: 0 };
   for (const s of shots) for (const g of s.seq.events) if (g.kind === "grad") scan.peaks[g.axis] = Math.max(scan.peaks[g.axis], Math.abs(g.amp));
 }
@@ -369,7 +370,8 @@ function renderInfo() {
   const note = multiInv === "DIR" ? `<div class="info">Two inversions (DIR) are off with more than one slice: that is not modelled yet. One inversion (FLAIR, STIR) is.</div>`
     : multiInv === "IR" ? `<div class="info">Every slice has its own inversion, one TI before its read-out. While a slice waits out its TI, the inversions and read-outs of other slices are played. `
       + `An inversion thicker than the slice also inverts part of its neighbours, which spoils their null: compare the residual under each slice, then try more concatenations, a wider gap or a thinner inversion.</div>` : "";
-  const from = state.from ? `<div class="info">Opened from the contrast simulator (${state.from}) with its settings. ${contrastNote(state.from)}</div>` : "";
+  const fieldNote = state.field ? ` The contrast simulator was set to ${state.field.replace("T", " T")}; the explorer uses tissue values for 3 T, so its signals and residuals differ from that page's.` : "";
+  const from = state.from ? `<div class="info">Opened from the contrast simulator (${state.from}) with its settings. ${contrastNote(state.from)}${fieldNote}</div>` : "";
   const passes = (i.messages ?? []).map((m) => `<div class="info">${m}.</div>`).join("");
   $("passNote").textContent = scan.C > 1 ? `Pass ${scan.pass + 1} of ${scan.C} · slices played in the order ${[...i.slices].sort((a, b) => a.acq - b.acq).map((s) => s.index + 1).join(", ")} (neighbouring slices go to ${scan.C === 2 ? "the other pass" : "other passes"})` : "";
   $("passNote").hidden = scan.C <= 1;
@@ -410,7 +412,9 @@ function drawProfiles() {
     fillcolor: s.index === sel ? "rgba(255,215,0,0.12)" : s.pass === scan.pass ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.02)" }));
   draw("profilePlot", traces, layout({
     xaxis: axisStyle({ title: { text: "Position along the slice direction (mm)" } }),
-    yaxis: axisStyle({ title: { text: "Mz, or |Mxy| after the pulse" }, range: [-0.05, 1.1] }),
+    // with one inversion per slice, Mz before the excitation can be negative (short TI): show the whole range and a zero line
+    yaxis: axisStyle({ title: { text: "Mz, or |Mxy| after the pulse" }, range: invertedStack(scan.P) ? [-1.05, 1.1] : [-0.05, 1.1],
+      zeroline: invertedStack(scan.P), zerolinecolor: "#888" }),
     shapes, legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", bgcolor: "rgba(26,26,26,0.85)", font: { size: 10 } },
     margin: { l: 56, r: 14, t: 56, b: 44 },
   }));
@@ -506,7 +510,7 @@ function stripFrame() {
 // rows taken so far, as thumbnail rows (every slice is read on the same phase-encode rows each TR)
 function thumbMask() {
   const ny = scan.ny, m = strip.m, out = new Uint8Array(m * m), taken = new Uint8Array(ny);
-  // (the first block is at offset 0, so the single-slice times are the earliest any slice takes each row)
+  // (single-slice times; this is only called at the start or end of a TR, where every slice has the same rows)
   for (let s = 0; s < play.shot; s++) for (const p of scan.shots[s].samples) taken[p.row] = 1;
   for (const p of scan.shots[play.shot].samples) if (p.t <= play.t) taken[p.row] = 1;
   for (let r = 0; r < ny; r++) {

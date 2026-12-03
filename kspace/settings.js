@@ -18,6 +18,7 @@ const KEYS = {
   seq: "seq", TE: "te", TR: "tr", flip: "flip", ETL: "etl", inversion: "inv", TI: "ti", TI1: "ti1", TI2: "ti2", invThick: "invt",
   ny: "matrix", fov: "fov", bw: "bw", sliceMm: "slice", gMax: "gmax", slew: "slew", from: "from",
   slices: "slices", gapPct: "gap", sliceOrder: "order", conc: "conc", sel: "sel", phantom: "phantom",
+  field: "field", // only what the contrast simulator was set to, for a note: the explorer's tissue values are for 3 T
 };
 // Colin27 is the default and is left out of the address; the other two are named in it.
 export const PHANTOMS = ["colin27", "generated", "brainweb"];
@@ -51,6 +52,7 @@ export function fromQuery(search) {
   if (["70", "150", "200"].includes(q.get(KEYS.slew))) out.slew = Number(q.get(KEYS.slew));
   if (PHANTOMS.includes(q.get(KEYS.phantom))) out.phantom = q.get(KEYS.phantom);
   if (q.has(KEYS.from)) out.from = q.get(KEYS.from).slice(0, 40);
+  if (/^\d{1,2}(\.\d{1,3})?T$/.test(q.get(KEYS.field) ?? "")) out.field = q.get(KEYS.field);
   return out;
 }
 
@@ -99,7 +101,7 @@ export const contrastNote = (from) => FROM_CONTRAST[from]?.note ?? "";
 export function fromContrast(p, timing) {
   const map = FROM_CONTRAST[p.seq] ?? { seq: "GRE" };
   let seq = map.seq;
-  if (seq === "FSE" && p.seq === "FSE" && (p.ETL ?? 1) <= 1) seq = "SE"; // a one-echo train is a spin echo
+  if (seq === "FSE" && (p.ETL ?? 1) <= 1) seq = "SE"; // a one-echo train is a spin echo (FSE, and FLAIR, STIR, DIR)
   const out = {
     seq, TE: clamp(p.TE, RANGES.TE), TR: clamp(p.TR, RANGES.TR), ny: nearestMatrix(p.phaseMatrix ?? 128),
     fov: clamp(Math.round((p.fovRead ?? 240) / 10) * 10, RANGES.fov), bw: clamp(p.BW ?? 260, RANGES.bw),
@@ -107,6 +109,7 @@ export function fromContrast(p, timing) {
   };
   out.nx = out.ny;
   if (p.phantom === "brainweb" || p.phantom === "generated") out.phantom = p.phantom;
+  if (p.field && p.field !== "3.0T") out.field = p.field;
   if (seq === "GRE") out.flip = clamp(p.FA ?? 30, RANGES.flip);
   if (seq === "FSE") out.ETL = clamp(p.ETL ?? 8, RANGES.ETL);
   if (seq === "EPI") out.bw = Math.max(out.bw, EPI_MIN_TIMING_BW);
