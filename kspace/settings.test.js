@@ -103,11 +103,11 @@ test("fromContrast carries the slice settings and the resolved concatenations of
   assert.deepEqual([s.slices, s.gapPct, s.sliceOrder, s.conc, s.sel], [20, 30, "sequential", timing.concatenations, 9]);
   const back = fromQuery(explorerUrl("../kspace/", p, timing).split("?")[1]);
   assert.deepEqual([back.slices, back.conc, back.sel], [20, timing.concatenations, 9]);
-  // one slice, or no timing, or an inversion protocol: one slice as before
+  // one slice, or no timing, or double inversion: one slice as before
   assert.equal(fromContrast(p).slices, undefined);
   assert.equal(fromContrast({ ...p, slices: 1 }, protocolTiming({ ...p, slices: 1 })).slices, undefined);
-  const flair = { ...defaultParams("FLAIR", "3.0T"), ...PROTOCOL_DEFAULTS, slices: 20 };
-  assert.equal(fromContrast(flair, protocolTiming(flair)).slices, undefined);
+  const dir = { ...defaultParams("DIR", "3.0T"), ...PROTOCOL_DEFAULTS, slices: 20 };
+  assert.equal(fromContrast(dir, protocolTiming(dir)).slices, undefined);
 });
 
 test("explorerParams: concatenation 1 raises TR, anything else makes passes", () => {
@@ -132,4 +132,47 @@ test("fromContrast carries phantom brainweb into the explorer URL", () => {
   assert.ok(!explorerUrl("../kspace/", p, timing).includes("phantom="));
   assert.ok(explorerUrl("../kspace/", { ...p, phantom: "generated" }, timing).includes("phantom=generated"));
   assert.ok(!explorerUrl("../kspace/", { ...p, phantom: "colin27" }, timing).includes("phantom="), "Colin27 is the default");
+});
+
+// ---- one inversion with several slices (docs/superpowers/specs/2026-12-03-multislice-ir-explorer-design.md) ----
+test("the inversion thickness goes in the address only with one inversion and several slices", () => {
+  const s = { seq: "FSE", inversion: "IR", TI: 2500, slices: 12, invThick: 2.5 };
+  assert.ok(toQuery(s).includes("invt=2.5") && toQuery(s).includes("ti=2500") && toQuery(s).includes("inv=IR"));
+  assert.equal(fromQuery(toQuery(s)).invThick, 2.5);
+  assert.ok(!toQuery({ ...s, slices: 1 }).includes("invt"));
+  assert.ok(!toQuery({ ...s, inversion: "DIR" }).includes("invt"));
+  assert.ok(!toQuery({ ...s, seq: "GRE" }).includes("invt") && !toQuery({ ...s, seq: "GRE" }).includes("inv="));
+  assert.equal(fromQuery("invt=9").invThick, 3);
+  assert.equal(fromQuery("invt=1.6").invThick, 1.5); // steps of 0.25
+  assert.equal(fromQuery("invt=abc").invThick, undefined);
+});
+test("with several slices the double-inversion times do not apply, the single TI does", () => {
+  const q = toQuery({ seq: "FSE", inversion: "DIR", TI1: 3400, TI2: 800, slices: 3 });
+  assert.ok(!q.includes("ti1") && !q.includes("ti2") && q.includes("inv=DIR"));
+});
+test("explorerParams: one inversion is kept with several slices, with its thickness; double inversion is still dropped", () => {
+  const ir = explorerParams(initialState("?seq=FSE&inv=IR&slices=5&invt=2.5"));
+  assert.deepEqual([ir.inversion, ir.invThick, ir.slices], ["IR", 2.5, 5]);
+  assert.equal(explorerParams(initialState("?seq=FSE&inv=DIR&slices=5")).inversion, "none");
+  const one = explorerParams(initialState("?seq=FSE&inv=IR&invt=2.5"));
+  assert.deepEqual([one.inversion, one.invThick], ["IR", 1]); // one slice: the plain single-slice inversion
+  assert.equal(explorerParams(initialState("?seq=FSE&inv=DIR")).inversion, "DIR");
+});
+test("an address from before the thickness existed opens with the inversion on at 2x; other sequences never invert", () => {
+  const old = explorerParams(initialState("?seq=FSE&inv=IR&slices=5"));
+  assert.deepEqual([old.inversion, old.invThick], ["IR", 2]);
+  const gre = initialState("?seq=GRE&inv=IR&slices=5");
+  assert.equal(explorerParams(gre).inversion, "none");
+  assert.ok(!toQuery(gre).includes("invt"));
+});
+test("fromContrast carries a FLAIR or STIR stack with its inversion thickness", () => {
+  const flair = { ...defaultParams("FLAIR", "3.0T"), ...PROTOCOL_DEFAULTS, slices: 12, invThick: 2 };
+  const t = protocolTiming(flair), s = fromContrast(flair, t);
+  assert.deepEqual([s.seq, s.inversion, s.TI, s.slices, s.gapPct, s.conc, s.sel, s.invThick], ["FSE", "IR", 2500, 12, 20, t.concatenations, 5, 2]);
+  const back = fromQuery(explorerUrl("../kspace/", flair, t).split("?")[1]);
+  assert.deepEqual([back.inversion, back.slices, back.invThick, back.sel], ["IR", 12, 2, 5]);
+  const stir = { ...defaultParams("STIR", "3.0T"), ...PROTOCOL_DEFAULTS, slices: 6 };
+  assert.equal(fromContrast(stir, protocolTiming(stir)).invThick, 1);
+  assert.equal(fromContrast({ ...flair, invThick: undefined }, t).invThick, 2);
+  assert.equal(fromContrast({ ...flair, slices: 1 }, protocolTiming({ ...flair, slices: 1 })).invThick, undefined);
 });

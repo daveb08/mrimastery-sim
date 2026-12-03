@@ -437,8 +437,9 @@ test("too many inversion-recovery slices for a fixed single concatenation: more 
   assert.ok(t.concatenations > 1);
   assert.match(t.messages.join("|"), /cannot hold/);
 });
-test("the k-space explorer with an inversion and several slices still plays no inversion (unchanged in stage 1)", () => {
+test("the k-space explorer with several slices plays one inversion per slice, and still no double inversion", () => {
   const s = { seq: "FSE", inversion: "IR", TI: 2500, TR: 9000, TE: 80, ETL: 8, ny: 64, fov: 240, bw: 260, sliceMm: 5, slices: 3, gMax: 40, slew: 150 };
-  const seq = BUILDERS.FSE(explorerParams(s), rowsAll(8));
-  assert.ok(!seq.events.some((e) => e.kind === "rf" && e.role === "invert"));
+  const inv = (st) => BUILDERS.FSE(explorerParams(st), rowsAll(8)).events.filter((e) => e.kind === "rf" && e.role === "invert").length;
+  assert.equal(inv(s), 3);
+  assert.equal(inv({ ...s, inversion: "DIR", TI1: 3400, TI2: 800 }), 0);
 });

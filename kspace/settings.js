@@ -12,15 +12,17 @@ export const ORDERS = ["sequential", "interleaved"];
 export const RANGES = {
   TE: [1, 200], TR: [10, 12000], flip: [5, 90], ETL: [2, 32], fov: [120, 400], bw: [50, 3000], sliceMm: [1, 10],
   TI: [20, 4000], TI1: [300, 5000], TI2: [20, 2500], slices: [1, 32], gapPct: [0, 100],
+  invThick: [1, 3], // inversion thickness in slice thicknesses (one inversion with several slices)
 };
 const KEYS = {
-  seq: "seq", TE: "te", TR: "tr", flip: "flip", ETL: "etl", inversion: "inv", TI: "ti", TI1: "ti1", TI2: "ti2",
+  seq: "seq", TE: "te", TR: "tr", flip: "flip", ETL: "etl", inversion: "inv", TI: "ti", TI1: "ti1", TI2: "ti2", invThick: "invt",
   ny: "matrix", fov: "fov", bw: "bw", sliceMm: "slice", gMax: "gmax", slew: "slew", from: "from",
   slices: "slices", gapPct: "gap", sliceOrder: "order", conc: "conc", sel: "sel", phantom: "phantom",
 };
 // Colin27 is the default and is left out of the address; the other two are named in it.
 export const PHANTOMS = ["colin27", "generated", "brainweb"];
-const NUMERIC = ["TE", "TR", "flip", "ETL", "TI", "TI1", "TI2", "fov", "bw", "sliceMm", "slices", "gapPct"];
+const NUMERIC = ["TE", "TR", "flip", "ETL", "TI", "TI1", "TI2", "fov", "bw", "sliceMm", "slices", "gapPct", "invThick"];
+export const INV_THICK_DEFAULT = 2; // a Siemens-like default for head FLAIR, which the explorer's inversion defaults are
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 // The selected slice (an index into the stack of n): an integer in 0..n-1, else the middle one.
@@ -37,6 +39,7 @@ export function fromQuery(search) {
     const v = Number(q.get(KEYS[key]));
     if (q.has(KEYS[key]) && Number.isFinite(v)) out[key] = clamp(v, RANGES[key]);
   }
+  if (out.invThick !== undefined) out.invThick = Math.round(out.invThick * 4) / 4;
   if (ORDERS.includes(q.get(KEYS.sliceOrder))) out.sliceOrder = q.get(KEYS.sliceOrder);
   // concatenations: "auto", or any whole number of passes from 1 (a linked protocol may need more than the control's 4)
   const conc = q.get(KEYS.conc);
@@ -57,7 +60,8 @@ export function applies(key, s) {
   const multi = (s.slices ?? 1) > 1;
   if (key === "slices") return multi;
   if (key === "gapPct" || key === "sliceOrder" || key === "sel" || key === "conc") return multi;
-  if (multi && (key === "inversion" || key === "TI" || key === "TI1" || key === "TI2")) return false;
+  if (key === "invThick") return multi && inv === "IR";
+  if (multi && (key === "TI1" || key === "TI2")) return false; // double inversion with several slices is not modelled yet
   if (key === "flip") return s.seq === "GRE";
   if (key === "ETL") return s.seq === "FSE";
   if (key === "inversion") return inv !== "none";
@@ -108,10 +112,14 @@ export function fromContrast(p, timing) {
   if (seq === "EPI") out.bw = Math.max(out.bw, EPI_MIN_TIMING_BW);
   if (map.inversion === "IR") Object.assign(out, { inversion: "IR", TI: clamp(p.TI, RANGES.TI) });
   if (map.inversion === "DIR") Object.assign(out, { inversion: "DIR", TI1: clamp(p.TI1, RANGES.TI1), TI2: clamp(p.TI2, RANGES.TI2) });
-  if (timing?.mode === "packed" && timing.N > 1) {
+  if ((timing?.mode === "packed" || (timing?.mode === "ir" && map.inversion === "IR")) && timing.N > 1) {
     const N = clamp(timing.N, RANGES.slices);
     Object.assign(out, { slices: N, gapPct: clamp(Math.round((p.gapPct ?? 20) / 10) * 10, RANGES.gapPct),
       sliceOrder: ORDERS.includes(p.sliceOrder) ? p.sliceOrder : "interleaved", conc: timing.concatenations, sel: Math.floor((N - 1) / 2) });
+    if (timing.mode === "ir") {
+      const t = Number.isFinite(p.invThick) ? p.invThick : p.seq === "FLAIR" ? 2 : 1;
+      out.invThick = Math.round(clamp(t, RANGES.invThick) * 4) / 4;
+    }
   }
   return out;
 }
@@ -134,15 +142,20 @@ export function initialState(search) {
   state = { ...state, ...q };
   if (state.slices !== undefined) state.slices = Math.round(state.slices);
   if (state.gapPct !== undefined) state.gapPct = Math.round(state.gapPct / 10) * 10;
+  state.invThick = q.invThick ?? INV_THICK_DEFAULT; // not the builder's single-slice default of 1
   return state;
 }
 
-const inversionOf = (s) => ((s.slices ?? 1) <= 1 && INVERSION_SEQS.includes(s.seq) ? s.inversion ?? "none" : "none");
+// One inversion (FLAIR, STIR) plays with any number of slices; two inversions (DIR) only with one slice for now.
+const inversionOf = (s) => {
+  const inv = INVERSION_SEQS.includes(s.seq) ? s.inversion ?? "none" : "none";
+  return (s.slices ?? 1) > 1 && inv === "DIR" ? "none" : inv;
+};
 // Builder parameters for the explorer's settings s (no pass: kspace/scan.js buildShots picks the selected slice's).
 // Concatenations 1 keeps one pass and raises TR to fit; Auto or 2 and more make more passes when the slices do not fit.
 export function explorerParams(s) {
   const conc = s.conc ?? "auto";
   return { ...s, slices: s.slices ?? 1, gapPct: s.gapPct ?? 20, sliceOrder: s.sliceOrder ?? "interleaved",
     concatenations: conc, overflow: conc === 1 ? "tr" : "passes",
-    inversion: inversionOf(s), nx: s.ny, fovRead: s.fov, fovPhase: s.fov, limits: { gMax: +s.gMax, slew: +s.slew } };
+    inversion: inversionOf(s), invThick: (s.slices ?? 1) > 1 ? s.invThick ?? INV_THICK_DEFAULT : 1, nx: s.ny, fovRead: s.fov, fovPhase: s.fov, limits: { gMax: +s.gMax, slew: +s.slew } };
 }
