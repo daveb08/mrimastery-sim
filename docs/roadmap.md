@@ -20,10 +20,14 @@ Recorded 2026-11-01; order agreed 2026-11-04 (basic ideas first). Nothing here s
    now the multi-slice protocol page: 1–32 slices, slice gap, order (interleaved or sequential), concatenations (Auto or a
    number, included in the scan time), cross-talk from Bloch-simulated slice profiles (toggle "Include cross-talk"), a TR
    timeline strip and slice-stack planning lines. bSSFP is acquired slice by slice; DWI and single-shot EPI are timed at an
-   EPI readout bandwidth of at least 1500 Hz/px; MPRAGE (3D) has no slice controls; FLAIR, STIR and DIR stay single-slice.
-   - Project 2, multi-slice inversion recovery (FLAIR, STIR, DIR: slice packing and concatenations, with the concatenation
-     count emerging from the physics), is next. Physics reference: `docs/2d-flair-concatenations-reference.md` (in the main
-     checkout, not yet on this branch).
+   EPI readout bandwidth of at least 1500 Hz/px; MPRAGE (3D) has no slice controls; DIR stays single-slice.
+   - Project 2, multi-slice inversion recovery. Stage 1 built 2026-12-03 (contrast page, FLAIR and STIR): one inversion
+     per slice on a regular interleave, an inversion-thickness control (2× for FLAIR, 1× for STIR), the neighbours'
+     inversions simulated with their own slice profiles, a residual CSF / fat read-out, and a TR strip with inversion
+     marks and read-outs. The need for 2 concatenations in FLAIR comes out of the simulation. Design:
+     `docs/superpowers/specs/2026-12-03-multislice-ir-design.md`; physics reference:
+     `docs/2d-flair-concatenations-reference.md`. Still to do: stage 2, the k-space explorer (own short design); then DIR.
+     Not modelled: CSF inflow, adiabatic inversion pulses, SAR.
 2. **3D imaging** — a second phase-encode axis (partition encoding along z): a 3D k-space volume, the scan-time and SNR
    trade-off against 2D, slab-selective excitation, and slab-edge wrap. Links to MPRAGE in the contrast simulator,
    which is 3D in practice.
