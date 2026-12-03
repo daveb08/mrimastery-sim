@@ -149,3 +149,41 @@ test("TR read-out names the line, and flags the centre", () => {
   assert.equal(trReadout("FSE", [2, 18, 34, 50], 2, 16, 64), "TR 3 of 16");
   assert.equal(trReadout("FSE", [8, 24, 32, 40], 0, 16, 64), "TR 1 of 16 · holds the centre line");
 });
+
+// ---- one inversion with several slices: interleaved inversions and read-outs ----
+const IRP = (extra) => params("FSE", { TR: 9000, TI: 2500, TE: 80, ETL: 8, nx: 64, ny: 64, inversion: "IR", invThick: 2, slices: 6, gapPct: 20, ...extra });
+const checkSamples = (P, sel) => {
+  const s = buildShots("FSE", P, sel), { rowsPerShot } = shotRows("FSE", P);
+  for (const i of [0, 1]) {
+    const got = s.full(i), want = direct(got.seq);
+    assert.equal(got.samples.length, want.length);
+    got.samples.forEach((p, k) => {
+      const w = want[k];
+      assert.ok(p.row === w.row && p.col === w.col && p.slice === w.slice && Math.abs(p.t - w.t) < 1e-6, `shot ${i} sample ${k}: ${p.t} against ${w.t}`);
+    });
+    assert.deepEqual(got.rows, rowsPerShot[i]);
+  }
+  return s;
+};
+test("inversion recovery with several slices: every sample sits where the interleaved sequence plays it", async () => {
+  const { irSliceTiming } = await import("../shared/sequence.js");
+  const P = IRP(), s = checkSamples(P);
+  assert.equal(s.first.events.filter((e) => e.kind === "rf" && e.role === "invert").length, 6);
+  const ex1 = s.shots[0].seq.events.find((e) => e.kind === "rf" && e.role === "excite").center;
+  for (const e of s.first.events.filter((e) => e.kind === "rf" && e.role === "excite")) assert.ok(Math.abs(s.offset(e.slice) - (e.center - ex1)) < 1e-6, `slice ${e.slice}`);
+  const t = irSliceTiming({ ...P, seq: "FSE" }, shotRows("FSE", P).rowsPerShot[0]);
+  assert.equal(s.C, t.concatenations);
+  assert.equal(s.scanMs, s.first.tr * s.shots.length * s.C);
+});
+test("inversion recovery, one pass forced into a TR that is too short: TR is raised with an error and the samples still match", () => {
+  const s = checkSamples(IRP({ slices: 20, TR: 3000, concatenations: 1, overflow: "tr" }));
+  assert.ok(s.first.tr > 3000 && s.first.errors.some((e) => e.startsWith("TR too short")));
+});
+test("inversion recovery with two concatenations: a slice of the other pass has no offset; cross-talk carries every slice's level", () => {
+  const P = IRP({ concatenations: 2 }), s = checkSamples(P, 0);
+  assert.equal(s.C, 2); assert.equal(s.pass, 0);
+  assert.equal(s.offset(1), null); assert.ok(s.offset(2) > 0);
+  const xt = stackCrossTalk("FSE", P, TISSUE_T1());
+  assert.equal(xt.passes.length, 2);
+  for (let j = 0; j < 6; j++) { assert.equal(xt.slices[j].pass, j % 2); assert.ok(Number.isFinite(xt.slices[j].level.CSF.all) && Number.isFinite(xt.slices[j].level.CSF.alone)); }
+});

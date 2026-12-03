@@ -8,7 +8,7 @@
 //
 // With several concatenations (passes), a scan shows one pass: the one that holds the selected slice. Its sequence
 // plays only that pass's slices (info.slices lists them, each with its full-stack `index`).
-import { BUILDERS, gradEnd, sliceTiming } from "../shared/sequence.js";
+import { BUILDERS, gradEnd, sliceTiming, irSliceTiming } from "../shared/sequence.js";
 import { crossTalk } from "../shared/crosstalk.js";
 import { prepare, adcSamples } from "../shared/ktraj.js";
 import { echoTrainReadouts, acquiredRows } from "../contrast/acquisition.js";
@@ -45,7 +45,10 @@ const rowsArg = (name, rows) => (name === "SE" || name === "GRE" ? rows[0] : row
 const stackSize = (P) => Math.max(1, Math.floor(P.slices ?? 1));
 // The pass (concatenation) that holds full-stack slice sel: concatenation k holds slices k, k + C, ...
 const passOf = (sel, C) => (Number.isInteger(sel) && sel >= 0 ? sel % C : 0);
-const concatenationsOf = (name, P, rows) => (stackSize(P) > 1 ? sliceTiming({ ...P, seq: name }, rowsArg(name, rows)).concatenations : 1);
+// One inversion per slice (FLAIR, STIR) packs on its own schedule (shared/sequence.js irSchedule).
+const interleavedIR = (P) => P.inversion === "IR" && stackSize(P) > 1;
+const concatenationsOf = (name, P, rows) => (stackSize(P) <= 1 ? 1
+  : (interleavedIR(P) ? irSliceTiming : sliceTiming)({ ...P, seq: name }, rowsArg(name, rows)).concatenations);
 
 // name: "SE" | "GRE" | "FSE" | "EPI"; P: builder parameters (kspace/settings.js explorerParams); sel: the selected
 // slice (full-stack index), whose pass is played (without sel, P.pass).
@@ -69,10 +72,13 @@ export function buildShots(name, P0, sel) {
   }
   const single = { ...P, slices: 1, inversion: "none", TR: first.tr };
   const shots = rowsPerShot.map((rows) => ({ ...shotOf(buildOne(name, single, rows)), rows }));
-  const block = first.info.block;
+  // ms from a single-slice time to the same moment in the read-out block at acquisition position a: blocks back to back,
+  // or, with one inversion per slice, deltaMs apart and r0Ms after the block's own inversion starts
+  const block = first.info.block, ir = first.info.ir;
+  const blockStart = ir ? (a) => a * ir.deltaMs + ir.r0Ms : (a) => a * block;
   const byAcq = [...slices].sort((a, b) => a.acq - b.acq).map((s) => s.index); // slice played at each block
   const byIndex = new Map(slices.map((s) => [s.index, s]));
-  const offset = (j) => (byIndex.has(j) ? byIndex.get(j).acq * block : null);
+  const offset = (j) => (byIndex.has(j) ? blockStart(byIndex.get(j).acq) : null);
   const kept = new Map();
   const full = (i) => {
     let shot = kept.get(i);
@@ -80,7 +86,7 @@ export function buildShots(name, P0, sel) {
     const seq = i === 0 ? first : buildOne(name, P, rowsPerShot[i]);
     const samples = [];
     byAcq.forEach((j, a) => {
-      const dt = a * block;
+      const dt = blockStart(a);
       for (const p of shots[i].samples) samples.push({ t: p.t + dt, col: p.col, row: p.row, slice: j });
     });
     shot = { seq, prep: prepare(seq), samples, activeEnd: activeEndOf(seq), path: null, rows: shots[i].rows };
