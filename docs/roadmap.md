@@ -67,6 +67,16 @@ artifacts).
     the whole page. The earlier "Explain contrast" feature of the retired Streamlit app is the starting point.
   - Not designed yet: cost limits and who pays, abuse protection, what each page sends, how answers are kept accurate.
 
+- **Other languages (every page)** — added 2026-12-05. No place in the order yet.
+  - Aim: the site should not assume that every visitor reads English fluently. A visitor can switch the text to
+    another language: the whole site, one page, or one area of a page.
+  - First thoughts, not agreed: the text sits in several places (HTML, strings built in JavaScript, plot axes, the
+    sequence diagrams, hints, the explainers), so the first step is moving it into one string table per language.
+    Translations of physics terms need checking by a physicist who speaks the language. Text length changes the
+    layout, so each language needs page checks. The language choice should be kept in the address and remembered.
+  - Not designed yet: which languages first, who checks the translations, how translations are kept up to date when
+    the English text changes, whether the assistant answers in the chosen language.
+
 - **Real-subject phantom option (OpenNeuro)** — added 2026-11-03.
   - A "Phantom: generated / real subject" switch, with the procedural phantom kept as the default.
   - Source: a healthy adult's 1 mm 3D T1 (plus T2 if available) from a CC0 OpenNeuro dataset, segmented offline
