@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>What Is K-space in MRI? A Plain-Language Guide</title>
+<meta name="description" content="K-space explained in plain language: what each point in it means, why the center sets contrast and the edges set detail, how the scanner fills it, and how artifacts look in k-space. With interactive figures.">
+<link rel="canonical" href="https://mriphysicsbench.com/explainers/k-space/">
+<meta name="author" content="David Bennett, PhD">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="What Is K-space in MRI? A Plain-Language Guide | MRI Physics Bench">
+<meta property="og:description" content="K-space explained in plain language: what each point in it means, why the center sets contrast and the edges set detail, how the scanner fills it, and how artifacts look in k-space. With interactive figures.">
+<meta property="og:url" content="https://mriphysicsbench.com/explainers/k-space/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "What Is K-space in MRI? A Plain-Language Guide", "description": "K-space explained in plain language: what each point in it means, why the center sets contrast and the edges set detail, how the scanner fills it, and how artifacts look in k-space. With interactive figures.", "datePublished": "2026-12-11", "dateModified": "2026-12-12", "mainEntityOfPage": "https://mriphysicsbench.com/explainers/k-space/", "image": "https://mriphysicsbench.com/explainers/k-space/fig_kspace_ingredients.png", "author": {"@type": "Person", "name": "David Bennett", "honorificSuffix": "PhD", "url": "https://davidbennettphd.com"}, "publisher": {"@type": "Organization", "name": "MRI Physics Bench", "url": "https://mriphysicsbench.com/"}, "about": ["k-space", "Fourier transform", "MRI image reconstruction", "Phase encoding", "MRI artifacts"]}</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; background: #fff; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d5dbe3; }
+  h3 { font-size: 1rem; margin: 14px 0 2px; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 22px; margin: 4px 0; }
+  .sub { color: #5a6675; margin: 0 0 12px; }
+  .note { background: #fff6e0; border: 1px solid #e8c875; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .tip { color: #38506b; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid #e3e8ee; }
+  th { background: #f2f5f9; }
+  td:first-child { font-weight: 600; }
+  a { color: #1456a8; }
+  @media print { main { padding: 0; } h2 { break-after: avoid; } tr, .note { break-inside: avoid; } }
+  .site-foot { max-width: 760px; margin: 0 auto; padding: 14px 20px 28px; border-top: 1px solid #d5dbe3; color: #5a6675; font-size: .85rem; }
+  @media print { .site-foot { padding: 8px 0 0; } }
+  .formula { font: 1.05rem/1.6 "Cambria Math", "STIX Two Math", Georgia, serif; background: #f6f8fb; border-left: 3px solid #4D8DFF; padding: 8px 14px; margin: 10px 0; }
+  .try { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .short { font-size: 1.02rem; }
+  .crumb { font-size: .85rem; color: #5a6675; margin: 0 0 8px; }
+  .alist { list-style: none; padding: 0; }
+  .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
+  .alist a { font-weight: 600; font-size: 1.05rem; }
+
+  figure { margin: 14px 0 16px; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { color: #5a6675; font-size: .88rem; margin-top: 6px; }
+  .widget { border: 1px solid #d5dbe3; border-radius: 6px; padding: 12px; margin: 12px 0 6px; }
+  .row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  canvas { display: block; touch-action: none; }
+  .k2d { cursor: crosshair; border: 1px solid #d5dbe3; border-radius: 4px; background: #F2F5F9; }
+  .k3d { cursor: grab; flex: 1 1 380px; max-width: 100%; }
+  .k3d:active { cursor: grabbing; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; font-size: .92rem; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; }
+  input[type=range] { width: 120px; accent-color: #4D8DFF; }
+  button { font: inherit; font-size: .9rem; border: 1px solid #c4d8f5; background: #eef5ff; color: #1c2430; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #dfeaff; }
+  .readout { color: #38506b; font-size: .92rem; margin-top: 6px; min-height: 1.5em; }
+  .caption { color: #5a6675; font-size: .88rem; margin: 4px 0 18px; }
+  .side { font-size: .85rem; color: #5a6675; max-width: 150px; }
+</style>
+<link rel="stylesheet" href="../../shared/brand.css">
+</head>
+<body>
+<header class="site-top"><div class="site-top-in">
+  <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+  <nav aria-label="Site">
+    <a href="../../#modules">All simulators</a>
+    <a class="site-opt" href="../../guide/">Quick guide</a>
+    <a class="site-opt" href="../../explainers/">Explainers</a>
+    <a class="site-opt" href="https://davidbennettphd.com">davidbennettphd.com</a>
+    <a class="site-pill" href="../../#tour">Take the tour</a>
+  </nav>
+</div></header>
+<main>
+  <p class="crumb"><a href="../">Explainers</a></p>
+  <h1>What Is K-space in MRI? A Plain-Language Guide</h1>
+  <p class="sub">David Bennett, PhD &middot; December 11, 2026</p>
+
+<p class="short"><strong>The short answer:</strong> k-space is a map of spatial frequencies. Each point in it stands for one ingredient of the image: a pattern of stripes with a particular spacing and direction. It is an abstract space, not a place in the scanner's memory. The scanner records the MR signal as raw data, complex numbers stored in the order they were acquired, and the reconstruction software assigns each sample to its position in k-space. The center of k-space holds the broad patterns that set the image's contrast and brightness; the edges hold the fine patterns that set its sharpness. Once k-space is filled, an inverse Fourier transform turns it into the picture.</p>
+<p><em>Why "k"? In physics, k is the usual symbol for wavenumber: how many wave cycles fit into a given distance. K-space is simply the space of all those stripe patterns. More in <a href="#questions-students-ask">Questions students ask</a>.</em></p>
+<h2 id="k-space-is-not-a-picture-it-is-a-recipe">K-space is not a picture, it is a recipe</h2>
+<p>K-space and the final image are both grids of numbers, often the same size, say 256 × 256. That makes it tempting to think of k-space as a scrambled image. It isn't. A point in the image says how bright one small spot of tissue is. A point in k-space says how much of one stripe pattern the whole image contains.</p>
+<p>Think of a recipe. The image is the finished dish; k-space is the list of ingredients and their amounts. Every ingredient affects the whole dish, and no single ingredient is a piece of it. In the same way, every point in k-space contributes to every pixel. If you have read the <a href="../fourier-transform/">Fourier transform explainer</a>, this is the chord again: k-space is the list of notes, and the image is the sound.</p>
+<figure><img src="fig_kspace_ingredients.png" alt="Single k-space points and the stripe patterns they make, beside the full k-space and image of a head slice" loading="lazy"><figcaption><strong>Figure 1. Each point in k-space is one stripe pattern.</strong> Top: one point in k-space (with its mirror image through the center), zoomed to the central region. Bottom: the pattern that point adds to the image. The further the point is from the center, the finer the stripes; its direction from the center sets which way they run. Right: all 65,536 points of this slice's k-space (shown on a log scale) add up to the image.</figcaption></figure>
+<div class="widget" id="waveWidget">
+  <div class="row">
+    <div>
+      <canvas class="k2d" id="kpick" width="150" height="150" aria-label="K-space: click to choose a point"></canvas>
+      <p class="side">K-space: click anywhere to choose a point. The center is where the lines cross.</p>
+    </div>
+    <canvas class="k3d" id="wave" width="560" height="380" aria-label="The wave pattern for the chosen k-space point, drag to rotate"></canvas>
+  </div>
+  <div class="controls">
+    <label>kx <input type="range" id="kx" min="-8" max="8" step="1" value="3"></label>
+    <label>ky <input type="range" id="ky" min="-8" max="8" step="1" value="0"></label>
+    <button id="viewTop">View from above</button>
+    <button id="viewSide">Tilted view</button>
+  </div>
+  <div class="readout" id="waveReadout"></div>
+</div>
+<p class="caption">Each point in k-space stands for one wave across the whole field of view. Height here is brightness: seen from above, the wave becomes the stripe pattern that point adds to the image. Points further from the center make shorter waves (finer stripes); the direction from the center sets which way the stripes run. Drag to rotate.</p>
+<h2 id="k-space-is-not-the-raw-data-file-either">K-space is not the raw data file, either</h2>
+<p>Many textbooks and scanner menus use "k-space" and "raw data" as if they were the same thing. Strictly, they are not.</p>
+<ul>
+<li><strong>Raw data</strong> are the actual numbers stored in the computer: complex signal samples, each with a size and a phase, recorded in time order and usually one set per receiver coil element.</li>
+<li><strong>K-space</strong> is the abstract coordinate system those samples are assigned to. Where a sample belongs is fixed by the gradients applied before it was taken [1, 2], not by where it sits in memory.</li>
+</ul>
+<p>For a basic spin echo, each recorded line drops into k-space in the order it arrived, which is why the two ideas are so easily blurred. In many other sequences the step from raw data to k-space does real work:</p>
+<ul>
+<li><strong>Fast spin echo:</strong> the echoes of one train land on rows scattered across k-space, according to the phase-encoding order.</li>
+<li><strong>Echo planar imaging:</strong> every other line is recorded in the reverse direction and must be flipped before it fits into k-space.</li>
+<li><strong>Radial and spiral:</strong> the samples fall between the grid points and are interpolated onto a Cartesian k-space grid (gridding) [17].</li>
+<li><strong>Partial Fourier and parallel imaging:</strong> some k-space positions are never recorded at all and are filled in by calculation [18, 20, 21].</li>
+<li><strong>Readout oversampling:</strong> the raw data hold more samples per line than the final image needs; the extra field of view they provide is cropped after reconstruction [4].</li>
+</ul>
+<p>In this article, <em>k-space</em> means the spatial-frequency map, and <em>raw data</em> means the recorded samples.</p>
+<h2 id="how-the-scanner-fills-k-space">How the scanner fills k-space</h2>
+<p>The scanner moves through k-space by switching on magnetic field gradients. Two of them do the work for a 2D slice:</p>
+<ul>
+<li><strong>Phase encoding chooses the row.</strong> Before each echo, a short phase-encoding gradient pulse sets which line of k-space the scanner is about to record (the ky position). A bigger pulse moves it further from the center. Each repetition (TR) usually gets a different phase-encoding step.</li>
+<li><strong>Frequency encoding sweeps along the row.</strong> While the echo is being read out, the frequency-encoding (readout) gradient is on. It moves the scanner steadily from one side of k-space to the other along kx, and the receiver samples the signal at regular times along the way. One echo fills one line.</li>
+</ul>
+<p>Repeat this for every phase-encoding step and the grid is full. The position reached at any moment is just the running total of gradient applied so far, its area:</p>
+<p class="formula">k(t) = (γ/2π) × ∫ G(t′) dt′ with γ/2π = 42.58 MHz/T for hydrogen [1–3]</p>
+<p>You don't need the formula to use k-space, but it explains one thing that confuses many students: the scanner doesn't jump around k-space, it travels through it. A gradient moves the position; switching it off parks it; reversing it sends it back. The one exception is the 180° refocusing pulse in a spin echo, which flips the position straight to the mirror-image point on the opposite side of k-space. [1, 4]</p>
+<h2 id="center-versus-edges-what-each-part-controls">Center versus edges: what each part controls</h2>
+<p>Most of the signal sits in the middle of k-space, because broad patterns are what most of an image is made of. That has practical consequences:</p>
+<ul>
+<li><strong>Build an image from the center alone</strong> and you get the right contrast and overall brightness, but it is blurry, like a photo taken out of focus.</li>
+<li><strong>Build it from the edges alone</strong> and you get faint outlines and edges with almost no tissue contrast.</li>
+<li><strong>Whatever happens while the center is recorded</strong> sets the contrast. In fast spin echo, many echoes with different TEs fill different lines, and the image takes on the contrast of the echo that lands in the center. That echo time is called the <em>effective TE</em>. [4–6]</li>
+<li><strong>Timing the center is a technique of its own.</strong> In contrast-enhanced MR angiography, the scanner records the center of k-space first (centric ordering), and the scan is started so that this moment coincides with the peak of the contrast bolus in the arteries. Get the timing wrong and the vessels are faint, or the veins light up too. [7–9]</li>
+</ul>
+<figure><img src="fig_center_vs_edges.png" alt="K-space and images built from all of k-space, from the center only, and from the edges only" loading="lazy"><figcaption><strong>Figure 2. Center versus edges.</strong> Keeping only the central 32 × 32 points (1.6% of the points, but 82% of the signal energy) gives the right contrast but a blurry image. Keeping everything except the center leaves only outlines, shown 2× brighter so they can be seen.</figcaption></figure>
+<h2 id="what-k-space-decides-about-your-image">What k-space decides about your image</h2>
+<p>Three properties of the k-space grid map directly to three things on the scanner console [4, 5]:</p>
+<table>
+<thead>
+<tr>
+<th>In k-space</th>
+<th>In the image</th>
+<th>Rule of thumb</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spacing between lines (Δk)</td>
+<td>Field of view</td>
+<td>FOV = 1/Δk. Spacing lines further apart shrinks the FOV; if it becomes smaller than the body part, anatomy outside it wraps around to the other side (aliasing).</td>
+</tr>
+<tr>
+<td>How far out it reaches (kmax)</td>
+<td>Resolution (pixel size)</td>
+<td>Pixel size = 1/(2 kmax), which works out to FOV ÷ matrix. Reaching further out adds finer patterns and sharper detail.</td>
+</tr>
+<tr>
+<td>Number of phase-encoding lines</td>
+<td>Scan time</td>
+<td>Each line costs time, so more lines in the phase direction mean a longer scan.</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="fig_spacing_and_extent.png" alt="Sampling patterns and resulting images: reference, lines twice as far apart, and sampling not as far out" loading="lazy"><figcaption><strong>Figure 3. Line spacing sets the field of view; how far out the sampling reaches sets the pixel size.</strong> Top: the sampling pattern (schematic; 16 × 16 stands for 256 × 256). Middle: recording every other phase-encoding line doubles Δk, which halves the field of view to 125 mm in the phase direction, so the head wraps onto itself. Right: stopping at a quarter of the original kmax keeps the 250 mm field of view but makes the pixels 3.9 mm, so the image is blurry.</figcaption></figure>
+<p>For example, a 240 mm FOV with a 128 × 128 matrix gives 1.875 mm pixels. Double the matrix to 256 at the same FOV and the pixels halve to about 0.94 mm, but the phase direction now needs twice as many lines.</p>
+<p>That last row is the reason so much of MRI technique is about filling k-space faster. For conventional sequences:</p>
+<p class="formula">Scan time = TR × phase-encoding lines × NEX ÷ echo train length [4, 10]</p>
+<p>A spin echo with TR 500 ms and 128 phase-encoding lines takes 500 ms × 128 = 64 s. A fast spin echo with TR 3000 ms, 128 lines and an echo train of 8 needs only 16 repetitions: 3000 ms × 16 = 48 s, despite a TR six times longer.</p>
+<p><strong>3D scans.</strong> In a 3D acquisition the scanner excites a whole slab, and a second phase-encoding gradient adds a third direction to k-space, kz. K-space becomes a block instead of a sheet. Each repetition still records one line along kx, so the scan time gains a factor for the partitions [4]:</p>
+<p class="formula">Scan time = TR × ky lines × kz partitions × NEX</p>
+<p>A 3D gradient echo with TR 10 ms, 256 ky lines and 128 partitions takes 10 ms × 256 × 128 ≈ 5.5 minutes.</p>
+<div class="widget" id="cubeWidget">
+  <canvas class="k3d" id="cube" width="720" height="420" aria-label="3D k-space grid, drag to rotate"></canvas>
+  <div class="controls">
+    <button id="play">Play</button>
+    <button id="step">Next TR ▶</button>
+    <button id="reset">Reset</button>
+    <label><input type="checkbox" id="showFilled" checked> Show lines already recorded</label>
+  </div>
+  <div class="readout" id="cubeReadout"></div>
+</div>
+<p class="caption">In a 3D scan k-space is a block, not a sheet. Each repetition records one line along kx (the readout). Two phase-encoding gradients choose which line: ky within a partition and kz between partitions. Every line in the block has to be recorded, so scan time = TR × ky lines × kz partitions × NEX. The grid here is 8 × 8 × 8 for clarity; a real scan has far more points. Drag to rotate.</p>
+<h2 id="different-ways-to-fill-k-space">Different ways to fill k-space</h2>
+<figure><img src="fig_trajectories.png" alt="Five ways to fill k-space: line by line, several lines per shot, all lines in one shot, radial spokes and spiral interleaves" loading="lazy"><figcaption><strong>Figure 4.</strong> Common ways to fill k-space (schematic). Blue: what one excitation records; grey: the rest. Dashed: the move to the start of the line. In practice the order of the lines varies; what matters most is when the center is filled.</figcaption></figure>
+<ul>
+<li><strong>Line by line</strong> (spin echo, gradient echo): one excitation, one echo, one line. Simple and robust, but slow with long TRs. [11, 12]</li>
+<li><strong>Several lines per excitation</strong> (fast spin echo, also called turbo spin echo): a train of echoes after each excitation, each echo with its own phase-encoding step. The scan gets faster by the echo train length. [6]</li>
+<li><strong>Everything in one shot</strong> (single-shot echo planar imaging, EPI): the readout gradient flips back and forth while small phase-encoding blips step between lines, tracing a zigzag through all of k-space after a single excitation. Very fast, which is why diffusion and functional MRI use it [13], but sensitive to off-resonance, so it shows distortion near air–tissue interfaces such as the sinuses and ear canals. The distortion runs along the phase-encoding direction, the slow direction of the zigzag. [14]</li>
+<li><strong>Non-Cartesian paths:</strong> radial (spokes through the center) and spiral trajectories sample the center over and over, which makes them more tolerant of motion. They need an extra step called gridding before the Fourier transform. [15–17]</li>
+<li><strong>Skipping part of k-space:</strong> if the image had no phase errors, one half of k-space would be a mirror copy (strictly, the complex conjugate) of the other. Partial Fourier (half-Fourier) techniques record a little over half the lines and fill in the rest, saving time at some cost in signal-to-noise ratio: about 30% in theory for exactly half the data, and the original demonstration measured about 40%. The extra lines just past the center are there to measure the phase errors so they can be corrected. HASTE, a single-shot fast spin echo, relies on this. [18, 19]</li>
+<li><strong>Skipping every other line:</strong> parallel imaging (SENSE, GRAPPA, ASSET and other vendor names) records only every second, third or fourth line. That spreads the lines further apart, so by FOV = 1/Δk the FOV shrinks and the image would wrap. The scanner unfolds it using the different sensitivity of each receiver coil element. The scan gets faster by the acceleration factor, at a cost in signal-to-noise ratio of at least the square root of that factor. [20, 21]</li>
+</ul>
+<h2 id="artifacts-that-make-sense-once-you-think-in-k-space">Artifacts that make sense once you think in k-space</h2>
+<ul>
+<li><strong>A spike gives stripes across the whole image.</strong> One corrupted raw data sample, from static discharge or a loose connection, lands on one point of k-space and adds one stripe pattern to the entire image: the herringbone or corduroy artifact. One bad point in k-space, damage everywhere in the image. [22]</li>
+<li><strong>Motion gives ghosts in the phase-encoding direction.</strong> Each phase-encoding line is recorded at a different time, one TR apart, from a few hundred milliseconds to several seconds. If the patient moves or breathes between lines, the lines don't agree, and copies of the moving anatomy appear along the phase direction. The readout of a single line takes milliseconds, so the frequency direction is barely affected. Periodic motion, such as breathing or arterial pulsation, gives distinct, evenly spaced ghosts; random motion gives a smear. [22, 23]</li>
+<li><strong>Wrap-around comes from lines spaced too far apart.</strong> If the phase-encoding FOV is smaller than the anatomy, k-space is sampled too coarsely and anatomy outside the FOV folds back in on the opposite side. Most scanners oversample in the readout direction by default, which costs no extra scan time, so wrap usually shows up only in the phase direction. [4, 22]</li>
+<li><strong>Truncation gives ringing.</strong> Stopping k-space too early, with a small matrix, cuts off the fine patterns and leaves faint parallel lines next to sharp edges (Gibbs ringing). In the spinal cord these lines can mimic a syrinx. More phase-encoding steps (smaller pixels) reduce them, and swapping the phase and frequency directions moves them. [24, 25]</li>
+</ul>
+<h2 id="two-artifacts-seen-in-k-space-and-in-the-image">Two artifacts, seen in k-space and in the image</h2>
+<p>Each of these artifacts starts as a small, specific fault in k-space. Seeing both sides at once is the quickest way to recognize them.</p>
+<h3 id="a-spike-one-bad-point-stripes-everywhere">A spike: one bad point, stripes everywhere</h3>
+<p><strong>In k-space:</strong> a single point far brighter than its neighbors. It is easiest to spot away from the center, where genuine signal is weak.</p>
+<p><strong>In the image:</strong> a stripe pattern laid over the whole image, anatomy and background alike. Where the spike sits decides what the stripes look like:</p>
+<ul>
+<li><strong>Distance from the center sets the spacing.</strong> A spike near the center gives broad bands; a spike near the edge gives fine, closely spaced stripes.</li>
+<li><strong>Direction sets the angle.</strong> The stripes run perpendicular to the line joining the spike to the center of k-space. A spike straight up from the center gives horizontal stripes; one off at an angle gives diagonal stripes. [22]</li>
+<li><strong>Two or more spikes</strong> give overlapping patterns, the crisscross herringbone look.</li>
+</ul>
+<p>This is the recipe idea at its plainest: one ingredient with the wrong amount changes every pixel of the dish. The fix is on the hardware side (finding the source of the discharge or the loose connection), though the scanner software can sometimes detect and remove an isolated spike from the raw data.</p>
+<figure><img src="fig_spike_artifact.png" alt="K-space with a single spike, ringed, and the stripes it causes across the image" loading="lazy"><figcaption><strong>Figure 5. A spike.</strong> One corrupted sample (ringed) adds one stripe pattern over the whole image, anatomy and background alike, and lifts the background slightly. A spike 40 points above the center gives fine horizontal stripes about 6 mm apart; one 12 points out in each direction, at 45°, gives broad diagonal bands about 15 mm apart.</figcaption></figure>
+<h3 id="breathing-rows-that-don-t-agree">Breathing: rows that don't agree</h3>
+<p><strong>In k-space:</strong> the grid looks almost normal at first glance. Pure motion mostly shifts the phase of the signal, not its size, and a k-space display usually shows only the size. The damage is that neighboring rows were recorded with the anatomy in different places. Lay the breathing trace alongside the phase-encoding axis and each row picks up the chest position at the moment it was recorded: rows from inspiration and expiration alternate in a regular rhythm down the grid.</p>
+<p><strong>In the image:</strong> faint copies of the moving anatomy, repeated at even intervals along the phase-encoding direction, and nothing extra along the frequency direction. Because breathing is periodic, the ghosts are distinct copies rather than a smear. Their spacing follows from how many rows go by per breath:</p>
+<p class="formula">Ghost spacing (pixels) = TR × phase-encoding lines × NEX ÷ motion period [23]</p>
+<p>(This assumes the repeated averages of each line are recorded back to back, the usual order.)</p>
+<p>For example, TR 500 ms, 128 lines, 1 NEX and a breath every 4 s give 500 × 128 ÷ 4000 = 16 pixels between ghosts. Halve the TR and the ghosts move twice as close together. This is why the usual fixes all act on the k-space rows: breath-holds stop the motion, respiratory triggering records rows only at one point in the breath, and swapping the phase and frequency directions moves the ghosts off the anatomy you care about.</p>
+<figure><img src="fig_motion_ghosts.png" alt="Motion trace beside k-space, the image with ghosts above and below the head, and the same with the phase direction swapped" loading="lazy"><figcaption><strong>Figure 6. Periodic motion.</strong> The head moves up and down by ±1 mm every 4 s, standing in for breathing, while 256 lines are recorded at TR 500 ms. The k-space magnitude looks normal; the image shows ghosts along the phase-encoding direction, 500 × 256 ÷ 4000 = 32 pixels apart. Swapping the phase and frequency directions turns the ghosts sideways. The images use a narrowed window so the faint ghosts show.</figcaption></figure>
+<div class="try"><strong>Try it:</strong> open the <a href="../../kspace/" target="_blank" rel="noopener">k-space explorer</a>. The left panel shows the path through k-space and the samples taken; the right panel shows the image made from those samples so far.
+<ol>
+<li><strong>The center sets the contrast.</strong> With <strong>Spin echo</strong> selected, tick <strong>Keep brightness fixed</strong> under the image, then press <strong>Play</strong> (or step with <strong>TR ▶</strong>). The image stays dim while the outer lines are recorded and brightens quickly as the scan reaches the middle of k-space.</li>
+<li><strong>Matrix, resolution and scan time.</strong> Change <strong>Matrix</strong> from 128 × 128 to 32 × 32 and press <strong>Fill all</strong>. The image turns blocky, and the info panel shows <strong>TRs to fill k-space</strong> drop from 128 to 32 and <strong>Scan time</strong> from 1:04 to 0:16.</li>
+<li><strong>Several lines per TR.</strong> Switch <strong>Sequence</strong> to <strong>Fast spin echo</strong>. With an <strong>Echo train length</strong> of 8, k-space fills in 16 TRs instead of 128. Step with <strong>TR ▶</strong> to watch eight lines arrive per repetition.</li>
+<li><strong>All of k-space in one shot.</strong> Switch to <strong>Single-shot EPI</strong> and press <strong>Play</strong>. The whole zigzag path is traced after one excitation, and the info panel reports 1 TR to fill k-space.</li>
+</ol></div>
+<h2 id="questions-students-ask">Questions students ask</h2>
+<p><strong>Why is it called k-space, and not l-space or MRI-space?</strong></p>
+<p>In physics and engineering, <em>k</em> is the standard symbol for wavenumber: how many cycles of a wave fit into a unit of distance. Physicists who study waves and crystals call the space of all possible wavenumbers "k-space" or "reciprocal space." When the k-space description of MRI was worked out in the early 1980s [1, 2], the name came with it, because every sample is labeled by a wavenumber in each direction (kx and ky). It is k-space because it is a space of k values; a plainer name would be "spatial-frequency space." (Physicists often define the wavenumber with a factor of 2π; the MRI convention leaves it out, which is why the formula above uses γ/2π.)</p>
+<p><strong>Why not just talk about the raw data stored in the computer?</strong></p>
+<p>Because the raw data tell you where a number is stored, not what it means. Think of a pile of mail: the raw data are the letters stacked in the order they arrived, and k-space is the map of addresses that says where each one belongs. The stacking order changes from sequence to sequence (see <a href="#k-space-is-not-the-raw-data-file-either">K-space is not the raw data file, either</a>), but the addresses always mean the same thing. A sample near the center is a broad pattern that carries contrast; one far out is a fine pattern that carries detail. That is what lets you predict field of view, resolution, contrast and artifacts for any sequence on any scanner.</p>
+<p><strong>Is k-space a real place, in the scanner or in the body?</strong></p>
+<p>No. It is a coordinate system for stripe patterns. No point in k-space corresponds to a spot in the patient; every point in it (for one image) describes the whole slice, or in a 3D scan, the whole volume.</p>
+<p><strong>Why can't the scanner just measure each pixel directly?</strong></p>
+<p>Because the receiver coil hears the whole slice at once. It has no way of listening to one spot of tissue at a time. Instead, the gradients tag each location: during the readout, tissue at different positions precesses at slightly different frequencies (frequency encoding), and from one line to the next, each row is given a different phase twist (phase encoding). Each recorded sample is the sum of signal from the entire slice, tagged in this way. Undoing the tagging to recover how much signal came from each location is exactly what an inverse Fourier transform does [4, 11, 12].</p>
+<p><strong>Why is k-space bright in the middle and dark at the edges?</strong></p>
+<p>Most of what makes up the body is broad and smooth: large regions of fairly uniform tissue. Those broad patterns sit at the center of k-space and carry most of the signal. Fine detail, such as sharp edges and thin structures, is a small part of the total signal, so the outer regions are much fainter [4, 5]. That is also why k-space images are usually displayed on a logarithmic scale; on a linear scale, the edges would look black.</p>
+<p><strong>If I throw away half of k-space, do I lose half of the image?</strong></p>
+<p>No, and which half you throw away decides what you lose instead:</p>
+<ul>
+<li><strong>Throw away the outer half</strong> (keep the center): the whole anatomy is still there, with the right contrast, but blurrier, because the fine patterns are gone.</li>
+<li><strong>Throw away one side</strong> (keep a little over half the lines, from one edge through the center): you get nearly the full image back, because one half of k-space largely mirrors the other. This is partial Fourier, and the cost is signal-to-noise ratio [18].</li>
+<li><strong>Throw away every other line:</strong> the spacing between lines doubles, so the field of view halves and the anatomy folds over onto itself. Parallel imaging starts from exactly this situation and unfolds it [20, 21].</li>
+</ul>
+<p>In none of these cases does half of the patient disappear, because every point in k-space contributes to every pixel.</p>
+<p><strong>What units is k-space measured in?</strong></p>
+<p>Cycles per unit distance, such as cycles per meter (written m⁻¹) [4]. For the example above, a 240 mm field of view means a line spacing of Δk = 1/0.24 m ≈ 4.2 m⁻¹. With 128 lines, k-space reaches out to ±64 × 4.2 ≈ ±267 m⁻¹, and the pixel size is 1/(2 × 267 m⁻¹) ≈ 1.875 mm, the same answer as FOV ÷ matrix.</p>
+<p><strong>Why is the phase direction so slow when the frequency direction is so fast?</strong></p>
+<p>A whole line along the frequency direction is recorded during a single echo, in a few milliseconds. In a conventional scan, moving to the next line in the phase direction means waiting for the next repetition, one TR later [4]. So in a spin echo with TR 500 ms, filling 128 lines takes about a minute, while each line itself takes milliseconds. Fast spin echo and EPI speed things up by recording several lines, or all of them, per repetition. The slow phase direction is also why motion artifacts appear along that direction.</p>
+<h2 id="registry-check">Registry check</h2>
+<p><strong>Q: Which part of k-space mainly determines image contrast and signal, and which part determines spatial resolution?</strong></p>
+<p>The center determines contrast and signal; the periphery (outer lines) determines fine detail and resolution.</p>
+<p><strong>Q: TR 2000 ms, 256 phase-encoding steps, 1 NEX, echo train length 8. What is the scan time?</strong></p>
+<p>2000 ms × 256 × 1 ÷ 8 = 64,000 ms, or 1 minute 4 seconds.</p>
+<p><strong>Q: Motion ghosting appears in which direction?</strong></p>
+<p>The phase-encoding direction, because each phase-encoding line is acquired at a different time.</p>
+<p><strong>Q: A single bright point in the raw data appears in the image as what?</strong></p>
+<p>Stripes (herringbone or corduroy artifact) across the entire image, because one point in k-space is one stripe pattern added to every pixel.</p>
+<h2 id="figure-credits">Figure credits</h2>
+<p>Figures 1, 2, 3, 5 and 6 are computed from one axial slice of the Colin27 tissue model, with each tissue given a simulated T1-weighted spin-echo signal (TR 500 ms, TE 15 ms, 1.5 T) and no noise, the same anatomy as the <a href="../../kspace/" target="_blank" rel="noopener">k-space explorer</a>. Colin27: Copyright (C) 1993–2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Holmes CJ et al. <em>J Comput Assist Tomogr</em> 1998;22:324–333; Aubert-Broche B et al. <em>NeuroImage</em> 2006;32:138–145. Figure 4 is a schematic.</p>
+<h2 id="sources">Sources</h2>
+<p>Textbook-level statements rest on the handbooks [4, 10, 26]; the papers are the original reports of each method or artifact.</p>
+<ol>
+<li>Twieg DB. The k-trajectory formulation of the NMR imaging process with applications in analysis and synthesis of imaging methods. <em>Med Phys</em> 1983;10:610–621. <a href="https://doi.org/10.1118/1.595331">doi:10.1118/1.595331</a> (not read in full)</li>
+<li>Ljunggren S. A simple graphical representation of Fourier-based imaging methods. <em>J Magn Reson</em> 1983;54:338–343. <a href="https://doi.org/10.1016/0022-2364%2883%2990060-4">doi:10.1016/0022-2364(83)90060-4</a> (not read in full)</li>
+<li>Mohr PJ, Newell DB, Taylor BN. CODATA recommended values of the fundamental physical constants: 2014. <a href="https://arxiv.org/abs/1507.07956">arXiv:1507.07956</a> (proton γ/2π = 42.577 MHz/T)</li>
+<li>Bernstein MA, King KF, Zhou XJ. <em>Handbook of MRI Pulse Sequences.</em> Elsevier Academic Press, 2004. <a href="https://doi.org/10.1016/B978-0-12-092861-3.X5000-6">doi:10.1016/B978-0-12-092861-3.X5000-6</a> (not read in full)</li>
+<li>Paschal CB, Morris HD. K-space in the clinic. <em>J Magn Reson Imaging</em> 2004;19:145–159. <a href="https://doi.org/10.1002/jmri.10451">doi:10.1002/jmri.10451</a> (not read in full)</li>
+<li>Hennig J, Nauerth A, Friedburg H. RARE imaging: a fast imaging method for clinical MR. <em>Magn Reson Med</em> 1986;3:823–833. <a href="https://doi.org/10.1002/mrm.1910030602">doi:10.1002/mrm.1910030602</a> (not read in full)</li>
+<li>Prince MR. Gadolinium-enhanced MR aortography. <em>Radiology</em> 1994;191:155–164. <a href="https://doi.org/10.1148/radiology.191.1.8134563">doi:10.1148/radiology.191.1.8134563</a> (not read in full)</li>
+<li>Maki JH, Prince MR, Londy FJ, Chenevert TL. The effects of time varying intravascular signal intensity and k-space acquisition order on three-dimensional MR angiography image quality. <em>J Magn Reson Imaging</em> 1996;6:642–651. <a href="https://doi.org/10.1002/jmri.1880060413">doi:10.1002/jmri.1880060413</a> (not read in full)</li>
+<li>Wilman AH, Riederer SJ, King BF, et al. Fluoroscopically triggered contrast-enhanced three-dimensional MR angiography with elliptical centric view order: application to the renal arteries. <em>Radiology</em> 1997;205:137–146. <a href="https://doi.org/10.1148/radiology.205.1.9314975">doi:10.1148/radiology.205.1.9314975</a> (not read in full)</li>
+<li>McRobbie DW, Moore EA, Graves MJ, Prince MR. <em>MRI from Picture to Proton,</em> 3rd ed. Cambridge University Press, 2017. <a href="https://doi.org/10.1017/9781107706958">doi:10.1017/9781107706958</a> (not read in full)</li>
+<li>Kumar A, Welti D, Ernst RR. NMR Fourier zeugmatography. <em>J Magn Reson</em> 1975;18:69–83. <a href="https://doi.org/10.1016/0022-2364%2875%2990224-3">doi:10.1016/0022-2364(75)90224-3</a> (not read in full)</li>
+<li>Edelstein WA, Hutchison JMS, Johnson G, Redpath T. Spin warp NMR imaging and applications to human whole-body imaging. <em>Phys Med Biol</em> 1980;25:751–756. <a href="https://doi.org/10.1088/0031-9155/25/4/017">doi:10.1088/0031-9155/25/4/017</a> (not read in full)</li>
+<li>Mansfield P. Multi-planar image formation using NMR spin echoes. <em>J Phys C</em> 1977;10:L55–L58. <a href="https://doi.org/10.1088/0022-3719/10/3/004">doi:10.1088/0022-3719/10/3/004</a> (not read in full)</li>
+<li>Jezzard P, Balaban RS. Correction for geometric distortion in echo planar images from B0 field variations. <em>Magn Reson Med</em> 1995;34:65–73. <a href="https://doi.org/10.1002/mrm.1910340111">doi:10.1002/mrm.1910340111</a> (not read in full)</li>
+<li>Glover GH, Pauly JM. Projection reconstruction techniques for reduction of motion effects in MRI. <em>Magn Reson Med</em> 1992;28:275–289. <a href="https://doi.org/10.1002/mrm.1910280209">doi:10.1002/mrm.1910280209</a> (not read in full)</li>
+<li>Ahn CB, Kim JH, Cho ZH. High-speed spiral-scan echo planar NMR imaging-I. <em>IEEE Trans Med Imaging</em> 1986;5:2–7. <a href="https://doi.org/10.1109/TMI.1986.4307732">doi:10.1109/TMI.1986.4307732</a> (not read in full)</li>
+<li>Jackson JI, Meyer CH, Nishimura DG, Macovski A. Selection of a convolution function for Fourier inversion using gridding. <em>IEEE Trans Med Imaging</em> 1991;10:473–478. <a href="https://doi.org/10.1109/42.97598">doi:10.1109/42.97598</a> (not read in full)</li>
+<li>Feinberg DA, Hale JD, Watts JC, Kaufman L, Mark A. Halving MR imaging time by conjugation: demonstration at 3.5 kG. <em>Radiology</em> 1986;161:527–531. <a href="https://doi.org/10.1148/radiology.161.2.3763926">doi:10.1148/radiology.161.2.3763926</a> (not read in full)</li>
+<li>Semelka RC, Kelekis NL, Thomasson D, Brown MA, Laub GA. HASTE MR imaging: description of technique and preliminary results in the abdomen. <em>J Magn Reson Imaging</em> 1996;6:698–699. <a href="https://doi.org/10.1002/jmri.1880060420">doi:10.1002/jmri.1880060420</a> (not read in full)</li>
+<li>Pruessmann KP, Weiger M, Scheidegger MB, Boesiger P. SENSE: sensitivity encoding for fast MRI. <em>Magn Reson Med</em> 1999;42:952–962. <a href="https://doi.org/10.1002/%28SICI%291522-2594%28199911%2942:5%3C952::AID-MRM16%3E3.0.CO;2-S">doi:10.1002/(SICI)1522-2594(199911)42:5&lt;952::AID-MRM16&gt;3.0.CO;2-S</a> (not read in full)</li>
+<li>Griswold MA, Jakob PM, Heidemann RM, et al. Generalized autocalibrating partially parallel acquisitions (GRAPPA). <em>Magn Reson Med</em> 2002;47:1202–1210. <a href="https://doi.org/10.1002/mrm.10171">doi:10.1002/mrm.10171</a> (not read in full)</li>
+<li>Zhuo J, Gullapalli RP. AAPM/RSNA physics tutorial for residents: MR artifacts, safety, and quality control. <em>RadioGraphics</em> 2006;26:275–297. <a href="https://doi.org/10.1148/rg.261055134">doi:10.1148/rg.261055134</a> (not read in full)</li>
+<li>Wood ML, Henkelman RM. MR image artifacts from periodic motion. <em>Med Phys</em> 1985;12:143–151. <a href="https://doi.org/10.1118/1.595782">doi:10.1118/1.595782</a> (not read in full)</li>
+<li>Bronskill MJ, McVeigh ER, Kucharczyk W, Henkelman RM. Syrinx-like artifacts on MR images of the spinal cord. <em>Radiology</em> 1988;166:485–488. <a href="https://doi.org/10.1148/radiology.166.2.3336725">doi:10.1148/radiology.166.2.3336725</a> (not read in full)</li>
+<li>Czervionke LF, Czervionke JM, Daniels DL, Haughton VM. Characteristic features of MR truncation artifacts. <em>AJR</em> 1988;151:1219–1228. <a href="https://doi.org/10.2214/ajr.151.6.1219">doi:10.2214/ajr.151.6.1219</a> (not read in full)</li>
+<li>Brown RW, Cheng YCN, Haacke EM, Thompson MR, Venkatesan R. <em>Magnetic Resonance Imaging: Physical Principles and Sequence Design,</em> 2nd ed. Wiley-Blackwell, 2014. <a href="https://doi.org/10.1002/9781118633953">doi:10.1002/9781118633953</a> (not read in full)</li>
+</ol>
+
+  <div class="note">The simulators are a teaching model with simplified physics. Real scanners and vendors differ, so treat the numbers as illustrative. Found an error? Please tell me through the <a href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">contact form on davidbennettphd.com</a>.</div>
+</main>
+<script src="widgets.js"></script>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted anonymously with Cloudflare Web Analytics; no cookies.</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
