@@ -72,6 +72,7 @@
       quads.push({ pts: [a, b, c, d], depth: (a.p.depth + b.p.depth + c.p.depth + d.p.depth) / 4, val: (a.val + b.val + c.val + d.val) / 4 });
     }
     quads.sort((q1, q2) => q2.depth - q1.depth);
+    ctx.fillStyle = "#5a6675"; ctx.font = "13px system-ui, sans-serif"; ctx.fillText("Image side: height = brightness", 8, 18);
     for (const q of quads) {
       const g = Math.round(40 + 190 * (q.val + 1) / 2);
       ctx.fillStyle = `rgb(${g},${g},${g})`;
