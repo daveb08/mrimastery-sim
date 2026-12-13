@@ -12,7 +12,7 @@ Plotly (pinned, from jsDelivr) draws the plots.
 | `kspace/` | K-space explorer: pulse sequences from real gradient events (`shared/sequence.js`), exact k-space paths (`shared/ktraj.js`), a to-scale diagram (`shared/seqdiagram.js`) and 2D multi-slice with cross-talk from Bloch-simulated pulses (`shared/crosstalk.js`) |
 | `tuning/` | Coil tuning and matching: loop inductance, coil and patient losses, parallel-tune / series-match to 50 ohm, S11 and Smith chart (`tuning/tuning.js`) |
 | `phantom/` | 3D head phantom with a three-plane viewer: Colin27 tissue classes (real anatomy, `data/colin27/`), a procedural phantom (labels as a function of position), and optional BrainWeb anatomy (local data only, see `tools/prepare-brainweb.mjs`) |
-| `contrast/` | Contrast simulator and multi-slice protocol page: physics core, trade-off meters, controls (slices, gap, order, concatenations), signal plots, phantom images, pulse-sequence diagrams, TR timeline strip and k-space; see `docs/contrast-port-plan.md` |
+| `contrast/` | Contrast simulator and multi-slice protocol page: physics core, trade-off meters, controls (slices, gap, order, concatenations), signal plots, phantom images, pulse-sequence diagrams, TR timeline strip and k-space; two-point Dixon (in-phase, opposed-phase, water, fat and a B0 map; `dixon.js`); see `docs/contrast-port-plan.md` |
 | `shared/` | Common stylesheet, Plotly dark-theme helpers, FFT, hover/focus/tap explanations for controls (`shared/hint.js`) |
 
 Each simulator keeps its numerics in DOM-free modules (`bloch/bloch.js`, `signal/fourier.js`,

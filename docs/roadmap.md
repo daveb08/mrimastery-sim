@@ -120,8 +120,8 @@ artifacts).
   `draw()` gives Plotly a new layout object on each redraw, so a tool change redrew from the old camera. `shared/plot.js`
   now saves the camera into the current layout after each 3D interaction; the Bloch page check covers it.
 - **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29. Next in the order (owner, 2026-12-13). Stage 1
-  (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is designed:
-  `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`. Then the k-space explorer, the liver phantom, and IDEAL.
+  (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is built on
+  branch `dixon` (2026-12-13, not yet merged): `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`. Then the k-space explorer, the liver phantom, and IDEAL.
   The owner wants these as pulse sequences, in this order:
   1. **Basic (two-point) Dixon:** an in-phase and an opposed-phase echo. Water and fat precess at slightly different
      frequencies (about 3.5 ppm apart: roughly 220 Hz at 1.5 T, 440 Hz at 3 T), so at some TEs they add and at others they
