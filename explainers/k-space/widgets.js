@@ -57,14 +57,14 @@
       ctx.fillStyle = BLUE; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.stroke();
     }
     ctx.fillStyle = "#5a6675"; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const lx = at(KMAX + 0.2, 0), ly = at(0, KMAX + 0.2);
+    const lx = at(KMAX - 1.2, 0), ly = at(0, KMAX - 1.2);   // inside the panel at any rotation
     ctx.fillText("kx", lx[0], lx[1] - 7); ctx.fillText("ky", ly[0] + 9, ly[1]);
     ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
     const deg = Math.round(wv.yaw * 180 / Math.PI), note = document.getElementById("rotNote");
     if (Math.abs(deg) >= 2) {
-      note.hidden = false;
-      note.textContent = `You turned the 3D view by ${Math.abs(deg)}°, so this k-space panel is turned ${deg > 0 ? "counterclockwise" : "clockwise"} by the same amount to stay matched to the wave. Press View from above or Tilted view to line it up with kx and ky again.`;
-    } else note.hidden = true;
+      note.classList.add("on");
+      note.textContent = `Turned ${Math.abs(deg)}° ${deg > 0 ? "counterclockwise" : "clockwise"} to match the 3D view. Press View from above to reset.`;
+    } else note.classList.remove("on");
   }
   kpick.addEventListener("pointerdown", (e) => {
     const r = kpick.getBoundingClientRect(), s = r.width / (2 * KMAX + 2);

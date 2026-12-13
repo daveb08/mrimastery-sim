@@ -66,7 +66,8 @@
   .readout { color: #38506b; font-size: .92rem; margin-top: 6px; min-height: 1.5em; }
   .caption { color: #5a6675; font-size: .88rem; margin: 4px 0 18px; }
   .side { font-size: .85rem; color: #5a6675; max-width: 150px; }
-  .rotnote { color: #1c2430; background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 4px; padding: 6px 8px; margin: 8px 0 0; }
+  .rotnote { color: #1c2430; background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 4px; padding: 6px 8px; margin: 8px 0 0; box-sizing: border-box; height: 8.8em; overflow: hidden; visibility: hidden; }  /* space always reserved, so showing the note never moves the layout */
+  .rotnote.on { visibility: visible; }
 </style>
 <link rel="stylesheet" href="../../shared/brand.css">
 </head>
@@ -96,8 +97,8 @@
   <div class="row">
     <div>
       <canvas class="k2d" id="kpick" width="150" height="150" aria-label="K-space: click to choose a point"></canvas>
-      <p class="side rotnote" id="rotNote" hidden></p>
       <p class="side">K-space: click anywhere to choose a point. The center is where the lines cross. Right: not k-space but the image side, the pattern this point adds, with brightness drawn as height.</p>
+      <p class="side rotnote" id="rotNote" aria-live="polite"></p>
     </div>
     <canvas class="k3d" id="wave" width="560" height="380" aria-label="The wave pattern for the chosen k-space point, drag to rotate"></canvas>
   </div>
