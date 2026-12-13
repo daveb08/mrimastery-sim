@@ -108,3 +108,22 @@ test("leak of a water pixel: equal at 1/(4 dTE), swapped at 1/(2 dTE)", () => {
   const s = leak(1000 / (2 * dTE), dTE);
   near(s.water, 0, 1e-9); near(s.fat, 1, 1e-9);
 });
+
+// ---- B0 map ----
+import { b0Shape } from "./dixon.js";
+
+test("B0 shape: peak 1 above the frontal sinus, small in the middle of the head, smooth", () => {
+  let max = -Infinity, min = Infinity, steep = 0;
+  for (let x = -70; x <= 70; x += 5) for (let y = -105; y <= 115; y += 5) for (let z = -150; z <= 95; z += 5) {
+    const v = b0Shape(x, y, z);
+    max = Math.max(max, v); min = Math.min(min, v);
+    steep = Math.max(steep, Math.abs(b0Shape(x + 1, y, z) - v), Math.abs(b0Shape(x, y + 1, z) - v), Math.abs(b0Shape(x, y, z + 1) - v));
+  }
+  assert.ok(max <= 1 + 1e-9 && max > 0.97, `max ${max}`);
+  assert.ok(min >= -1, `min ${min}`);
+  assert.ok(steep < 0.05, `steepest ${steep} per mm`);
+  assert.ok(b0Shape(0, 70, 0) > 0.6);
+  assert.ok(Math.abs(b0Shape(0, 0, 10)) < 0.3);
+  near(b0Shape(52, -12, -42), b0Shape(-52, -12, -42), 1e-12); // left and right ears alike
+  assert.ok(b0Shape(52, -12, -42) > 0.5);
+});

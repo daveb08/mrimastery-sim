@@ -105,3 +105,89 @@ test("the inversion shift of several FLAIR slices reaches the muscle and lesion 
   assert.ok(b[LABELS.CSF] > a[LABELS.CSF] && b[LABELS.MUSCLE] !== a[LABELS.MUSCLE] && b[LABELS.LESION] !== a[LABELS.LESION]);
   assert.equal(b[LABELS.WM], a[LABELS.WM]);
 });
+
+// ---- Dixon: two complex echoes, B0 map, two-point water and fat ----
+import { sampleB0, dixonLuts, renderDixon, CENTER } from "./image.js";
+import { b0Shape, fatShiftHz, dixonAutoTimes } from "./dixon.js";
+
+const dixNear = (a, b, tol, msg = "") => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} vs ${b}`);
+// A hand-made sampling: pixel 0 white matter, 1 fat, 2 a 70/30 mix (10 layers), 3 air.
+function mixSampling() {
+  const layers = [];
+  for (let k = 0; k < 10; k++) layers.push(Uint8Array.from([LABELS.WM, LABELS.FAT, k < 3 ? LABELS.FAT : LABELS.WM, LABELS.AIR]));
+  return { nx: 4, ny: 1, groups: [layers] };
+}
+const dixP = defaultParams("Dixon", "3.0T");
+const flat = (v) => [Float32Array.from([v, v, v, v])];
+const dixOpts = (over = {}) => ({ TEop: dixP.TEop, TEip: dixP.TEip, shiftHz: fatShiftHz("3.0T"), b0Hz: 0, sigma: 0, seed: 1, ...over });
+
+test("Dixon label signals: one table per echo, each the gradient-echo signal at that echo's TE", () => {
+  const luts = dixonLuts(dixP);
+  const at = (te) => labelSignals(computeModel({ ...dixP, TE: te }), { ...dixP, TE: te });
+  assert.deepEqual(Array.from(luts.op), Array.from(at(dixP.TEop)));
+  assert.deepEqual(Array.from(luts.ip), Array.from(at(dixP.TEip)));
+  assert.ok(luts.op[LABELS.FAT] > luts.ip[LABELS.FAT], "the earlier echo has decayed less");
+});
+
+test("without B0 error or noise the water and fat images are the tissues' own signals", () => {
+  const luts = dixonLuts(dixP), r = renderDixon(mixSampling(), flat(0), luts, dixOpts());
+  const w = (luts.ip[LABELS.WM] + luts.op[LABELS.WM]) / 2, f = (luts.ip[LABELS.FAT] + luts.op[LABELS.FAT]) / 2; // mean of the two echoes
+  dixNear(r.water[0], w, 1e-6); dixNear(r.fat[0], (luts.op[LABELS.WM] - luts.ip[LABELS.WM]) / 2, 1e-6, "T2* difference only");
+  dixNear(r.fat[1], f, 1e-6); dixNear(r.water[1], (luts.op[LABELS.FAT] - luts.ip[LABELS.FAT]) / 2, 1e-6);
+  // a mixed pixel: each result is its own tissue's mean over the echoes, less half the other tissue's T2* decay between them
+  const dW = (luts.op[LABELS.WM] - luts.ip[LABELS.WM]) / 2, dF = (luts.op[LABELS.FAT] - luts.ip[LABELS.FAT]) / 2;
+  dixNear(r.water[2], 0.7 * w - 0.3 * dF, 1e-6); dixNear(r.fat[2], 0.3 * f - 0.7 * dW, 1e-6);
+  assert.ok(Math.abs(r.water[2] / (0.7 * w) - 1) < 0.05 && Math.abs(r.fat[2] / (0.3 * f) - 1) < 0.1, "70 / 30 within the T2* difference");
+  dixNear(r.ip[2], 0.7 * luts.ip[LABELS.WM] + 0.3 * luts.ip[LABELS.FAT], 1e-6);
+  dixNear(r.op[2], Math.abs(0.7 * luts.op[LABELS.WM] - 0.3 * luts.op[LABELS.FAT]), 1e-6);
+  for (const k of ["ip", "op", "water", "fat", "b0"]) assert.equal(r[k][3], 0, `${k} in air`);
+  assert.ok(r.b0.every((v) => v === 0));
+});
+
+test("a B0 offset of 1/(4 dTE) shows water equally in both images; 1/(2 dTE) swaps water and fat", () => {
+  const luts = dixonLuts(dixP), dTE = (dixP.TEip - dixP.TEop) / 1000;
+  const q = renderDixon(mixSampling(), flat(1), luts, dixOpts({ b0Hz: 1 / (4 * dTE) }));
+  dixNear(q.water[0] / q.fat[0], 1, 0.03, "equal split, apart from T2* decay between the echoes");
+  const s = renderDixon(mixSampling(), flat(1), luts, dixOpts({ b0Hz: 1 / (2 * dTE) }));
+  const clean = renderDixon(mixSampling(), flat(0), luts, dixOpts());
+  dixNear(s.fat[0], clean.water[0], 1e-6, "water now in the fat image"); dixNear(s.water[1], clean.fat[1], 1e-6, "fat now in the water image");
+  dixNear(s.b0[0], 1 / (2 * dTE), 1e-3);
+  const half = renderDixon(mixSampling(), flat(0.5), luts, dixOpts({ b0Hz: 1 / (2 * dTE) }));
+  dixNear(half.water[0], q.water[0], 1e-6, "the shape scales the offset");
+});
+
+test("B0 sampling: pixel centres, and a wrapped copy takes the field of where the tissue really is", () => {
+  const spec2 = { nx: 8, ny: 8, fovRead: 240, fovPhase: 240 };
+  const one = sampleB0("axial", 0, spec2);
+  assert.equal(one.length, wrapShifts("axial", 240).length);
+  const [cr, cu] = CENTER.axial, i = 3, j = 2;
+  dixNear(one[0][j * 8 + i], b0Shape(cr - 120 + (i + 0.5) * 30, cu + 120 - (j + 0.5) * 30, 0), 1e-6);
+  const small = { nx: 8, ny: 8, fovRead: 240, fovPhase: 120 }, shifts = wrapShifts("axial", 120), maps = sampleB0("axial", 0, small);
+  assert.ok(shifts.length > 1 && maps.length === shifts.length);
+  shifts.forEach((s, g) => dixNear(maps[g][j * 8 + i], b0Shape(cr - 120 + (i + 0.5) * 30, cu + 60 - (j + 0.5) * 15 + s * 120, 0), 1e-6, `shift ${s}`));
+  const cor = sampleB0("coronal", 20, spec2), [ccr, ccu] = CENTER.coronal;
+  dixNear(cor[Math.floor(cor.length / 2)][j * 8 + i], b0Shape(ccr - 120 + (i + 0.5) * 30, 20, ccu + 120 - (j + 0.5) * 30), 1e-6);
+});
+
+test("noise: water keeps its mean, and averaging two echoes makes it less noisy than the in-phase image", () => {
+  const n = 4096, layer = new Uint8Array(n).fill(LABELS.WM), s = { nx: 64, ny: 64, groups: [[layer]] };
+  const luts = dixonLuts(dixP), sigma = luts.ip[LABELS.WM] / 50;
+  const r = renderDixon(s, [new Float32Array(n)], luts, dixOpts({ sigma, seed: 7 }));
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, sd = (a) => { const m = mean(a); return Math.sqrt(mean(Array.from(a, (v) => (v - m) ** 2))); };
+  const clean = renderDixon(s, [new Float32Array(n)], luts, dixOpts());
+  dixNear(mean(r.water) / clean.water[0], 1, 0.02);
+  assert.ok(sd(r.water) < 0.85 * sd(r.ip), `${sd(r.water)} vs ${sd(r.ip)}`);
+  assert.ok(sd(r.ip) > 0.8 * sigma && sd(r.ip) < 1.2 * sigma);
+});
+
+test("the head phantom: opposed-phase is darker than in-phase where fat meets other tissue, and nowhere brighter", () => {
+  const sp = { nx: 128, ny: 128, fovRead: 256, fovPhase: 256, thicknessMm: 5 };
+  const s = sampleSlice(phantom, "axial", 14, sp), r = renderDixon(s, sampleB0("axial", 14, sp), dixonLuts(dixP), dixOpts());
+  const L2 = dixonLuts(dixP), maxRatio = Math.max(...Array.from(L2.ip, (v, k) => (v > 0 ? L2.op[k] / v : 0)));
+  let darker = 0;
+  for (let i = 0; i < r.ip.length; i++) {
+    assert.ok(r.op[i] <= r.ip[i] * maxRatio + 1e-6); // at most the T2* gain of the earlier echo
+    if (r.op[i] < 0.6 * r.ip[i]) darker++;
+  }
+  assert.ok(darker > 50, `${darker} boundary pixels`);
+});

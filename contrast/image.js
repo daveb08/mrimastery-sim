@@ -1,7 +1,8 @@
 // DOM-free image formation for the contrast simulator: sample the labelled phantom at the acquired matrix and
 // field of view (slab partial volume, in-plane partial volume, phase-direction wrap-around), map tissues to signal,
 // weight the k-space lines of an echo train by their T2 decay, add the N/2 ghost, partial-Fourier zero filling and Rician noise, then window/level to grey. Screen-up is always the phase-encode direction.
-import { tissueSignal, optimalWindowLevel } from "./physics.js";
+import { tissueSignal, optimalWindowLevel, computeModel } from "./physics.js";
+import { b0Shape, combineTwoPoint } from "./dixon.js";
 import { LABELS } from "../phantom/phantom.js";
 import { unitNoise } from "./noise.js";
 import { applyPartialFourier } from "./kspace.js";
@@ -223,4 +224,68 @@ export function renderPlane(sampled, model, p, { window, level, noiseSeed }) {
   v = applyPartialFourier(v, sampled.nx, sampled.ny, p.pfFraction);
   v = addRicianNoise(v, model.noiseFloor, noiseSeed);
   return toRgba(v, window, level);
+}
+
+// ---- Dixon: two complex echoes of a gradient echo, and the two-point water and fat images ----
+
+// The B0 shape (dixon.js b0Shape, -1 to 1) at every pixel centre, mid-slice: one array per wrap shift, in the order of
+// sampleSlice's groups, so signal folded in from outside the FOV carries the field of the place it came from.
+export function sampleB0(plane, position, { nx, ny, fovRead, fovPhase }) {
+  const px = fovRead / nx, py = fovPhase / ny, [cr, cu] = CENTER[plane];
+  return wrapShifts(plane, fovPhase).map((shift) => {
+    const out = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) {
+      const up = cu + fovPhase / 2 - (j + 0.5) * py + shift * fovPhase;
+      for (let i = 0; i < nx; i++) out[j * nx + i] = b0Shape(...planePoint(plane, cr - fovRead / 2 + (i + 0.5) * px, up, position));
+    }
+    return out;
+  });
+}
+
+// Scaled label signals at each echo's own TE (T2* decay differs between the echoes). opts: computeModel's options.
+export function dixonLuts(p, opts = {}) {
+  const at = (TE) => { const q = { ...p, TE }; return labelSignals(computeModel(q, opts), q); };
+  return { op: at(p.TEop), ip: at(p.TEip) };
+}
+
+// One complex echo: per pixel, (water + fat e^(-i 2 pi df TE)) e^(-i 2 pi dB0 TE), summed over the wrap shifts, plus
+// complex Gaussian noise of standard deviation sigma. shape: sampleB0's arrays; b0Hz: the map's peak (0 = uniform B0).
+function dixonEcho(sampled, shape, lut, TE, { shiftHz, b0Hz, sigma, seed }) {
+  const { nx, ny, groups } = sampled, n = nx * ny;
+  const re = new Float64Array(n), im = new Float64Array(n), w = new Float64Array(n), f = new Float64Array(n);
+  const phF = -2 * Math.PI * shiftHz * TE / 1000, cF = Math.cos(phF), sF = Math.sin(phF);
+  const k = -2 * Math.PI * b0Hz * TE / 1000;
+  groups.forEach((layers, g) => {
+    w.fill(0); f.fill(0);
+    const wt = 1 / layers.length;
+    for (const layer of layers) for (let i = 0; i < n; i++) {
+      const L = layer[i];
+      if (L === LABELS.FAT) f[i] += lut[L] * wt; else w[i] += lut[L] * wt;
+    }
+    const sh = shape[g];
+    for (let i = 0; i < n; i++) {
+      const a = w[i] + f[i] * cF, b = f[i] * sF;
+      if (a === 0 && b === 0) continue;
+      if (k === 0) { re[i] += a; im[i] += b; continue; }
+      const th = k * sh[i], c = Math.cos(th), s = Math.sin(th);
+      re[i] += a * c - b * s; im[i] += a * s + b * c;
+    }
+  });
+  if (sigma > 0) {
+    const nz = unitNoise(n, seed);
+    for (let i = 0; i < n; i++) { re[i] += sigma * nz.a[i]; im[i] += sigma * nz.b[i]; }
+  }
+  return { re, im };
+}
+
+// The four Dixon images and the B0 map (Hz) of one plane. luts: dixonLuts(); t: { TEop, TEip, shiftHz, b0Hz, sigma, seed }
+// with b0Hz = 0 when B0 non-uniformity is switched off. Each echo has its own noise.
+export function renderDixon(sampled, shape, luts, t) {
+  const op = dixonEcho(sampled, shape, luts.op, t.TEop, t);
+  const ip = dixonEcho(sampled, shape, luts.ip, t.TEip, { ...t, seed: t.seed + 1 });
+  const out = combineTwoPoint(ip, op);
+  const centre = Math.floor(shape.length / 2); // wrapShifts is symmetric: the middle entry is shift 0
+  out.b0 = new Float32Array(sampled.nx * sampled.ny);
+  if (t.b0Hz) for (let i = 0; i < out.b0.length; i++) out.b0[i] = t.b0Hz * shape[centre][i];
+  return out;
 }

@@ -78,3 +78,30 @@ export function leak(deltaHz, dTEms) {
   const a = Math.PI * deltaHz * dTEms / 1000;
   return { water: Math.abs(Math.cos(a)), fat: Math.abs(Math.sin(a)) };
 }
+
+// ---- B0 map ----
+// How far B0 is off at a point of the head, as a shape between -1 and 1 (the page multiplies it by a peak in Hz).
+// Smooth bumps where air meets tissue and a real head is worst: above the frontal sinus, above the sphenoid sinus and
+// beside each ear canal and mastoid; plus a gentle head-to-foot ramp for an imperfect shim. Patient millimetres in the
+// phantoms' frame (+x left, +y anterior, +z superior); the generated phantom and the atlases agree to a few mm there.
+const B0_BLOBS = [ // [centre x, y, z, width (sd, mm), height]
+  [0, 70, 0, 28, 1.0], // inferior frontal lobes, above the frontal sinus
+  [0, 24, -22, 22, 0.6], // above the sphenoid sinus
+  [52, -12, -42, 20, 0.8], [-52, -12, -42, 20, 0.8], // inferior temporal lobes, beside the ear canals
+];
+const B0_RAMP_PER_MM = 0.0005; // along z
+function b0Raw(x, y, z) {
+  let v = B0_RAMP_PER_MM * z;
+  for (const [cx, cy, cz, sd, h] of B0_BLOBS) v += h * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (2 * sd * sd));
+  return v;
+}
+let b0Peak = 0; // the highest value, found once near the tallest bump
+export function b0Shape(x, y, z) {
+  if (!b0Peak) {
+    const [cx, cy, cz] = B0_BLOBS[0];
+    for (let dx = -8; dx <= 8; dx++) for (let dy = -8; dy <= 8; dy++) for (let dz = -8; dz <= 8; dz++) {
+      b0Peak = Math.max(b0Peak, b0Raw(cx + dx, cy + dy, cz + dz));
+    }
+  }
+  return Math.max(-1, Math.min(1, b0Raw(x, y, z) / b0Peak));
+}
