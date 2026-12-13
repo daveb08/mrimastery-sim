@@ -38,24 +38,40 @@
   const kpick = document.getElementById("kpick"), wave = document.getElementById("wave");
   const kxIn = document.getElementById("kx"), kyIn = document.getElementById("ky");
   const KMAX = 8, M = 64;   // M x M surface grid
-  const wv = makeView(wave, -0.6, 0.85, drawWave);
+  const wv = makeView(wave, 0, 0.85, () => { drawWave(); drawPick(); });
   function drawPick() {
+    // The k-space panel turns with the 3D view's rotation (yaw), so its directions keep matching the wave.
     const ctx = kpick.getContext("2d"), W = kpick.width, H = kpick.height, s = W / (2 * KMAX + 2);
+    const cr = Math.cos(wv.yaw), sr = Math.sin(wv.yaw);
+    const at = (kx, ky) => [W / 2 + (kx * cr - ky * sr) * s, H / 2 - (kx * sr + ky * cr) * s];
     ctx.clearRect(0, 0, W, H);
     ctx.strokeStyle = GRID; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+    const ax = [at(-KMAX - 3, 0), at(KMAX + 3, 0), at(0, -KMAX - 3), at(0, KMAX + 3)];
+    ctx.beginPath(); ctx.moveTo(...ax[0]); ctx.lineTo(...ax[1]); ctx.moveTo(...ax[2]); ctx.lineTo(...ax[3]); ctx.stroke();
     ctx.fillStyle = "#d5dbe3";
-    for (let i = -KMAX; i <= KMAX; i++) for (let j = -KMAX; j <= KMAX; j++) { ctx.beginPath(); ctx.arc(W / 2 + i * s, H / 2 - j * s, 1, 0, 7); ctx.fill(); }
+    for (let i = -KMAX; i <= KMAX; i++) for (let j = -KMAX; j <= KMAX; j++) { const [x, y] = at(i, j); ctx.beginPath(); ctx.arc(x, y, 1, 0, 7); ctx.fill(); }
     const kx = +kxIn.value, ky = +kyIn.value;
     for (const sg of [1, -1]) {
-      ctx.beginPath(); ctx.arc(W / 2 + sg * kx * s, H / 2 - sg * ky * s, 5, 0, 7);
+      const [x, y] = at(sg * kx, sg * ky);
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, 7);
       ctx.fillStyle = BLUE; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.stroke();
     }
+    ctx.fillStyle = "#5a6675"; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const lx = at(KMAX + 0.2, 0), ly = at(0, KMAX + 0.2);
+    ctx.fillText("kx", lx[0], lx[1] - 7); ctx.fillText("ky", ly[0] + 9, ly[1]);
+    ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+    const deg = Math.round(wv.yaw * 180 / Math.PI), note = document.getElementById("rotNote");
+    if (Math.abs(deg) >= 2) {
+      note.hidden = false;
+      note.textContent = `You turned the 3D view by ${Math.abs(deg)}°, so this k-space panel is turned ${deg > 0 ? "counterclockwise" : "clockwise"} by the same amount to stay matched to the wave. Press View from above or Tilted view to line it up with kx and ky again.`;
+    } else note.hidden = true;
   }
   kpick.addEventListener("pointerdown", (e) => {
     const r = kpick.getBoundingClientRect(), s = r.width / (2 * KMAX + 2);
-    kxIn.value = Math.round((e.clientX - r.left - r.width / 2) / s);
-    kyIn.value = Math.round(-(e.clientY - r.top - r.height / 2) / s);
+    const X = (e.clientX - r.left - r.width / 2) / s, Y = -(e.clientY - r.top - r.height / 2) / s;
+    const cr = Math.cos(wv.yaw), sr = Math.sin(wv.yaw);   // undo the panel's rotation
+    kxIn.value = Math.round(X * cr + Y * sr);
+    kyIn.value = Math.round(-X * sr + Y * cr);
     update();
   });
   function drawWave() {
@@ -90,8 +106,8 @@
       : `kx = ${kx}, ky = ${ky}: ${k.toFixed(1)} cycles across the field of view. With a 250 mm field of view, the stripes repeat every ${(250 / k).toFixed(0)} mm.`;
   }
   kxIn.addEventListener("input", update); kyIn.addEventListener("input", update);
-  document.getElementById("viewTop").onclick = () => { wv.yaw = 0; wv.pitch = Math.PI / 2; drawWave(); };
-  document.getElementById("viewSide").onclick = () => { wv.yaw = -0.6; wv.pitch = 0.85; drawWave(); };
+  document.getElementById("viewTop").onclick = () => { wv.yaw = 0; wv.pitch = Math.PI / 2; drawWave(); drawPick(); };
+  document.getElementById("viewSide").onclick = () => { wv.yaw = 0; wv.pitch = 0.85; drawWave(); drawPick(); };
 
   // ---------- widget 2: 3D k-space block filled line by line ----------
   const cube = document.getElementById("cube"), Nn = 8, half = (Nn - 1) / 2;
