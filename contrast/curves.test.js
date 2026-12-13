@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sweep, sweepSpec, cnrSweep, CNR_PAIRS } from "./curves.js";
+import { sweep, sweepSpec, cnrSweep, CNR_PAIRS, voxelCurve } from "./curves.js";
 import { defaultParams, computeModel, tissuesAt, tissueSignal, SEQUENCES } from "./physics.js";
 
 test("a TR sweep passes through the model's value at the current TR", () => {
@@ -82,4 +82,35 @@ test("FLAIR curves hold the inversion shift of several slices, so they pass thro
   assert.notEqual(s.y.CSF[59], sweep("FLAIR", p, "TI", 2 * p.TI).y.CSF[59]);
   const c = cnrSweep(p, m, "TI", 2 * p.TI);
   assert.ok(Math.abs(c.y.wmCsf[59] - m.cnr.wmCsf) < 1e-6);
+});
+
+test("one-voxel fat-water curve: no beat for pure water or fat, a deep dip at the opposed-phase time for a 50/50 voxel", () => {
+  const p = defaultParams("Dixon", "3.0T");
+  for (const ff of [0, 1]) {
+    const { y } = voxelCurve(p, ff);
+    for (let i = 1; i < y.length; i++) assert.ok(y[i] <= y[i - 1] + 1e-12, `ff ${ff} decays`);
+  }
+  const c = voxelCurve(p, 0.5);
+  assert.equal(c.marks.length, 2);
+  const op = c.marks.find((m) => m.kind === "op"), ip = c.marks.find((m) => m.kind === "ip");
+  assert.ok(Math.abs(op.te - p.TEop) < 1e-12 && Math.abs(ip.te - p.TEip) < 1e-12);
+  // at the opposed-phase time the two tissues subtract. The dip is deep but not a null: fat and white matter give
+  // different signals at the same volume fraction (proton density, T1), so they cancel fully at another fraction.
+  const t0 = tissuesAt("3.0T");
+  const sw = (te) => tissueSignal("Dixon", { ...p, TE: te }, t0.WM, false), sf = (te) => tissueSignal("Dixon", { ...p, TE: te }, t0.Fat, true);
+  assert.ok(Math.abs(op.y - Math.abs(0.5 * sw(p.TEop) - 0.5 * sf(p.TEop))) < 1e-9);
+  assert.ok(op.y < 0.5 * ip.y, `${op.y} vs ${ip.y}`);
+  const nullFf = sw(p.TEop) / (sw(p.TEop) + sf(p.TEop));
+  assert.ok(voxelCurve(p, nullFf).marks.find((m) => m.kind === "op").y < 1e-9, "the fraction where the two signals are equal nulls");
+  assert.ok(c.x[0] === 0 && c.x.at(-1) >= 4 * (p.TEip - p.TEop) - 1e-9);
+  for (const v of c.y) assert.ok(Number.isFinite(v) && v >= 0);
+  // the marks lie on the curve's own formula: at the in-phase time the two tissues simply add
+  const t = tissuesAt("3.0T");
+  const add = 0.5 * tissueSignal("Dixon", { ...p, TE: p.TEip }, t.WM, false) + 0.5 * tissueSignal("Dixon", { ...p, TE: p.TEip }, t.Fat, true);
+  assert.ok(Math.abs(ip.y - add) < 1e-9);
+});
+
+test("one-voxel curve at the lowest field: a 105 ms period still gives a finite, sampled curve", () => {
+  const p = defaultParams("Dixon", "0.064T"), c = voxelCurve(p, 0.3);
+  assert.ok(c.x.at(-1) > 300 && c.y.every((v) => Number.isFinite(v)));
 });

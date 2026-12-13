@@ -74,7 +74,7 @@ test("tables are complete and the field-specific T1/T2 override the base table",
   assert.equal(wm3.PD, 0.7); assert.equal(wm3.ADC, 0.0007); // PD and ADC come from the base table
   assert.notEqual(P.TISSUES_BASE.WM.T1, wm3.T1, "the base T1 is overwritten at runtime");
   assert.throws(() => P.tissuesAt("2.0T"));
-  assert.equal(P.SEQUENCES.length, 9);
+  assert.equal(P.SEQUENCES.length, 10);
   assert.equal(Object.keys(P.PROTOCOL_PRESETS).length, 9);
 });
 
@@ -436,4 +436,46 @@ test("flairSignal: an optional shift adds to the longitudinal term (multi-slice 
   assert.equal(shifted.baseSignals.WM, plain.baseSignals.WM);
   const fse = { ...defaultParams("FSE", "3.0T") };
   assert.deepEqual(computeModel(fse, { irShift: { CSF: 0.2 } }).baseSignals, computeModel(fse).baseSignals);
+});
+
+// ---- Dixon (two-point, two echoes of a spoiled gradient echo) ----
+test("Dixon defaults: the lowest bandwidth for the adjacent pair, automatic echo times, TE = in-phase", () => {
+  const p = P.defaultParams("Dixon", "3.0T");
+  assert.equal(p.BW, 1230);
+  assert.equal(p.dixAuto, true);
+  near(p.TEop, 1.11842, 1e-4); near(p.TEip, 2.23684, 1e-4);
+  assert.equal(p.TE, p.TEip);
+  assert.equal(p.b0On, false);
+  assert.equal(P.SEQUENCE_LABELS.Dixon, "Dixon (2-point GRE)");
+  assert.equal(P.SEQUENCES.at(-1), "Dixon");
+});
+
+test("Dixon: every field strength gives a model without errors and with finite signals", () => {
+  for (const field of P.FIELDS) {
+    const p = P.defaultParams("Dixon", field), m = P.computeModel(p);
+    assert.deepEqual(m.timing.messages.filter((x) => x.level === "error"), [], field);
+    for (const t of P.TISSUE_NAMES) assert.ok(Number.isFinite(m.signals[t]) && m.signals[t] >= 0, `${field} ${t}`);
+    assert.ok(m.timing.dixon.TE2 < p.TR, field);
+    assert.ok(Number.isFinite(m.scanSec) && m.scanSec > 0);
+  }
+});
+
+test("Dixon signal is the spoiled gradient echo at the in-phase TE, and fat saturation does not apply", () => {
+  const p = P.defaultParams("Dixon", "3.0T"), fat = P.tissuesAt("3.0T").Fat;
+  near(P.tissueSignal("Dixon", p, fat, true), P.greSignal(p.TR, p.TEip, p.FA, fat.T1, fat.T2s, fat.PD));
+  near(P.tissueSignal("Dixon", { ...p, fatSat: true }, fat, true), P.tissueSignal("Dixon", p, fat, true));
+  assert.equal(P.applyDixon({ ...p, fatSat: true }).fatSat, false);
+  assert.equal(P.computeModel(p).keyMetric.value, "447 Hz");
+  assert.equal(P.calcScanTime(200, 256, 1, 1, "Dixon"), P.calcScanTime(200, 256, 1, 1, "GRE"));
+});
+
+test("applyDixon: automatic follows field and bandwidth; hand-set echo times are kept and checked", () => {
+  const p = P.defaultParams("Dixon", "3.0T");
+  const lower = P.applyDixon({ ...p, BW: 200 });
+  assert.ok(lower.TEop > p.TEop && lower.TE === lower.TEip);
+  const hand = P.applyDixon({ ...p, dixAuto: false, TEop: 1.5, TEip: 2.0 });
+  assert.equal(hand.TEop, 1.5); assert.equal(hand.TEip, 2.0); assert.equal(hand.TE, 2.0);
+  assert.ok(P.computeModel(hand).timing.messages.some((x) => x.level === "error" && /too close/.test(x.text)));
+  const other = { seq: "FSE", TE: 80, fatSat: true };
+  assert.deepEqual(P.applyDixon({ ...other }), other);
 });

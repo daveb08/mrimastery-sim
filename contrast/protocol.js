@@ -9,7 +9,7 @@ import { EXTRA_TISSUES } from "./image.js";
 export { EPI_MIN_TIMING_BW };
 export const PROTOCOL_DEFAULTS = { slices: 1, gapPct: 20, sliceOrder: "interleaved", concatenations: "auto", crossTalkOn: true, invThick: 1 };
 
-const MODES = { FSE: "packed", GRE: "packed", "EPI (single-shot)": "packed", DWI: "packed", bSSFP: "sequential",
+const MODES = { FSE: "packed", GRE: "packed", Dixon: "packed", "EPI (single-shot)": "packed", DWI: "packed", bSSFP: "sequential",
   FLAIR: "ir", STIR: "ir", DIR: "single", MPRAGE: "3d" };
 // "ir": one inversion per slice, interleaved (shared/sequence.js irSchedule). DIR waits for its own stage.
 export const protocolMode = (seq) => MODES[seq] ?? "single";
@@ -23,14 +23,14 @@ export function invThickOf(p) {
 
 export function builderName(p) {
   if (p.seq === "FSE" || protocolMode(p.seq) === "ir") return p.ETL === 1 ? "SE" : "FSE";
-  if (p.seq === "GRE") return "GRE";
+  if (p.seq === "GRE" || p.seq === "Dixon") return "GRE"; // Dixon: timed as a gradient echo out to its second echo
   return "EPI"; // EPI (single-shot) and DWI
 }
 
 export function builderParams(p) {
   const ir = protocolMode(p.seq) === "ir";
   return { ...DEFAULTS, seq: builderName(p), nx: p.freqMatrix, ny: p.phaseMatrix, fovRead: p.fovRead, fovPhase: p.fovPhase,
-    bw: builderName(p) === "EPI" ? Math.max(p.BW, EPI_MIN_TIMING_BW) : p.BW, TE: p.TE, TR: p.TR, ETL: p.ETL, flip: p.FA ?? 90, sliceMm: p.sliceMm,
+    bw: builderName(p) === "EPI" ? Math.max(p.BW, EPI_MIN_TIMING_BW) : p.BW, TE: p.seq === "Dixon" ? Math.max(p.TEop, p.TEip) : p.TE, TR: p.TR, ETL: p.ETL, flip: p.FA ?? 90, sliceMm: p.sliceMm,
     slices: p.slices ?? 1, gapPct: p.gapPct ?? 20, sliceOrder: p.sliceOrder ?? "interleaved",
     concatenations: p.concatenations ?? "auto", overflow: "passes",
     ...(ir ? { inversion: "IR", TI: p.TI, invThick: invThickOf(p) } : { inversion: "none" }) };
@@ -38,7 +38,7 @@ export function builderParams(p) {
 
 const nSlices = (p) => Math.max(1, Math.floor(p.slices ?? 1));
 const KEYS = ["seq", "field", "freqMatrix", "phaseMatrix", "fovRead", "fovPhase", "BW", "TE", "TR", "ETL", "FA", "sliceMm",
-  "slices", "gapPct", "sliceOrder", "concatenations", "crossTalkOn", "TI"];
+  "slices", "gapPct", "sliceOrder", "concatenations", "crossTalkOn", "TI", "TEop", "TEip"];
 const keyOf = (p) => KEYS.map((k) => p[k]).join("|") + "|" + invThickOf(p);
 
 const CACHE_MAX = 32;

@@ -166,3 +166,18 @@ test("irResidual reports how much the neighbours add, even when that happens to 
   assert.ok(r.added >= 0.05, JSON.stringify(r));
   assert.equal(irResidual(p).added, 0);
 });
+
+test("Dixon packs slices like a gradient echo, long enough for the second echo, with no stray TE message", () => {
+  const p = { ...PROTOCOL_DEFAULTS, ...defaultParams("Dixon", "3.0T"), fovRead: 280, fovPhase: 280, slices: 8 };
+  assert.equal(protocolMode("Dixon"), "packed");
+  assert.equal(builderName(p), "GRE");
+  assert.equal(builderParams(p).TE, Math.max(p.TEop, p.TEip));
+  const t = protocolTiming(p);
+  assert.equal(t.mode, "packed"); assert.equal(t.N, 8);
+  assert.ok(Number.isFinite(t.maxSlices) && t.maxSlices >= 1);
+  assert.ok(!t.messages.some((m) => /TE too short/.test(m)));
+  const f = middleSliceFactors(p);
+  for (const v of Object.values(f)) assert.ok(Number.isFinite(v) && v > 0);
+  const later = protocolTiming({ ...p, dixAuto: false, TEip: 9 });
+  assert.ok(later.slotMs > t.slotMs, "a later second echo lengthens the slice block");
+});

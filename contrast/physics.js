@@ -6,10 +6,14 @@
 
 import { TISSUES_BASE, FIELD_STRENGTH_TISSUES, FIELD_SNR_SCALE, TR_MAX_BY_FIELD, PROTOCOL_PRESETS } from "./tables.js";
 
+import { dixonAutoTimes, dixonDefaultBW, dixonTiming, fatShiftHz } from "./dixon.js";
+
 export { TISSUES_BASE, FIELD_STRENGTH_TISSUES, FIELD_SNR_SCALE, TR_MAX_BY_FIELD, PROTOCOL_PRESETS };
 
 export const FIELDS = Object.keys(FIELD_STRENGTH_TISSUES);
-export const SEQUENCES = ["FSE", "GRE", "FLAIR", "STIR", "bSSFP", "DIR", "DWI", "MPRAGE", "EPI (single-shot)"];
+export const SEQUENCES = ["FSE", "GRE", "FLAIR", "STIR", "bSSFP", "DIR", "DWI", "MPRAGE", "EPI (single-shot)", "Dixon"];
+// Names shown on the page where they differ from the value used in code.
+export const SEQUENCE_LABELS = { Dixon: "Dixon (2-point GRE)" };
 export const TISSUE_NAMES = ["WM", "GM", "CSF", "Fat"];
 
 // ---- reference constants for the three-step Signal / Noise / SNR architecture ----
@@ -112,7 +116,7 @@ export function ernstAngle(TR, T1) {
 
 // Scan time in seconds (before any partial-Fourier factor).
 export function calcScanTime(TR, phaseMatrix, ETL, NEX, seq, nPartitions = 1) {
-  if (seq === "GRE") return (TR * phaseMatrix * NEX) / 1000.0;
+  if (seq === "GRE" || seq === "Dixon") return (TR * phaseMatrix * NEX) / 1000.0; // Dixon reads both echoes in each TR
   if (seq === "DWI") return (TR * NEX) / 1000.0; // single shot: every line in one TR. One b-value image, one direction.
   if (seq === "MPRAGE") return (TR * phaseMatrix * NEX) / 1000.0; // partitions do not enter the formula
   return (TR * (phaseMatrix / ETL) * nPartitions * NEX) / 1000.0;
@@ -139,6 +143,9 @@ export function tissueSignal(seq, p, tissue, isFat, shift = 0) {
     case "DWI": { const S = dwiSignal(TR, TE, b, tissue.T1, tissue.T2, tissue.PD, tissue.ADC); return fs && isFat ? S * FAT_SAT_FACTOR : S; }
     case "MPRAGE": { const S = mprageSignal(TR, TI, TE, FA, tissue.T1, tissue.T2s, tissue.PD); return fs && isFat ? S * FAT_SAT_FACTOR : S; }
     case "EPI (single-shot)": return epiSignal(TR, TE, tissue.T1, tissue.T2s, tissue.PD);
+    // Dixon: the magnitude of one echo of a spoiled gradient echo. p.TE is the in-phase echo (applyDixon); the image
+    // pipeline calls this once per echo. Fat is separated afterwards, so fat saturation does not apply.
+    case "Dixon": return greSignal(TR, TE, FA, tissue.T1, tissue.T2s, tissue.PD);
     default: throw new Error(`Unknown sequence: ${seq}`);
   }
 }
@@ -166,6 +173,10 @@ export function derivedTiming(seq, p) {
   } else if (seq === "GRE") {
     out.minTE = GRE_MIN_TE_MS;
     if (p.TE < GRE_MIN_TE_MS) err(`TE too short: minimum achievable TE is ${GRE_MIN_TE_MS.toFixed(0)} ms`);
+  } else if (seq === "Dixon") {
+    out.dixon = dixonTiming(p);
+    out.minTE = out.dixon.minTE;
+    out.messages.push(...out.dixon.messages);
   } else if (seq === "bSSFP") {
     out.fixedTE = p.TR / 2; // TE = TR/2 by sequence design
   } else if (seq === "MPRAGE") {
@@ -241,6 +252,7 @@ export function keyMetric(seq, p, tissues) {
     case "DWI": return { label: "WM ADC", value: `${(tissues.WM.ADC * 1000).toFixed(2)} ×10⁻³ mm²/s` };
     case "MPRAGE": return { label: "CSF null TI", value: `${csfNullTi(p.TR, tissues.CSF.T1).toFixed(0)} ms` };
     case "EPI (single-shot)": return { label: "Opt TEeff (GM)", value: `${tissues.GM.T2s} ms  (T2*)` };
+    case "Dixon": return { label: "Fat–water shift", value: `${fatShiftHz(p.field).toFixed(0)} Hz` };
     default: return { label: "Sequence", value: "FSE" };
   }
 }
@@ -269,6 +281,7 @@ const SEQ_DEFAULTS = {
   DWI: { TR: 5000, TE: 80, b: 1000 },
   MPRAGE: { TR: 2300, TI: 900, TE: 3, FA: 9 },
   "EPI (single-shot)": { TR: 2000, TE: 30 },
+  Dixon: { TR: 200, FA: 40, dixAuto: true, b0On: false, b0Hz: 150 }, // bandwidth and echo times follow the field (applyDixon)
 };
 export const PARTIAL_FOURIER = { "8/8 (Full)": 1.0, "7/8": 7 / 8, "6/8": 6 / 8, "5/8": 5 / 8 };
 export const PARTIAL_FOURIER_SEQUENCES = ["FSE", "GRE", "EPI (single-shot)"];
@@ -284,6 +297,7 @@ export function trRange(seq, field) {
     case "DWI": return { min: 3000, max: Math.max(3100, trMax), step: 100 };
     case "MPRAGE": return { min: 2000, max: Math.max(2100, trMax), step: 100 };
     case "EPI (single-shot)": return { min: 500, max: Math.max(600, Math.min(3000, trMax)), step: 100 };
+    case "Dixon": return { min: 50, max: Math.max(100, Math.min(2000, trMax)), step: 10 };
     default: return { min: 500, max: trMax, step: 50 }; // FSE, GRE: tied to the T1 recovery curve
   }
 }
@@ -301,6 +315,7 @@ export function sequenceControls(seq) {
       c("TE", "TE eff. (ms)", 10, 100, 5), c("ETL", "ETL", 1, 32, 1)];
     case "DWI": return [c("b", "b-value (s/mm²)", 0, 3000, 100), c("TE", "TE (ms)", 50, 150, 5)];
     case "MPRAGE": return [c("TI", "TI (ms)", 200, 2500, 10), c("TE", "TE (ms)", 2, 18, 1), c("FA", "Flip angle (°)", 5, 15, 1)];
+    case "Dixon": return [c("FA", "Flip angle (°)", 1, 90, 1)]; // the two echo times have their own controls
     default: return [c("TE", "TEeff (ms)", 1, 200, 1)]; // EPI
   }
 }
@@ -335,5 +350,16 @@ export function defaultParams(seq = "FSE", field = "3.0T", preset = null) {
   else base.nPartitions = 1;
   if (base.seq === "DIR") base.TI = base.TI1;
   if (base.seq === "STIR" && !(src && "TI" in src)) base.TI = stirDefaultTi(base.TR, field);
+  if (base.seq === "Dixon") { if (!(src && "BW" in src)) base.BW = dixonDefaultBW(field); applyDixon(base); }
   return base;
+}
+
+// Dixon settings that follow from others (changes p and returns it; other sequences are left alone): no fat saturation,
+// automatic echo times from the field and bandwidth, and TE = the in-phase echo, which the bars, curves and SNR use.
+export function applyDixon(p) {
+  if (p.seq !== "Dixon") return p;
+  p.fatSat = false;
+  if (p.dixAuto) Object.assign(p, dixonAutoTimes(p.field, p.BW));
+  p.TE = p.TEip;
+  return p;
 }
