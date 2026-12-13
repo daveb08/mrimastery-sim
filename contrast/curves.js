@@ -64,3 +64,10 @@ export function voxelCurve(p, fatFraction, n = 240) {
   const x = Array.from({ length: n }, (_, i) => (max * i) / (n - 1));
   return { x, y: x.map(at), marks: [{ te: p.TEop, kind: "op", y: at(p.TEop) }, { te: p.TEip, kind: "ip", y: at(p.TEip) }] };
 }
+
+// The fat fraction at which white matter and fat give the same signal at the opposed-phase echo, so the voxel nulls there.
+export function voxelNullFraction(p) {
+  const t = tissuesAt(p.field), q = { ...p, TE: p.TEop };
+  const w = tissueSignal("Dixon", q, t.WM, false), f = tissueSignal("Dixon", q, t.Fat, true);
+  return w / (w + f);
+}

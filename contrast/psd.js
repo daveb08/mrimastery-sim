@@ -514,7 +514,47 @@ function drawEpi(f, p) {
   return K.EPI_XLIM_RIGHT;
 }
 
-export const PSD_SEQUENCES = ["FSE", "GRE", "FLAIR", "STIR", "bSSFP", "DIR", "MPRAGE", "EPI (single-shot)"];
+// ================================================================
+// Dixon: a gradient echo with two read-out lobes of opposite sign after one excitation, one echo in each.
+// Schematic like the others: the echoes are drawn at fixed places and the labels carry the real echo times.
+function drawDixon(f, p) {
+  const gfeRoHw = K.GRAD_RISE + K.GRAD_FE_READ_FLAT / 2;
+  const gpeHw = K.GRAD_RISE + K.GRAD_PE_FLAT / 2;
+  const gfeDepRise = (Math.abs(K.GRAD_FE_DEP_AMP) / K.GRAD_FE_READ_AMP) * K.GRAD_RISE;
+  const gssSsEnd = K.GRE_GSS_T0 + K.GRE_GSS_RISE + K.GRE_GSS_FLAT + K.GRE_GSS_RISE;
+  const gssRepRise = (Math.abs(K.GRE_GSS_REP_AMP) / K.GRE_GSS_REF_AMP) * K.GRE_GSS_RISE;
+  const gssRepEnd = gssSsEnd + gssRepRise + K.GRE_GSS_REP_FLAT + gssRepRise;
+  const prepW = gfeDepRise + K.GRAD_FE_DEP_FLAT + gfeDepRise;
+  const te1 = gssRepEnd + prepW + gfeRoHw, te2 = te1 + 2 * gfeRoHw; // the second lobe follows the first directly
+  const ro1 = te1 - gfeRoHw, ro2 = te2 - gfeRoHw, roEnd = te2 + gfeRoHw;
+  const gssScale = K.GRE_GSS_MAX_AMP / (K.GRE_GSS_REF_AMP * p.sliceMm);
+  const gssAmp = K.GRE_GSS_REF_AMP * gssScale;
+  const ghostX = K.GRE_RF_TC + (K.T_TOTAL - K.GRE_RF_TC) * K.GRE_XLIM_SCALE;
+  const ghostEnd = ghostX - K.GRE_GHOST_GSS_OFFSET + K.GRE_GSS_RISE + K.GRE_GSS_FLAT + K.GRE_GSS_RISE;
+  sincRf(f, K.GRE_RF_TC, 1.0, K.GRE_RF_HW, `${p.FA}°`);
+  trap(f, SS, K.GRE_GSS_T0, K.GRE_GSS_RISE, K.GRE_GSS_FLAT, K.GRE_GSS_RISE, gssAmp, C_SS);
+  trap(f, SS, gssSsEnd, gssRepRise, K.GRE_GSS_REP_FLAT, gssRepRise, K.GRE_GSS_REP_AMP * gssScale, C_SS);
+  trap(f, PE, gssSsEnd, K.GRAD_RISE, K.GRAD_PE_FLAT, K.GRAD_RISE, K.GRAD_PE_AMP, C_PE);
+  trap(f, PE, roEnd, K.GRAD_RISE, K.GRAD_PE_FLAT, K.GRAD_RISE, -K.GRAD_PE_AMP, C_PE);
+  trap(f, FE, ro1 - prepW, gfeDepRise, K.GRAD_FE_DEP_FLAT, gfeDepRise, K.GRAD_FE_DEP_AMP, C_FE);
+  trap(f, FE, ro1, K.GRAD_RISE, K.GRAD_FE_READ_FLAT, K.GRAD_RISE, K.GRAD_FE_READ_AMP, C_FE);
+  trap(f, FE, ro2, K.GRAD_RISE, K.GRAD_FE_READ_FLAT, K.GRAD_RISE, -K.GRAD_FE_READ_AMP, C_FE);
+  gradEcho(f, te1, K.GRE_SIG_AMP, K.SIGNAL_HW_GRE);
+  gradEcho(f, te2, K.GRE_SIG_AMP * 0.85, K.SIGNAL_HW_GRE);
+  sincRf(f, ghostX, K.GRE_GHOST_AMP, K.GRE_RF_HW, null, C_RF + "55");
+  trap(f, SS, ghostX - K.GRE_GHOST_GSS_OFFSET, K.GRE_GSS_RISE, K.GRE_GSS_FLAT, K.GRE_GSS_RISE, gssAmp, C_SS + "44");
+  vmark(f, K.GRE_RF_TC, C_RF); vmark(f, te1, "#AAAAAA"); vmark(f, te2, "#AAAAAA");
+  // the earlier echo is labelled on the signal row, the later one on the read-out row, so the labels do not collide
+  const opFirst = p.TEop < p.TEip;
+  const name = (first) => (first === opFirst ? `TE opposed-phase=${p.TEop.toFixed(2)} ms` : `TE in-phase=${p.TEip.toFixed(2)} ms`);
+  annTe(f, p, K.GRE_RF_TC, te1, { rows: [SIG], label: name(true) });
+  f.arrow(FE, K.GRE_RF_TC, te2, K.ANN_TE_Y, "#AAAAAA");
+  f.text(FE, (K.GRE_RF_TC + te2) / 2, K.ANN_TE_Y - K.ANN_LABEL_OFFSET, name(false), { color: "#AAAAAA", size: K.FONT_ANN, ha: "center", va: "top" });
+  annTr(f, p, K.GRE_RF_TC, ghostX);
+  return Math.max(ghostEnd, roEnd + 2 * gpeHw) + 0.3;
+}
+
+export const PSD_SEQUENCES = ["FSE", "GRE", "FLAIR", "STIR", "bSSFP", "DIR", "MPRAGE", "EPI (single-shot)", "Dixon"];
 
 // p: the simulator parameters (seq, TR, TE, TI, TI2, FA, ETL, sliceMm, BW, fovRead, nPartitions) plus, for EPI,
 // epiEffIdx and epiReadouts (= phase matrix). Returns null for sequences without a diagram (DWI).
@@ -526,6 +566,7 @@ export function drawPulseSequence(p) {
   let r;
   switch (seq) {
     case "GRE": xlimRight = drawGre(f, p); break;
+    case "Dixon": xlimRight = drawDixon(f, p); break;
     case "FSE": r = drawFse(f, p); break;
     case "FLAIR": case "STIR": r = drawFlair(f, p); break;
     case "DIR": r = drawDir(f, p); break;

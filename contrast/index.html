@@ -124,6 +124,13 @@
           </ul></details>
         <div id="tabImages" role="tabpanel">
           <div class="check stackck" id="stackWrap" hidden><input type="checkbox" id="showStack" checked><label for="showStack" style="margin:0;color:var(--text)">Show slice stack</label></div>
+          <div class="dixbar" id="dixonBar" role="group" aria-label="Dixon image shown" hidden>
+            <button type="button" class="dixbtn" id="dix_ip" aria-pressed="true"><canvas width="1" height="1"></canvas><span>In-phase</span></button>
+            <button type="button" class="dixbtn" id="dix_op" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Opposed-phase</span></button>
+            <button type="button" class="dixbtn" id="dix_water" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Water</span></button>
+            <button type="button" class="dixbtn" id="dix_fat" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Fat</span></button>
+            <button type="button" class="dixbtn" id="dix_b0" aria-pressed="false" hidden><canvas width="1" height="1"></canvas><span>B0 map</span></button>
+          </div>
           <div class="viewer-grid" id="views"></div>
           <div class="wl" id="wl">
             <div class="check"><input type="checkbox" id="autoWl" checked><label for="autoWl" style="margin:0;color:var(--text)">Auto window/level</label></div>
@@ -138,6 +145,7 @@
               </select></div>
           </div>
           <p class="caption" id="viewNote"></p>
+          <p class="caption" id="dixonNote" hidden></p>
           <p class="caption" id="bwStatus" role="status" hidden></p>
         </div>
         <div id="tabKspace" role="tabpanel" hidden>
@@ -157,6 +165,7 @@
             <label class="check ksimple"><input type="checkbox" id="kSimple"> Simplified trajectory (16 lines)</label>
             <span id="kClock"></span>
             <a class="btn" id="kExplorer" href="../kspace/" target="_blank" rel="noopener" title="See the pulse sequence and k-space path for these settings">Open in k-space explorer →</a>
+            <span class="caption" id="kExplorerNote" hidden>The k-space explorer does not play Dixon yet.</span>
           </div>
           <p class="caption" id="kOrder"></p>
           <div class="kctl">
@@ -211,6 +220,7 @@
         <button role="tab" id="tabBtnBars" aria-selected="true" aria-controls="tabBars">Signal &amp; SNR</button>
         <button role="tab" id="tabBtnCurves" aria-selected="false" aria-controls="tabCurves">Signal curves</button>
         <button role="tab" id="tabBtnCnr" aria-selected="false" aria-controls="tabCnr">CNR curves</button>
+        <button role="tab" id="tabBtnVoxel" aria-selected="false" aria-controls="tabVoxel" hidden>Fat–water</button>
       </div>
       <div id="tabBars" role="tabpanel" class="stack2">
         <div id="plotSignal" class="plot short"></div>
@@ -224,6 +234,11 @@
         <div id="plotCnr1" class="plot short"></div>
         <div id="plotCnr2" class="plot short"></div>
         <p class="caption" id="cnrNote">CNR is the difference in SNR between two tissues at the current voxel size, bandwidth and averages. It takes no account of scan time: a longer TR can raise CNR and still be the worse choice per minute.</p>
+      </div>
+      <div id="tabVoxel" role="tabpanel" class="stack2" hidden>
+        <div id="plotVoxel" class="plot short"></div>
+        <div class="ctl"><label for="ffPct">Fat fraction of the voxel (%) <span class="v" id="ffPctV">30</span></label><input id="ffPct" type="range" min="0" max="100" step="1" value="30"></div>
+        <p class="caption" id="voxelNote"></p>
       </div>
       </div>
     </aside>

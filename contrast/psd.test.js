@@ -36,7 +36,8 @@ const comparable = (fig) => ({
 
 test("golden set covers every diagram sequence and the no-diagram case", () => {
   const seqs = new Set(golden.map((g) => g.args.seq));
-  for (const s of PSD_SEQUENCES) assert.ok(seqs.has(s), s);
+  // Dixon was added after the matplotlib original, so it has no golden figure; its own test is at the end of this file
+  for (const s of PSD_SEQUENCES.filter((q) => q !== "Dixon")) assert.ok(seqs.has(s), s);
   assert.ok(golden.some((g) => g.figure === null));
 });
 
@@ -79,4 +80,20 @@ test("FSE diagram follows the model's echo timing: it draws when the model allow
   const r = { ...defaultParams("FSE", "3.0T"), TE: 30, ETL: 8 }; // third echo: inside the six shown, so it is marked as before
   const shown = texts(drawPulseSequence(psdParams(r, computeModel(r))));
   assert.ok(shown.includes("TEeff = 30 ms") && !shown.includes("TEeff is echo"));
+});
+
+test("Dixon diagram: two echoes, each labelled with its own echo time, earlier one first", async () => {
+  const { computeModel, defaultParams } = await import("./physics.js");
+  const { psdParams } = await import("./psd.js");
+  const p = defaultParams("Dixon", "3.0T");
+  const fig = drawPulseSequence(psdParams(p, computeModel(p)));
+  assert.ok(fig, "drawn");
+  const s = JSON.stringify(fig);
+  assert.ok(s.includes("TE opposed-phase=1.12 ms") && s.includes("TE in-phase=2.24 ms"), "both labels");
+  const finite = (v) => typeof v === "number" ? Number.isFinite(v) : !v || typeof v !== "object" || Object.values(v).every(finite);
+  assert.ok(finite(fig), "every number in the figure is finite");
+  // hand-set times the other way round: the in-phase echo is now the earlier one and both labels are still there
+  const q = { ...p, dixAuto: false, TEip: 2.24, TEop: 3.35 };
+  const t = JSON.stringify(drawPulseSequence(psdParams(q, computeModel(q))));
+  assert.ok(t.includes("TE in-phase=2.24 ms") && t.includes("TE opposed-phase=3.35 ms"));
 });

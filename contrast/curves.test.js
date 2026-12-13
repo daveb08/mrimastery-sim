@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sweep, sweepSpec, cnrSweep, CNR_PAIRS, voxelCurve } from "./curves.js";
+import { sweep, sweepSpec, cnrSweep, CNR_PAIRS, voxelCurve, voxelNullFraction } from "./curves.js";
 import { defaultParams, computeModel, tissuesAt, tissueSignal, SEQUENCES } from "./physics.js";
 
 test("a TR sweep passes through the model's value at the current TR", () => {
@@ -113,4 +113,12 @@ test("one-voxel fat-water curve: no beat for pure water or fat, a deep dip at th
 test("one-voxel curve at the lowest field: a 105 ms period still gives a finite, sampled curve", () => {
   const p = defaultParams("Dixon", "0.064T"), c = voxelCurve(p, 0.3);
   assert.ok(c.x.at(-1) > 300 && c.y.every((v) => Number.isFinite(v)));
+});
+
+test("the fat fraction that nulls the opposed-phase echo: between 0 and 1, and the curve is zero there", () => {
+  for (const field of ["0.064T", "1.5T", "3.0T", "11.7T"]) {
+    const p = defaultParams("Dixon", field), f = voxelNullFraction(p);
+    assert.ok(f > 0 && f < 1, `${field}: ${f}`);
+    assert.ok(voxelCurve(p, f).marks.find((m) => m.kind === "op").y < 1e-9, field);
+  }
 });

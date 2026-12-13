@@ -1,9 +1,10 @@
 import {
   computeModel, defaultParams, trRange, sequenceControls, SEQUENCES, FIELDS, TISSUE_NAMES,
-  PARTIAL_FOURIER, PARTIAL_FOURIER_SEQUENCES, PROTOCOL_PRESETS, TISSUES_BASE, GRE_MIN_TE_MS,
+  PARTIAL_FOURIER, PARTIAL_FOURIER_SEQUENCES, PROTOCOL_PRESETS, TISSUES_BASE, GRE_MIN_TE_MS, SEQUENCE_LABELS, applyDixon,
 } from "./physics.js";
+import { dixonDefaultBW, fatShiftHz, leak, DIXON_BW_RANGE } from "./dixon.js";
 import { meterFraction, formatTime, inPlanePixel, percentChange, formatPercent, meterValues, METERS } from "./meters.js";
-import { sweepSpec, sweep, cnrSweep, CNR_PAIRS } from "./curves.js";
+import { sweepSpec, sweep, cnrSweep, CNR_PAIRS, voxelCurve, voxelNullFraction } from "./curves.js";
 import { draw, layout, axisStyle, textScale } from "../shared/plot.js";
 import { createPhantom } from "../phantom/phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
@@ -11,7 +12,7 @@ import { drawPulseSequence, psdParams } from "./psd.js";
 import { psdToSvg } from "./psd_svg.js";
 import {
   PLANES, CENTER, POS_RANGE, normalAxis, patientToScreen, screenToPatient, clampPos, sampleSlice, renderPlane, autoWindowLevel,
-  composeSignal, labelSignals, addGhost, toRgba, echoTrainLabelWeights, echoTrainComplex,
+  composeSignal, labelSignals, addGhost, toRgba, echoTrainLabelWeights, echoTrainComplex, sampleB0, dixonLuts, renderDixon,
 } from "./image.js";
 import {
   fillMask, partialFourierMask, partialFourierRows, combineMasks, kspaceOf, reconstruct, logMagnitude, toInferno, autoWindowLevelObject,
@@ -34,6 +35,10 @@ p.fovRead = p.fovPhase = 280; // a head-sized FOV; the original default (400 mm)
 let baseline = null; // pinned meter values
 let model = null;
 let timing = null; // the latest protocolTiming(p)
+let modelOpts = {}; // the options the latest model was computed with (the Dixon echoes are computed with the same ones)
+let beforeDixon = null; // bandwidth and fat saturation as they were when Dixon was chosen, given back on leaving it
+let dixView = "ip"; // which Dixon image the three planes show: ip, op, water, fat or b0
+let ffPct = 30; // fat fraction of the one-voxel plot
 
 // Parameters that follow from others, applied before every computation.
 function normalize(q) {
@@ -42,6 +47,7 @@ function normalize(q) {
   if (q.seq === "DIR") q.TI = q.TI1;
   if (q.seq === "MPRAGE") q.sliceMm = 1.0; else q.nPartitions = 1;
   if (!PARTIAL_FOURIER_SEQUENCES.includes(q.seq)) q.pfFraction = 1.0;
+  applyDixon(q); // Dixon: no fat saturation, automatic echo times, TE = the in-phase echo
   return q;
 }
 
@@ -50,7 +56,7 @@ function fillSelect(el, options, value) {
   el.innerHTML = options.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
   el.value = value;
 }
-fillSelect($("seq"), SEQUENCES.map((s) => ({ value: s, label: s })), p.seq);
+fillSelect($("seq"), SEQUENCES.map((s) => ({ value: s, label: SEQUENCE_LABELS[s] ?? s })), p.seq);
 fillSelect($("field"), FIELDS.map((f) => ({ value: f, label: f.replace("T", " T") })), p.field);
 fillSelect($("preset"), [{ value: "", label: "Choose a protocol…" },
   ...Object.keys(PROTOCOL_PRESETS).filter((k) => k !== "Custom").map((k) => ({ value: k, label: k }))], "");
@@ -77,13 +83,26 @@ function freshStart(q) {
 
 $("seq").addEventListener("change", () => {
   const keep = Object.fromEntries(GEOMETRY_KEEP.map((k) => [k, p[k]]));
-  p = freshStart({ ...defaultParams($("seq").value, p.field), ...keep });
+  const next = $("seq").value, was = p.seq;
+  // Dixon needs a far higher bandwidth than the other sequences allow, so it starts from its own default; the bandwidth
+  // and fat saturation in use before are given back when another sequence is chosen.
+  if (next === "Dixon" && was !== "Dixon") { beforeDixon = { BW: p.BW, fatSat: p.fatSat }; delete keep.BW; }
+  if (was === "Dixon" && next !== "Dixon") {
+    delete keep.BW; delete keep.fatSat;
+    if (beforeDixon) Object.assign(keep, { BW: Math.min(500, beforeDixon.BW), fatSat: beforeDixon.fatSat });
+    beforeDixon = null;
+  }
+  p = freshStart({ ...defaultParams(next, p.field), ...keep });
   if (p.seq === "MPRAGE") p.nPartitions = 176;
   p.invThick = defaultInvThick(p.seq);
   clearPreset(); buildControls(); update();
+  syncVoxelTab(was);
 });
 $("field").addEventListener("change", () => {
+  const oldField = p.field;
   p.field = $("field").value;
+  // Dixon: a bandwidth still at the old field's default follows the field; one the user has set is kept
+  if (p.seq === "Dixon" && p.BW === dixonDefaultBW(oldField)) p.BW = dixonDefaultBW(p.field);
   const r = trRange(p.seq, p.field);
   p.TR = Math.min(r.max, Math.max(r.min, p.TR));
   clearPreset(); buildControls(); update();
@@ -93,10 +112,13 @@ $("preset").addEventListener("change", () => {
   if (key === "custom") return;
   if (!key) { clearPreset(); return; }
   basePreset = key; customOption.hidden = customOption.disabled = true;
+  const was = p.seq;
   p = { ...PROTOCOL_DEFAULTS, ...defaultParams(null, p.field, key) }; // protocol presets are single-slice
   p.invThick = defaultInvThick(p.seq);
   $("seq").value = p.seq;
+  beforeDixon = null;
   buildControls(); update();
+  syncVoxelTab(was);
 });
 
 // ---- controls ----
@@ -142,6 +164,17 @@ function buildControls() {
     contrast.append(slider(c.key, c.label, c.min, c.max, c.step));
   }
   if (p.seq === "DIR") p.TI = p.TI1;
+  if (p.seq === "Dixon") {
+    // echo-time sliders span 12 half-periods of the fat-water cycle: 0.01 ms steps, or 0.5 ms where the cycle is slow (low field)
+    const half = 500 / fatShiftHz(p.field), step = half >= 5 ? 0.5 : 0.01, max = Math.ceil((12 * half) / step) * step;
+    const ms = (v) => v.toFixed(2);
+    contrast.append(checkbox("dixAuto", "Set echo times automatically"));
+    contrast.append(slider("TEop", "TE opposed-phase (ms)", step, max.toFixed(2), step, ms));
+    contrast.append(slider("TEip", "TE in-phase (ms)", step, max.toFixed(2), step, ms));
+    contrast.append(note("dixNote"));
+    contrast.append(checkbox("b0On", "B0 non-uniformity"));
+    contrast.append(slider("b0Hz", "Peak off-resonance (Hz)", 0, 600, 10));
+  }
   contrast.append(note("timingNote"));
 
   geometry.append(slider("freqMatrix", "Frequency matrix (px)", 64, 512, 32));
@@ -154,8 +187,11 @@ function buildControls() {
   if (protocolMode(p.seq) !== "3d") buildSliceControls(geometry);
 
   signal.append(slider("NEX", "NEX (averages)", 1, 8, 1));
-  signal.append(slider("BW", "Bandwidth (Hz/px)", 50, 500, 10));
-  signal.append(checkbox("fatSat", "Fat saturation"));
+  if (p.seq === "Dixon") signal.append(slider("BW", "Bandwidth (Hz/px)", DIXON_BW_RANGE[0], DIXON_BW_RANGE[1], 10));
+  else {
+    signal.append(slider("BW", "Bandwidth (Hz/px)", 50, 500, 10));
+    signal.append(checkbox("fatSat", "Fat saturation"));
+  }
   if (p.seq === "EPI (single-shot)") signal.append(slider("ghostPct", "N/2 ghost (%)", 0, 40, 1));
   if (PARTIAL_FOURIER_SEQUENCES.includes(p.seq)) {
     const wrap = document.createElement("div");
@@ -223,6 +259,27 @@ function syncSliceControls() {
     : p.seq === "EPI (single-shot)" ? "Slice timing uses an EPI readout bandwidth of at least 1500 Hz/px." : "";
 }
 
+// Dixon controls that follow other settings: the echo-time sliders show the automatic times and are disabled while
+// "automatic" is ticked; the off-resonance slider is disabled while B0 non-uniformity is off.
+function syncDixonControls() {
+  if (p.seq !== "Dixon" || !$("c_TEop")) return;
+  for (const k of ["TEop", "TEip"]) {
+    const el = $(`c_${k}`);
+    el.disabled = !!p.dixAuto;
+    if (p.dixAuto) el.value = p[k];
+    $(`c_${k}V`).textContent = p[k].toFixed(2);
+  }
+  $("c_b0Hz").disabled = !p.b0On;
+}
+
+// The fat-water plot tab exists only for Dixon: it is opened when Dixon is chosen and closed when it is left.
+function syncVoxelTab(was) {
+  const dix = p.seq === "Dixon";
+  $("tabBtnVoxel").hidden = !dix;
+  if (dix && was !== "Dixon") $("tabBtnVoxel").click();
+  else if (!dix && !$("tabVoxel").hidden) $("tabBtnBars").click();
+}
+
 // ---- tabs ----
 function wireTabs(pairs) {
   for (const [btn, pane] of pairs) {
@@ -234,7 +291,8 @@ function wireTabs(pairs) {
   }
 }
 wireTabs([["tabBtnContrast", "paneContrast"], ["tabBtnGeometry", "paneGeometry"], ["tabBtnSignal", "paneSignal"]]);
-wireTabs([["tabBtnBars", "tabBars"], ["tabBtnCurves", "tabCurves"], ["tabBtnCnr", "tabCnr"]]);
+wireTabs([["tabBtnBars", "tabBars"], ["tabBtnCurves", "tabCurves"], ["tabBtnCnr", "tabCnr"], ["tabBtnVoxel", "tabVoxel"]]);
+$("ffPct").addEventListener("input", () => { ffPct = Number($("ffPct").value); $("ffPctV").textContent = ffPct; if (model) renderPlots(model); });
 
 // ---- rendering ----
 function meterHtml(kind, big, sub, current) {
@@ -291,16 +349,26 @@ function renderNotes(m) {
   if (t.espMs !== undefined) parts.push(`Echo spacing ${t.espMs.toFixed(1)} ms`);
   if (t.espMs !== undefined && p.ETL > 1 && p.seq !== "EPI (single-shot)") parts.push(`echo train ${(p.ETL * t.espMs).toFixed(0)} ms`);
   if (t.minTR !== undefined) parts.push(`minimum TR ${Math.trunc(t.minTR)} ms`);
-  if (t.minTE !== undefined) parts.push(`minimum TE ${t.minTE.toFixed(0)} ms`);
+  if (t.minTE !== undefined) parts.push(`minimum TE ${t.minTE.toFixed(p.seq === "Dixon" ? 2 : 0)} ms`);
   if (t.fixedTE !== undefined) parts.push(`TE = ${t.fixedTE.toFixed(1)} ms`);
   if (t.readoutTrainMs !== undefined) parts.push(`readout train ${t.readoutTrainMs} ms`);
   if ($("timingNote")) $("timingNote").textContent = parts.join(" · ");
+  if ($("dixNote") && t.dixon) {
+    const d = t.dixon, cycle = 2 * d.halfPeriodMs;
+    $("dixNote").textContent = `At ${p.field.replace("T", " T")} fat precesses ${d.shiftHz.toFixed(0)} Hz slower than water, so the two are `
+      + `opposed every ${cycle.toFixed(2)} ms starting at ${d.halfPeriodMs.toFixed(2)} ms, and in phase at multiples of ${cycle.toFixed(2)} ms. `
+      + `At ${p.BW} Hz/px the first echo can be no earlier than ${d.minTE.toFixed(2)} ms and the two echoes no closer than ${d.minSpacing.toFixed(2)} ms.`
+      + (d.adjacent ? "" : p.BW < DIXON_BW_RANGE[1]
+        ? " These two echoes are not neighbours in the fat–water cycle. A higher bandwidth shortens the read-out and would bring them closer, which makes the water and fat images less sensitive to B0 errors."
+        : " These two echoes are not neighbours in the fat–water cycle: at this field strength the cycle is too fast for the read-out, even at the highest bandwidth.");
+  }
   const [px, py] = m.pixelMm;
   if ($("geomNote")) $("geomNote").textContent = `Pixel ${px.toFixed(2)} × ${py.toFixed(2)} mm, voxel ${m.voxelVol.toFixed(2)} mm³`
     + (p.seq === "EPI (single-shot)" ? ". Single-shot EPI: echo train length equals the phase matrix." : "")
     + (m.is3d ? ". For 3D MPRAGE the partitions set the voxel size, not the noise." : "");
   if ($("signalNote")) $("signalNote").textContent = "Noise depends on bandwidth, NEX, the number of phase-encode lines and field strength. "
-    + `Noise floor ${m.noiseFloor.toFixed(5)}.`;
+    + `Noise floor ${m.noiseFloor.toFixed(5)}.`
+    + (p.seq === "Dixon" ? " The meters, bars, curves and CNR use the in-phase echo. Dixon needs a high bandwidth so that both echoes fit into the short fat–water cycle." : "");
 }
 
 const CNR_STYLE = [{ color: "#f2f2f2", dash: "solid" }, { color: "#5fd0c5", dash: "dash" }, { color: "#e3a1ee", dash: "dot" }];
@@ -316,6 +384,7 @@ const bar = (id, title, vals, fmt) => draw(id, [{
   yaxis: axisStyle({ rangemode: "tozero" }), xaxis: axisStyle(), margin: { l: 48, r: 10, t: 34, b: 30 } }));
 
 function renderPlots(m) {
+  if (p.seq === "Dixon" && !$("tabVoxel").hidden) renderVoxelPlot();
   if (!$("tabBars").hidden) {
     bar("plotSignal", "Signal (scaled by voxel volume)", m.signals, (v) => v.toFixed(2));
     bar("plotSnr", "SNR = signal / noise", m.snrs, (v) => v.toFixed(1));
@@ -349,6 +418,25 @@ function renderPlots(m) {
         shapes: [{ type: "line", x0: now, x1: now, yref: "paper", y0: 0, y1: 1, line: { color: "#fff", dash: "dash", width: 1 } }] }));
     });
   }
+}
+
+// Dixon: the signal of one voxel that holds white matter and fat, against echo time, with the two echoes marked.
+const VOXEL_MARK = { op: { color: "#e3a1ee", label: "opposed" }, ip: { color: "#5fd0c5", label: "in-phase" } };
+function renderVoxelPlot() {
+  const c = voxelCurve(p, ffPct / 100);
+  const traces = [{ type: "scatter", mode: "lines", x: c.x, y: c.y, name: "Voxel signal", line: { color: "#f2f2f2", width: 2 }, showlegend: false,
+    hovertemplate: "TE %{x:.2f} ms: %{y:.3f}<extra></extra>" }];
+  for (const m of c.marks) {
+    const s = VOXEL_MARK[m.kind];
+    traces.push({ type: "scatter", mode: "markers+text", x: [m.te], y: [m.y], name: s.label, showlegend: false, marker: { color: s.color, size: 9 },
+      text: [s.label], textposition: "top center", textfont: { size: 11, color: s.color }, cliponaxis: false,
+      hovertemplate: `${s.label} echo, TE %{x:.2f} ms: %{y:.3f}<extra></extra>` });
+  }
+  draw("plotVoxel", traces, layout({ title: TITLE(`One voxel, ${ffPct} % fat: signal vs TE`), xaxis: axisStyle({ title: "TE (ms)" }),
+    yaxis: axisStyle({ title: "Relative signal", rangemode: "tozero" }), uirevision: undefined, margin: { l: 52, r: 10, t: 34, b: 42 } }));
+  $("voxelNote").textContent = "A voxel that holds white matter and fat. The two signals add at the in-phase times and subtract at the "
+    + "opposed-phase times, so the voxel's signal beats as TE grows; T2* decay lowers the whole curve. The dip reaches zero when both "
+    + `give the same signal: about ${(100 * voxelNullFraction(p)).toFixed(0)} % fat with these settings (not 50 %, because fat gives more signal than white matter).`;
 }
 
 function renderPsd(m) {
@@ -475,8 +563,9 @@ window.addEventListener("resize", () => { if (model) renderTrStrip(model); });
 function update() {
   normalize(p);
   timing = protocolTiming(p);
-  model = computeModel(p, { scanFactor: timing.scanFactor, crossTalk: middleSliceFactors(p), irShift: middleSliceIrShift(p) });
-  syncSliceControls();
+  modelOpts = { scanFactor: timing.scanFactor, crossTalk: middleSliceFactors(p), irShift: middleSliceIrShift(p) };
+  model = computeModel(p, modelOpts);
+  syncSliceControls(); syncDixonControls();
   $("stackWrap").hidden = !(timing.N > 1 && timing.mode !== "3d");
   renderMeters(model); renderChips(model); renderMessages(model); renderNotes(model); renderPlots(model); renderPsd(model); renderTrStrip(model); scheduleImages();
 }
@@ -606,7 +695,69 @@ function drawStackLines(plane, v, cu) {
 $("showStack").addEventListener("change", scheduleImages);
 
 function updateExplorerLink() {
+  $("kExplorer").hidden = p.seq === "Dixon"; $("kExplorerNote").hidden = p.seq !== "Dixon";
   $("kExplorer").href = explorerUrl("../kspace/", { ...p, phantom: shown }, timing);
+}
+
+// ---- Dixon images ----
+const DIX_KINDS = ["ip", "op", "water", "fat", "b0"];
+for (const kind of DIX_KINDS) $(`dix_${kind}`).addEventListener("click", () => { dixView = kind; scheduleImages(); });
+
+// What every plane of a Dixon render shares, or null for the other sequences. Also shows or hides the image buttons.
+function dixonSetup() {
+  const on = p.seq === "Dixon";
+  $("dixonBar").hidden = !on;
+  if (!on) return null;
+  if (dixView === "b0" && !p.b0On) dixView = "water"; // the map was on show when B0 non-uniformity was switched off
+  $("dix_b0").hidden = !p.b0On;
+  for (const kind of DIX_KINDS) $(`dix_${kind}`).setAttribute("aria-pressed", kind === dixView);
+  $("dixonBar").dataset.view = dixView;
+  return { luts: dixonLuts(p, modelOpts),
+    t: { TEop: p.TEop, TEip: p.TEip, shiftHz: fatShiftHz(p.field), b0Hz: p.b0On ? p.b0Hz : 0, sigma: model.noiseFloor, seed: 12345 } };
+}
+
+// One window/level for the four images; the B0 map runs from -peak (black) to +peak (white).
+const dixonRgba = (res, kind) => kind === "b0" ? toRgba(res.b0, 2 * Math.max(1, p.b0Hz), 0) : toRgba(res[kind], wl.window, wl.level);
+
+// One plane's Dixon images; the axial plane also fills the buttons' thumbnails and the value the page check reads.
+function dixonPlane(plane, position, spec, dix) {
+  const c = sampleCache[plane];
+  if (!c.b0) c.b0 = sampleB0(plane, position, spec); // the shape of the B0 map, cached with the slice it belongs to
+  const res = renderDixon(c.sampled, c.b0, dix.luts, dix.t);
+  if (plane === "axial") {
+    for (const kind of DIX_KINDS) {
+      if (kind === "b0" && !p.b0On) continue;
+      paint($(`dix_${kind}`).querySelector("canvas"), dixonRgba(res, kind), spec.nx, spec.ny);
+    }
+    // mean of the fat image where the B0 map is strongest (above the frontal sinus): it rises when water leaks into fat
+    const shape = c.b0[Math.floor(c.b0.length / 2)];
+    let sum = 0, n = 0;
+    for (let i = 0; i < shape.length; i++) if (shape[i] > 0.5) { sum += res.fat[i]; n++; }
+    $("dixonBar").dataset.fatFrontal = n ? (sum / n).toFixed(5) : "0";
+  }
+  return dixonRgba(res, dixView);
+}
+
+const DIX_NAMES = { ip: "in-phase echo", op: "opposed-phase echo", water: "water image", fat: "fat image", b0: "B0 map" };
+function renderDixonNote(dix) {
+  $("dixonNote").hidden = !dix;
+  if (!dix) return;
+  const dTE = Math.abs(p.TEip - p.TEop), pct = (v) => `${(100 * v).toFixed(0)} %`;
+  let text = `Shown: the ${DIX_NAMES[dixView]}. `
+    + "In-phase and opposed-phase are the two echoes as acquired. Water = |in-phase + opposed-phase| / 2 and fat = |in-phase − opposed-phase| / 2, "
+    + "after the phase of the in-phase echo has been removed from both (the original two-point method). The opposed-phase image has a dark line "
+    + "wherever one pixel holds both water and fat, such as the edge of the scalp fat. ";
+  if (dTE > 0) {
+    text += `The method assumes a uniform B0. With these echo times (${dTE.toFixed(2)} ms apart), an off-resonance of ${(250 / dTE).toFixed(0)} Hz `
+      + `puts a water pixel equally into both images, and ${(500 / dTE).toFixed(0)} Hz swaps water and fat completely. `;
+    if (p.b0On) {
+      const l = leak(p.b0Hz, dTE);
+      text += `At the present peak of ${p.b0Hz} Hz (above the frontal sinus; smaller bumps sit near the ears) a water pixel shows ${pct(l.water)} of its signal `
+        + `in the water image and ${pct(l.fat)} in the fat image. The B0 map is drawn from −${p.b0Hz} Hz (black) to +${p.b0Hz} Hz (white). `;
+    } else text += "Tick “B0 non-uniformity” under Contrast to see this. ";
+    text += "Scanners estimate the B0 map and correct for it, and methods with three or more echoes (IDEAL) solve for it.";
+  }
+  $("dixonNote").textContent = text;
 }
 
 function renderImages() {
@@ -616,12 +767,14 @@ function renderImages() {
   if ($("autoWl").checked) { wl.window = auto.window; wl.level = auto.level; }
   syncWlControls(auto);
   const t0 = performance.now();
+  const dix = dixonSetup();
   for (const plane of PLANES) {
     const ax = normalAxis(plane), v = views[plane];
     const spec = { nx: p.freqMatrix, ny: p.phaseMatrix, fovRead: p.fovRead, fovPhase: p.fovPhase, thicknessMm: p.sliceMm };
     const key = [phantomKey, pos[ax], spec.nx, spec.ny, spec.fovRead, spec.fovPhase, spec.thicknessMm].join("|");
     if (sampleCache[plane]?.key !== key) sampleCache[plane] = { key, sampled: sampleSlice(phantom, plane, pos[ax], spec) };
-    const rgba = renderPlane(sampleCache[plane].sampled, model, p, { window: wl.window, level: wl.level, noiseSeed: 12345 });
+    const rgba = dix ? dixonPlane(plane, pos[ax], spec, dix)
+      : renderPlane(sampleCache[plane].sampled, model, p, { window: wl.window, level: wl.level, noiseSeed: 12345 });
     v.canvas.width = spec.nx; v.canvas.height = spec.ny;
     v.canvas.getContext("2d").putImageData(new ImageData(rgba, spec.nx, spec.ny), 0, 0);
     v.frame.style.aspectRatio = `${p.fovRead} / ${p.fovPhase}`;
@@ -636,6 +789,7 @@ function renderImages() {
     + "Click or drag an image to move the other two slices. Muscle and lesion signals use illustrative tissue values. "
     + (echoTrainSummary(p, model) && p.ETL > 1 ? "The echo train blurs fine detail along the phase direction (up and down in each image). " : "")
     + `Rendered in ${(performance.now() - t0).toFixed(0)} ms.`;
+  renderDixonNote(dix);
   renderKspace();
 }
 
@@ -834,6 +988,7 @@ function renderKspace() {
       + "Noise is added at the filled points only, scaled so a full acquisition matches the images. "
       + (opts.region === "Edges" ? "With edges only, the image is faint; adjust window/level if needed. " : "");
   }
+  if (p.seq === "Dixon") note = "Dixon: this is the k-space of the in-phase echo; the opposed-phase echo fills a second k-space in the same TR. " + note;
   const rec = reconstruct(K, mask, nx, ny, model.noiseFloor);
   const auto = autoWindowLevelObject(rec);
   if ($("kAutoWl").checked) { kwl.window = auto.window; kwl.level = auto.level; }

@@ -99,3 +99,13 @@ a.btn:hover { border-color: var(--accent); }
 #views:empty { min-height: calc(33.3cqw + 47px); }
 #psd:empty { aspect-ratio: 8 / 3; }
 #paneContrast:empty { min-height: 176px; }
+
+/* Dixon: one button per image kind, each with a small axial thumbnail; the chosen kind is drawn in all three planes. */
+.dixbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dixbar[hidden], .dixbtn[hidden] { display: none; }
+.dixbtn { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 92px; padding: 4px; background: var(--panel);
+  color: var(--muted); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .82rem; cursor: pointer; }
+.dixbtn canvas { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #000; border-radius: 3px; image-rendering: auto; }
+.dixbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+.dixbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#ffPct { width: 100%; }
