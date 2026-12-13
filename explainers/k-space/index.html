@@ -46,6 +46,9 @@
   .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
   .alist a { font-weight: 600; font-size: 1.05rem; }
 
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .3em; }
+  .frac .num { border-bottom: 1px solid currentColor; padding: 0 .3em; }
+  .frac .den { padding: 0 .3em; }
   figure { margin: 14px 0 16px; }
   figure img { width: 100%; height: auto; display: block; }
   figcaption { color: #5a6675; font-size: .88rem; margin-top: 6px; }
@@ -169,10 +172,10 @@
 </tr>
 </tbody>
 </table>
-<figure><img src="fig_spacing_and_extent.png" alt="Sampling patterns and resulting images: reference, lines twice as far apart, and sampling not as far out" loading="lazy"><figcaption><strong>Figure 3. Line spacing sets the field of view; how far out the sampling reaches sets the pixel size.</strong> Top: the sampling pattern (schematic; 16 × 16 stands for 256 × 256). Middle: recording every other phase-encoding line doubles Δk, which halves the field of view to 125 mm in the phase direction, so the head wraps onto itself. Right: stopping at a quarter of the original kmax keeps the 250 mm field of view but makes the pixels 3.9 mm, so the image is blurry.</figcaption></figure>
+<figure><img src="fig_spacing_and_extent.png" alt="Sampling patterns and resulting images: reference, lines twice as far apart, and sampling not as far out" loading="lazy"><figcaption><strong>Figure 3. Line spacing sets the field of view; how far out the sampling reaches sets the pixel size.</strong> Top: the sampling pattern (blue dot schematic; 16 × 16 is representative of a typical 256 × 256 matrix). Blue dots are recorded samples and grey dots are skipped ones; a bracket marks the spacing between lines (Δk), a dashed box marks the sampled region, and an arrow runs from the center (+) to the edge of that region (kmax). Middle: recording every other phase-encoding line doubles Δk, which halves the field of view to 125 mm in the phase direction, so the head wraps onto itself. Right: stopping at a quarter of the original kmax keeps the 250 mm field of view but makes the pixels 3.9 mm, so the image is blurry.</figcaption></figure>
 <p>For example, a 240 mm FOV with a 128 × 128 matrix gives 1.875 mm pixels. Double the matrix to 256 at the same FOV and the pixels halve to about 0.94 mm, but the phase direction now needs twice as many lines.</p>
-<p>That last row is the reason so much of MRI technique is about filling k-space faster. For 2D Cartesian sequences, from conventional spin echo (echo train length 1) to echo-train sequences such as FSE and HASTE:</p>
-<p class="formula">Scan time = TR × phase-encoding lines × NEX ÷ echo train length [4, 10]</p>
+<p>That last row is the reason so much of MRI technique is about filling k-space faster. For 2D Cartesian sequences, from conventional spin echo (echo train length 1) to echo-train sequences such as FSE and HASTE [4, 10]:</p>
+<p class="formula">Scan time = <span class="frac"><span class="num">TR × phase-encoding lines × NEX</span><span class="den">echo train length</span></span></p>
 <p>A spin echo with TR 500 ms and 128 phase-encoding lines takes 500 ms × 128 = 64 s. A fast spin echo with TR 3000 ms, 128 lines and an echo train of 8 needs only 16 repetitions: 3000 ms × 16 = 48 s, despite a TR six times longer.</p>
 <p><strong>3D scans.</strong> In a 3D acquisition the scanner excites a whole slab, and a second phase-encoding gradient adds a third direction to k-space, kz. K-space becomes a block instead of a sheet. Each repetition still records one line along kx, so the scan time gains a factor for the partitions [4]:</p>
 <p class="formula">Scan time = TR × ky lines × kz partitions × NEX</p>
