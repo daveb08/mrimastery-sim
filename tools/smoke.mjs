@@ -601,6 +601,13 @@ const PAGES = [
       return !c27 || (document.body.dataset.phantom === "colin27" && s.value === "colin27" && document.getElementById("bwCredit").hidden
         && document.getElementById("c27Credit").checkVisibility() && document.getElementById("c27Credit").textContent.includes("Copyright (C) 1993")
         && document.getElementById("c27Cite").textContent.includes("Holmes")); })()`],
+    ["set", "zpos", 14],
+    ["expect", "the Colin27 head is centred in the sagittal frame (skipped without data)", `(async () => {
+      if (document.body.dataset.phantom !== "colin27") return true;
+      await new Promise((r) => setTimeout(r, 300));
+      // the data's middle is at z = 22 mm: z = 14 -> (22 + 125 - 14) / 250 = 53.2 % from the top
+      const top = parseFloat(document.getElementById("frame_sagittal").querySelector(".xh.h").style.top);
+      return Math.abs(top - 53.2) < 0.5 || "line at " + top + " %"; })()`],
     ["expect", "BrainWeb draws with its credit (skipped without data)", `(async () => {
       const s = document.getElementById("phantomSrc"); if (s.hidden || s.querySelector('[value="brainweb"]').disabled) return true;
       s.value = "brainweb"; s.dispatchEvent(new Event("input", { bubbles: true }));

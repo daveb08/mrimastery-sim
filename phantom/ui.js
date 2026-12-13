@@ -1,12 +1,10 @@
 import { createPhantom, sliceLabels, LABELS } from "./phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "./brainweb.js";
 import { tissuesAt } from "../contrast/physics.js";
-import { patientToScreen, screenToPatient, clampPos } from "../contrast/image.js";
+import { patientToScreen, screenToPatient, clampPos, viewCenter } from "../contrast/image.js";
 
 const $ = (id) => document.getElementById(id);
 const FOV = 250;
-// View centre [screen-right, screen-up] in mm: shifts the frame to include the face and neck.
-const CENTER = { axial: [0, 8], coronal: [0, -25], sagittal: [-8, -25] };
 
 // WM, GM, CSF and fat come from the contrast simulator's 3.0 T table (T1/T2 in ms, PD 0-1).
 // Bone is treated as signal void; lesion and muscle rows are illustrative.
@@ -98,7 +96,7 @@ function draw() {
     const canvas = $(plane);
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d");
-    const labels = sliceLabels(phantom, plane, pos[plane], size, FOV, CENTER[plane]);
+    const labels = sliceLabels(phantom, plane, pos[plane], size, FOV, viewCenter(plane, phantom));
     const img = ctx.createImageData(size, size);
     for (let i = 0; i < labels.length; i++) {
       img.data[4 * i] = lut[3 * labels[i]]; img.data[4 * i + 1] = lut[3 * labels[i] + 1];
@@ -112,7 +110,7 @@ function draw() {
 // Linked slice lines: on each view, a vertical and a horizontal line where the other two slices cut it.
 function placeSliceLines(p) {
   for (const plane of ["axial", "coronal", "sagittal"]) {
-    const f = $(`frame_${plane}`), [cr, cu] = CENTER[plane], [r, u] = patientToScreen(plane, p);
+    const f = $(`frame_${plane}`), [cr, cu] = viewCenter(plane, phantom), [r, u] = patientToScreen(plane, p);
     f.querySelector(".xh.v").style.left = `${((r - (cr - FOV / 2)) / FOV) * 100}%`;
     f.querySelector(".xh.h").style.top = `${((cu + FOV / 2 - u) / FOV) * 100}%`;
   }
@@ -123,7 +121,7 @@ const SLIDER = { x: "xpos", y: "ypos", z: "zpos" };
 for (const plane of ["axial", "coronal", "sagittal"]) {
   const f = $(`frame_${plane}`);
   const pick = (e) => {
-    const rect = f.getBoundingClientRect(), [cr, cu] = CENTER[plane];
+    const rect = f.getBoundingClientRect(), [cr, cu] = viewCenter(plane, phantom);
     const right = cr + ((e.clientX - rect.left) / rect.width - 0.5) * FOV;
     const up = cu + (0.5 - (e.clientY - rect.top) / rect.height) * FOV;
     for (const [axis, v] of Object.entries(clampPos(screenToPatient(plane, right, up)))) $(SLIDER[axis]).value = v;
