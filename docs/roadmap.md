@@ -121,7 +121,7 @@ artifacts).
   now saves the camera into the current layout after each 3D interaction; the Bloch page check covers it.
 - **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29. Next in the order (owner, 2026-12-13). Stage 1
   (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is built on
-  branch `dixon` (2026-12-13, not yet merged): `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`.
+  branch `dixon` and merged 2026-12-13: `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`.
   To settle before the explorer stage: the Dixon timing rule (first echo at 0.7 ms + 500/BW) is shorter than the to-scale
   builder in `shared/sequence.js` allows (2.24 ms at the 3 T default), and 2000 Hz/px exceeds its 40 mT/m gradient limit;
   the contrast page does not show the builder's errors, the explorer will. Then the k-space explorer, the liver phantom, and IDEAL.
