@@ -433,7 +433,7 @@ function renderVoxelPlot() {
       text: [s.label], textposition: "top center", textfont: { size: 11, color: s.color }, cliponaxis: false,
       hovertemplate: `${s.label} echo, TE %{x:.2f} ms: %{y:.3f}<extra></extra>` });
   }
-  draw("plotVoxel", traces, layout({ title: TITLE(`One voxel, ${ffPct} % fat: signal vs TE`), xaxis: axisStyle({ title: "TE (ms)" }),
+  draw("plotVoxel", traces, layout({ title: TITLE("Voxel signal vs TE"), xaxis: axisStyle({ title: "TE (ms)" }),
     yaxis: axisStyle({ title: "Relative signal", rangemode: "tozero" }), uirevision: undefined, margin: { l: 52, r: 10, t: 34, b: 42 } }));
   $("voxelNote").textContent = "A voxel that holds white matter and fat. The two signals add at the in-phase times and subtract at the "
     + "opposed-phase times, so the voxel's signal beats as TE grows; T2* decay lowers the whole curve. The dip reaches zero when both "
@@ -728,7 +728,7 @@ function dixonPlane(plane, position, spec, dix) {
   if (plane === "axial") {
     for (const kind of DIX_KINDS) {
       if (kind === "b0" && !p.b0On) continue;
-      paint($(`dix_${kind}`).querySelector("canvas"), dixonRgba(res, kind), spec.nx, spec.ny);
+      thumbnail($(`dix_${kind}`).querySelector("canvas"), dixonRgba(res, kind), spec);
     }
     // mean of the fat image where the B0 map is strongest (above the frontal sinus): it rises when water leaks into fat
     const shape = c.b0[Math.floor(c.b0.length / 2)];
@@ -738,6 +738,17 @@ function dixonPlane(plane, position, spec, dix) {
     $("dixonBar").dataset.waterFrontal = n ? (sumW / n).toFixed(5) : "0";
   }
   return dixonRgba(res, dixView);
+}
+
+// A button's thumbnail: the image at the shape of the field of view (not of the matrix), centred in a square.
+const THUMB = 96, thumbSrc = document.createElement("canvas");
+function thumbnail(canvas, rgba, { nx, ny, fovRead, fovPhase }) {
+  paint(thumbSrc, rgba, nx, ny);
+  canvas.width = canvas.height = THUMB;
+  const k = THUMB / Math.max(fovRead, fovPhase), w = fovRead * k, h = fovPhase * k;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(thumbSrc, 0, 0, nx, ny, (THUMB - w) / 2, (THUMB - h) / 2, w, h);
 }
 
 const DIX_NAMES = { ip: "in-phase echo", op: "opposed-phase echo", water: "water image", fat: "fat image", b0: "B0 map" };
