@@ -56,7 +56,7 @@
   .row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
   canvas { display: block; touch-action: none; }
   .k2d { cursor: crosshair; border: 1px solid #d5dbe3; border-radius: 4px; background: #F2F5F9; }
-  .k3d { cursor: grab; flex: 1 1 380px; max-width: 100%; }
+  .k3d { cursor: grab; flex: 1 1 380px; width: 100%; min-width: 0; max-width: 100%; }  /* fixed CSS width: the drawing buffer is scaled for HiDPI screens and must not set the layout size */
   .k3d:active { cursor: grabbing; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; font-size: .92rem; }
   .controls label { display: inline-flex; align-items: center; gap: 6px; }
