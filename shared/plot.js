@@ -17,7 +17,9 @@ export function layout(extra = {}) {
 }
 
 // Scroll-wheel zoom starts off so the wheel scrolls the page; clicking a plot turns it on until the pointer leaves.
-export const config = { responsive: true, displaylogo: false, scrollZoom: false };
+// No box or lasso select: nothing on the site uses a selection, and the selection outline stays on the plot until a
+// double-click, which reads as a box that cannot be removed.
+export const config = { responsive: true, displaylogo: false, scrollZoom: false, modeBarButtonsToRemove: ["select2d", "lasso2d"] };
 
 // The page text scale set by shared/text-size.js (1, 1.15 or 1.3).
 export function textScale() {
