@@ -29,7 +29,7 @@ Recorded 2026-11-01; order agreed 2026-11-04 (basic ideas first). Nothing here s
      `docs/2d-flair-concatenations-reference.md`. Stage 2 built 2026-12-03 (k-space explorer): "One inversion" works
      with several slices, the to-scale diagram and playback show the interleaved inversions and read-outs, every slice
      thumbnail shows its residual CSF or fat, and the link from the contrast page carries the stack (design:
-     `docs/superpowers/specs/2026-12-03-multislice-ir-explorer-design.md`). Still to do: DIR with several slices.
+     `docs/superpowers/specs/2026-12-03-multislice-ir-explorer-design.md`). DIR with several slices: on hold (owner, 2026-12-13).
      Not modelled: CSF inflow, adiabatic inversion pulses, SAR.
 2. **3D imaging** — a second phase-encode axis (partition encoding along z): a 3D k-space volume, the scan-time and SNR
    trade-off against 2D, slab-selective excitation, and slab-edge wrap. Links to MPRAGE in the contrast simulator,
@@ -55,8 +55,8 @@ artifacts).
 
 ## Backlog (not ordered, not started)
 
-- **Ask-the-simulator assistant (every page)** — added 2026-12-03. Order agreed with the owner on 2026-12-03: multi-slice
-  inversion recovery (contrast page, k-space explorer, then DIR), then Dixon / IDEAL, then this assistant.
+- **Ask-the-simulator assistant (every page)** — added 2026-12-03. Order changed by the owner on 2026-12-13: DIR with several
+  slices is on hold; Dixon comes next (contrast simulator, k-space explorer, liver phantom, IDEAL), then this assistant.
   - Aim: a student should never have to struggle to work out why a diagram or number looks the way it does for the
     current settings. On any simulator page they can ask a built-in assistant, and the answer refers to the exact
     settings and results on that page at that moment.
@@ -119,8 +119,10 @@ artifacts).
   2026-11-29.** Cause: Plotly saves a rotated camera into the layout object the 3D scene was created with, but the shared
   `draw()` gives Plotly a new layout object on each redraw, so a tool change redrew from the old camera. `shared/plot.js`
   now saves the camera into the current layout after each 3D interaction; the Bloch page check covers it.
-- **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29; not designed. The owner wants these as pulse
-  sequences, in this order:
+- **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29. Next in the order (owner, 2026-12-13). Stage 1
+  (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is designed:
+  `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`. Then the k-space explorer, the liver phantom, and IDEAL.
+  The owner wants these as pulse sequences, in this order:
   1. **Basic (two-point) Dixon:** an in-phase and an opposed-phase echo. Water and fat precess at slightly different
      frequencies (about 3.5 ppm apart: roughly 220 Hz at 1.5 T, 440 Hz at 3 T), so at some TEs they add and at others they
      cancel. Water ≈ (in-phase + opposed-phase) / 2 and fat ≈ (in-phase − opposed-phase) / 2, giving water-only and
