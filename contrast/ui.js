@@ -11,7 +11,7 @@ import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
 import { drawPulseSequence, psdParams } from "./psd.js";
 import { psdToSvg } from "./psd_svg.js";
 import {
-  PLANES, CENTER, POS_RANGE, normalAxis, patientToScreen, screenToPatient, clampPos, sampleSlice, renderPlane, autoWindowLevel,
+  PLANES, viewCenter, POS_RANGE, normalAxis, patientToScreen, screenToPatient, clampPos, sampleSlice, renderPlane, autoWindowLevel,
   composeSignal, labelSignals, addGhost, toRgba, echoTrainLabelWeights, echoTrainComplex, sampleB0, dixonLuts, renderDixon,
 } from "./image.js";
 import {
@@ -599,7 +599,7 @@ for (const plane of PLANES) {
   $(`slice_${plane}`).addEventListener("input", (e) => { pos[ax] = Number(e.target.value); scheduleImages(); });
   const pick = (e) => {
     const r = views[plane].frame.getBoundingClientRect();
-    const [cr, cu] = CENTER[plane];
+    const [cr, cu] = viewCenter(plane, phantom);
     const right = cr + ((e.clientX - r.left) / r.width - 0.5) * p.fovRead;
     const up = cu + (0.5 - (e.clientY - r.top) / r.height) * p.fovPhase;
     Object.assign(pos, clampPos(screenToPatient(plane, right, up)));
@@ -783,7 +783,7 @@ function renderImages() {
   const dix = dixonSetup();
   for (const plane of PLANES) {
     const ax = normalAxis(plane), v = views[plane];
-    const spec = { nx: p.freqMatrix, ny: p.phaseMatrix, fovRead: p.fovRead, fovPhase: p.fovPhase, thicknessMm: p.sliceMm };
+    const spec = { nx: p.freqMatrix, ny: p.phaseMatrix, fovRead: p.fovRead, fovPhase: p.fovPhase, thicknessMm: p.sliceMm, center: viewCenter(plane, phantom) };
     const key = [phantomKey, pos[ax], spec.nx, spec.ny, spec.fovRead, spec.fovPhase, spec.thicknessMm].join("|");
     if (sampleCache[plane]?.key !== key) sampleCache[plane] = { key, sampled: sampleSlice(phantom, plane, pos[ax], spec) };
     const rgba = dix ? dixonPlane(plane, pos[ax], spec, dix)
@@ -791,7 +791,7 @@ function renderImages() {
     v.canvas.width = spec.nx; v.canvas.height = spec.ny;
     v.canvas.getContext("2d").putImageData(new ImageData(rgba, spec.nx, spec.ny), 0, 0);
     v.frame.style.aspectRatio = `${p.fovRead} / ${p.fovPhase}`;
-    const [cr, cu] = CENTER[plane], [r, u] = patientToScreen(plane, pos);
+    const [cr, cu] = spec.center, [r, u] = patientToScreen(plane, pos);
     v.vline.style.left = `${((r - (cr - p.fovRead / 2)) / p.fovRead) * 100}%`;
     v.hline.style.top = `${((cu + p.fovPhase / 2 - u) / p.fovPhase) * 100}%`;
     drawStackLines(plane, v, cu);

@@ -56,7 +56,8 @@ export function atlasPhantom(volume, meta, { lesions = false, source = "brainweb
     const label = volume[i + nx * (j + ny * k)];
     return label === WM && list.length && inLesion(x, y, z) ? LESION : label;
   }
-  return { labelAt, options: { source, lesions } };
+  // zCenterMm: the height of the middle of the stored data, so a viewer can centre its coronal and sagittal frames on it
+  return { labelAt, options: { source, lesions }, zCenterMm: oz + ((nz - 1) / 2) * voxelMm };
 }
 export const brainwebPhantom = (volume, meta, opts = {}) => atlasPhantom(volume, meta, { ...opts, source: "brainweb" });
 

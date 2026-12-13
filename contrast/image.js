@@ -14,6 +14,10 @@ export { unitNoise };
 export const PLANES = ["axial", "coronal", "sagittal"];
 // View centre [screen-right, screen-up] in mm, framing the head with a little neck (same as the phantom viewer).
 export const CENTER = { axial: [0, 8], coronal: [0, -25], sagittal: [-8, -25] };
+// The centre used for a phantom: an atlas reports the height of the middle of its data (it has no neck), and the coronal
+// and sagittal frames centre on that height, so the head is not pushed to the top of the frame.
+export const viewCenter = (plane, phantom) => plane === "axial" || phantom?.zCenterMm == null
+  ? CENTER[plane] : [CENTER[plane][0], Math.round(phantom.zCenterMm)];
 // Slice-position ranges (mm) per patient axis, and the phantom's approximate extent along each plane's phase direction.
 export const POS_RANGE = { x: [-70, 70], y: [-105, 115], z: [-150, 95] };
 export const OBJECT_EXTENT = { axial: 230, coronal: 300, sagittal: 300 };
@@ -62,7 +66,7 @@ export function sampleSlice(phantom, plane, position, { nx, ny, fovRead, fovPhas
   const zs = Math.max(1, Math.min(5, Math.round(thicknessMm / 2)));
   const ip = Math.max(px, py) > 1.5 ? 2 : 1;
   const shifts = wrapShifts(plane, fovPhase);
-  const [cr, cu] = CENTER[plane];
+  const [cr, cu] = viewCenter(plane, phantom);
   const groups = [];
   for (const shift of shifts) {
     const layers = [];
@@ -230,8 +234,8 @@ export function renderPlane(sampled, model, p, { window, level, noiseSeed }) {
 
 // The B0 shape (dixon.js b0Shape, -1 to 1) at every pixel centre, mid-slice: one array per wrap shift, in the order of
 // sampleSlice's groups, so signal folded in from outside the FOV carries the field of the place it came from.
-export function sampleB0(plane, position, { nx, ny, fovRead, fovPhase }) {
-  const px = fovRead / nx, py = fovPhase / ny, [cr, cu] = CENTER[plane];
+export function sampleB0(plane, position, { nx, ny, fovRead, fovPhase, center = CENTER[plane] }) {
+  const px = fovRead / nx, py = fovPhase / ny, [cr, cu] = center;
   return wrapShifts(plane, fovPhase).map((shift) => {
     const out = new Float32Array(nx * ny);
     for (let j = 0; j < ny; j++) {

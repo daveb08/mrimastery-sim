@@ -107,7 +107,7 @@ test("the inversion shift of several FLAIR slices reaches the muscle and lesion 
 });
 
 // ---- Dixon: two complex echoes, B0 map, two-point water and fat ----
-import { sampleB0, dixonLuts, renderDixon, CENTER } from "./image.js";
+import { sampleB0, dixonLuts, renderDixon, CENTER, viewCenter } from "./image.js";
 import { b0Shape, fatShiftHz, dixonAutoTimes } from "./dixon.js";
 
 const dixNear = (a, b, tol, msg = "") => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} vs ${b}`);
@@ -190,4 +190,18 @@ test("the head phantom: opposed-phase is darker than in-phase where fat meets ot
     if (r.op[i] < 0.6 * r.ip[i]) darker++;
   }
   assert.ok(darker > 50, `${darker} boundary pixels`);
+});
+
+test("coronal and sagittal views centre on the height of the phantom's data when it reports one", () => {
+  assert.deepEqual(viewCenter("coronal", phantom), CENTER.coronal);
+  const high = { labelAt: (x, y, z) => (Math.abs(z - 22) < 60 && Math.abs(x) < 60 && Math.abs(y) < 60 ? LABELS.WM : LABELS.AIR), zCenterMm: 22.25 };
+  assert.deepEqual(viewCenter("coronal", high), [CENTER.coronal[0], 22]);
+  assert.deepEqual(viewCenter("sagittal", high), [CENTER.sagittal[0], 22]);
+  assert.deepEqual(viewCenter("axial", high), CENTER.axial);
+  // the block of tissue is then in the middle rows of the image
+  const layer = sampleSlice(high, "coronal", 0, { nx: 50, ny: 50, fovRead: 250, fovPhase: 250, thicknessMm: 1 }).groups[1][0]; // the middle of the three wrap shifts
+  const rows = [...Array(50).keys()].filter((j) => layer[j * 50 + 25] === LABELS.WM);
+  assert.equal(rows[0] + rows.at(-1), 49);
+  const b0 = sampleB0("coronal", 0, { nx: 8, ny: 8, fovRead: 240, fovPhase: 240, center: [0, 22] });
+  dixNear(b0[Math.floor(b0.length / 2)][2 * 8 + 3], b0Shape(-120 + 3.5 * 30, 0, 22 + 120 - 2.5 * 30), 1e-6);
 });

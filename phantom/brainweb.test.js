@@ -141,3 +141,8 @@ test('makePhantom("brainweb") uses the loaded volume', async () => {
   assert.equal(p.labelAt(5, 5, 5), AIR);
   assert.equal(p.options.source, "brainweb");
 });
+
+test("an atlas phantom reports the height of the middle of its data", () => {
+  const p = brainwebPhantom(vol([3, 3, 4], WM), { dims: [3, 3, 4], voxelMm: 2, origin: [-1, -1, -10] });
+  assert.equal(p.zCenterMm, -7); // voxel centres at -10, -8, -6, -4
+});
