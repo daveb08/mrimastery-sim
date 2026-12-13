@@ -127,3 +127,15 @@ test("B0 shape: peak 1 above the frontal sinus, small in the middle of the head,
   near(b0Shape(52, -12, -42), b0Shape(-52, -12, -42), 1e-12); // left and right ears alike
   assert.ok(b0Shape(52, -12, -42) > 0.5);
 });
+
+test("echo-time slider range: at every field and bandwidth the automatic pair, and a legal hand-set pair, fit on the slider", async () => {
+  const { FIELDS } = await import("./physics.js");
+  const { dixonTeRange } = await import("./dixon.js");
+  for (const field of FIELDS) for (let BW = DIXON_BW_RANGE[0]; BW <= DIXON_BW_RANGE[1]; BW += 10) {
+    const r = dixonTeRange(field, BW), a = dixonAutoTimes(field, BW), lim = dixonLimits(BW);
+    assert.ok(r.step === 0.01 || r.step === 0.5, `${field} step`);
+    assert.ok(Math.max(a.TEop, a.TEip) <= r.max, `${field} ${BW}: automatic ${a.TEop}/${a.TEip} within ${r.max}`);
+    assert.ok(lim.minTE + lim.minSpacing + r.step <= r.max, `${field} ${BW}: a legal pair exists`);
+    assert.ok(r.max >= 12 * 500 / fatShiftHz(field) - 1e-9 && Number.isFinite(r.max));
+  }
+});

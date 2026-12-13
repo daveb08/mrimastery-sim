@@ -31,6 +31,15 @@ export function dixonAutoTimes(field, BW) {
 }
 
 // The lowest bandwidth (on the slider's grid) at which the first opposed-phase and the first in-phase echo both fit.
+// Range of the two echo-time sliders: 0.01 ms steps (0.5 ms where the fat-water cycle is slow, at low field), up to
+// 12 half-periods or, at a low bandwidth with its long read-outs, far enough for the automatic pair and for a pair set by hand.
+export function dixonTeRange(field, BW) {
+  const half = 500 / fatShiftHz(field), step = half >= 5 ? 0.5 : 0.01;
+  const a = dixonAutoTimes(field, BW), lim = dixonLimits(BW);
+  const need = Math.max(12 * half, a.TEop, a.TEip, lim.minTE + lim.minSpacing + 2 * half);
+  return { step, max: Math.round((Math.ceil(need / step) + 1) * step * 100) / 100 };
+}
+
 export function dixonDefaultBW(field) {
   const half = halfPeriodMs(field), [lo, hi] = DIXON_BW_RANGE;
   for (let bw = lo; bw <= hi; bw += BW_STEP) {

@@ -2,7 +2,7 @@ import {
   computeModel, defaultParams, trRange, sequenceControls, SEQUENCES, FIELDS, TISSUE_NAMES,
   PARTIAL_FOURIER, PARTIAL_FOURIER_SEQUENCES, PROTOCOL_PRESETS, TISSUES_BASE, GRE_MIN_TE_MS, SEQUENCE_LABELS, applyDixon,
 } from "./physics.js";
-import { dixonDefaultBW, fatShiftHz, leak, DIXON_BW_RANGE } from "./dixon.js";
+import { dixonDefaultBW, dixonTeRange, fatShiftHz, leak, DIXON_BW_RANGE } from "./dixon.js";
 import { meterFraction, formatTime, inPlanePixel, percentChange, formatPercent, meterValues, METERS } from "./meters.js";
 import { sweepSpec, sweep, cnrSweep, CNR_PAIRS, voxelCurve, voxelNullFraction } from "./curves.js";
 import { draw, layout, axisStyle, textScale } from "../shared/plot.js";
@@ -165,12 +165,10 @@ function buildControls() {
   }
   if (p.seq === "DIR") p.TI = p.TI1;
   if (p.seq === "Dixon") {
-    // echo-time sliders span 12 half-periods of the fat-water cycle: 0.01 ms steps, or 0.5 ms where the cycle is slow (low field)
-    const half = 500 / fatShiftHz(p.field), step = half >= 5 ? 0.5 : 0.01, max = Math.ceil((12 * half) / step) * step;
-    const ms = (v) => v.toFixed(2);
+    const { step, max } = dixonTeRange(p.field, p.BW), ms = (v) => v.toFixed(2); // the range follows the bandwidth (syncDixonControls)
     contrast.append(checkbox("dixAuto", "Set echo times automatically"));
-    contrast.append(slider("TEop", "TE opposed-phase (ms)", step, max.toFixed(2), step, ms));
-    contrast.append(slider("TEip", "TE in-phase (ms)", step, max.toFixed(2), step, ms));
+    contrast.append(slider("TEop", "TE opposed-phase (ms)", step, max, step, ms));
+    contrast.append(slider("TEip", "TE in-phase (ms)", step, max, step, ms));
     contrast.append(note("dixNote"));
     contrast.append(checkbox("b0On", "B0 non-uniformity"));
     contrast.append(slider("b0Hz", "Peak off-resonance (Hz)", 0, 600, 10));
@@ -263,9 +261,11 @@ function syncSliceControls() {
 // "automatic" is ticked; the off-resonance slider is disabled while B0 non-uniformity is off.
 function syncDixonControls() {
   if (p.seq !== "Dixon" || !$("c_TEop")) return;
+  const { max } = dixonTeRange(p.field, p.BW); // a low bandwidth pushes the echoes later, so the sliders reach further
   for (const k of ["TEop", "TEip"]) {
     const el = $(`c_${k}`);
     el.disabled = !!p.dixAuto;
+    if (Number(el.max) !== max) { el.max = max; el.value = p[k]; }
     if (p.dixAuto) el.value = p[k];
     $(`c_${k}V`).textContent = p[k].toFixed(2);
   }
@@ -358,7 +358,8 @@ function renderNotes(m) {
     $("dixNote").textContent = `At ${p.field.replace("T", " T")} fat precesses ${d.shiftHz.toFixed(0)} Hz slower than water, so the two are `
       + `opposed every ${cycle.toFixed(2)} ms starting at ${d.halfPeriodMs.toFixed(2)} ms, and in phase at multiples of ${cycle.toFixed(2)} ms. `
       + `At ${p.BW} Hz/px the first echo can be no earlier than ${d.minTE.toFixed(2)} ms and the two echoes no closer than ${d.minSpacing.toFixed(2)} ms.`
-      + (d.adjacent ? "" : p.BW < DIXON_BW_RANGE[1]
+      // (said only of the automatic pair: times set by hand sit on the slider's grid, a hair off the exact ones)
+      + (d.adjacent || !p.dixAuto ? "" : p.BW < DIXON_BW_RANGE[1]
         ? " These two echoes are not neighbours in the fat–water cycle. A higher bandwidth shortens the read-out and would bring them closer, which makes the water and fat images less sensitive to B0 errors."
         : " These two echoes are not neighbours in the fat–water cycle: at this field strength the cycle is too fast for the read-out, even at the highest bandwidth.");
   }
@@ -731,9 +732,10 @@ function dixonPlane(plane, position, spec, dix) {
     }
     // mean of the fat image where the B0 map is strongest (above the frontal sinus): it rises when water leaks into fat
     const shape = c.b0[Math.floor(c.b0.length / 2)];
-    let sum = 0, n = 0;
-    for (let i = 0; i < shape.length; i++) if (shape[i] > 0.5) { sum += res.fat[i]; n++; }
+    let sum = 0, sumW = 0, n = 0;
+    for (let i = 0; i < shape.length; i++) if (shape[i] > 0.5) { sum += res.fat[i]; sumW += res.water[i]; n++; }
     $("dixonBar").dataset.fatFrontal = n ? (sum / n).toFixed(5) : "0";
+    $("dixonBar").dataset.waterFrontal = n ? (sumW / n).toFixed(5) : "0";
   }
   return dixonRgba(res, dixView);
 }

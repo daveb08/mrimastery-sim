@@ -204,6 +204,14 @@ const PAGES = [
     ["set", "seq", "MPRAGE"],
     ["expect", "MPRAGE: no slice controls", `!document.getElementById("c_slices")`],
     // two-point Dixon: its own controls, four images and a B0 map, the fat-water plot, and a clean return to another sequence
+    ["set", "seq", "FSE"], ["wait", 400],
+    ["expect", "before Dixon: FSE at 300 Hz/px with fat saturation on (remembered for the return)", `(async () => {
+      const bw = document.getElementById("c_BW"); window.__bw0 = bw.value;
+      bw.value = 300; bw.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("c_fatSat").click();
+      await new Promise((r) => setTimeout(r, 400));
+      window.__noise = document.getElementById("signalNote").textContent;
+      return window.__noise.includes("Noise floor") && document.getElementById("c_fatSat").checked; })()`],
     ["set", "seq", "Dixon"], ["wait", 700],
     ["expect", "Dixon: menu label, four image buttons with thumbnails, no B0 button", `(() => {
       const vis = (id) => document.getElementById(id).checkVisibility();
@@ -223,8 +231,17 @@ const PAGES = [
       return t === "2.24 4.47 520" || t; })()`],
     ["set", "field", "3.0T"], ["wait", 500],
     ["expect", "Dixon with uniform B0: the fat image is nearly empty over the frontal brain", `(() => {
-      window.__fat0 = Number(document.getElementById("dixonBar").dataset.fatFrontal);
-      return (window.__fat0 >= 0 && document.getElementById("c_b0Hz").disabled) || "value " + window.__fat0; })()`],
+      const d = document.getElementById("dixonBar").dataset, w = Number(d.waterFrontal);
+      window.__fat0 = Number(d.fatFrontal);
+      return (window.__fat0 >= 0 && w > 0 && window.__fat0 < 0.4 * w && document.getElementById("c_b0Hz").disabled) || "fat " + window.__fat0 + " water " + w; })()`],
+    ["set", "c_BW", 100], ["wait", 400],
+    ["expect", "Dixon at 100 Hz/px: the automatic echo times lie inside the sliders' range", `(() => {
+      const op = document.getElementById("c_TEop"), ip = document.getElementById("c_TEip");
+      const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, op.max].join(" ");
+      const late = Math.max(Number(document.getElementById("c_TEopV").textContent), Number(document.getElementById("c_TEipV").textContent));
+      return (late > 15 && Number(op.max) >= late && ip.max === op.max && Math.abs(Number(op.value) - Number(document.getElementById("c_TEopV").textContent)) < 0.011
+        && Math.abs(Number(ip.value) - Number(document.getElementById("c_TEipV").textContent)) < 0.011) || t; })()`],
+    ["set", "c_BW", 1230], ["wait", 400],
     ["click", "c_b0On"], ["set", "c_b0Hz", 300], ["wait", 700],
     ["expect", "Dixon with 300 Hz of B0 error: water appears in the fat image, and the B0 button shows", `(() => {
       const f = Number(document.getElementById("dixonBar").dataset.fatFrontal);
@@ -233,21 +250,32 @@ const PAGES = [
     ["expect", "the B0 map is the image shown", `document.getElementById("dixonBar").dataset.view === "b0" && document.getElementById("dix_b0").getAttribute("aria-pressed") === "true"`],
     ["click", "c_b0On"], ["wait", 400],
     ["expect", "B0 switched off while its map was shown: back to an image, B0 button hidden", `document.getElementById("dixonBar").dataset.view !== "b0" && !document.getElementById("dix_b0").checkVisibility()`],
-    ["click", "c_dixAuto"], ["set", "c_TEop", 2.24], ["set", "c_TEip", 2.24], ["wait", 500],
+    ["click", "c_dixAuto"], ["set", "c_TEop", 1.12], ["set", "c_TEip", 2.24], ["wait", 500],
+    ["expect", "hand-set to the neighbouring pair (on the slider's 0.01 ms grid): the note does not call them 'not neighbours'", `(() => {
+      const t = document.getElementById("dixNote").textContent;
+      return (!t.includes("not neighbours") && t.includes("447 Hz")) || t; })()`],
+    ["set", "c_TEop", 2.24], ["set", "c_TEip", 2.24], ["wait", 500],
     ["expect", "hand-set equal echo times: an error is shown and the images stay finite", `(() => {
       const m = document.getElementById("messages").innerText, f = Number(document.getElementById("dixonBar").dataset.fatFrontal);
       return (m.includes("Echoes too close") && Number.isFinite(f) && !document.getElementById("c_TEop").disabled) || m + " / " + f; })()`],
     ["click", "c_dixAuto"], ["set", "c_slices", 8], ["wait", 500],
     ["expect", "Dixon with 8 slices: automatic times return, no timing error", `(() => {
-      const m = document.getElementById("messages").innerText;
-      return (document.getElementById("c_TEopV").textContent === "1.12" && !m.includes("too short") && !m.includes("too close")) || m; })()`],
+      const m = document.getElementById("messages").innerText, s = document.getElementById("meters").innerText;
+      return (document.getElementById("c_TEopV").textContent === "1.12" && !m.includes("too short") && !m.includes("too close")
+        && s.includes("Slices: 8 (max ") && s.includes(" per TR) · 1 concatenation")) || m + " / " + s; })()`],
     ["set", "c_slices", 1],
     ["set", "seq", "FSE"], ["wait", 500],
-    ["expect", "back to FSE: bandwidth at most 500, no Dixon controls, explorer link and fat saturation back", `(() => {
-      const bw = Number(document.getElementById("c_BW").value);
-      return (bw <= 500 && document.getElementById("c_BW").max === "500" && !document.getElementById("c_TEop") && document.getElementById("dixonBar").hidden
-        && document.getElementById("tabBtnVoxel").hidden && document.getElementById("tabVoxel").hidden && !document.getElementById("kExplorer").hidden
-        && !!document.getElementById("c_fatSat")) || "bw " + bw; })()`],
+    ["expect", "back to FSE: the 300 Hz/px and fat saturation from before Dixon are in force again (same noise floor), no Dixon controls, explorer link back", `(() => {
+      const bw = document.getElementById("c_BW").value, noise = document.getElementById("signalNote").textContent;
+      return (bw === "300" && noise === window.__noise && document.getElementById("c_BW").max === "500" && document.getElementById("c_fatSat").checked
+        && !document.getElementById("c_TEop") && document.getElementById("dixonBar").hidden
+        && document.getElementById("tabBtnVoxel").hidden && document.getElementById("tabVoxel").hidden && !document.getElementById("kExplorer").hidden)
+        || "bw " + bw + " / " + noise + " / was " + window.__noise; })()`],
+    ["expect", "the settings changed for this check are put back", `(async () => {
+      const bw = document.getElementById("c_BW"); bw.value = window.__bw0; bw.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("c_fatSat").click();
+      await new Promise((r) => setTimeout(r, 300));
+      return bw.value === window.__bw0 && !document.getElementById("c_fatSat").checked; })()`],
     // the link to the explorer carries the stack and the resolved concatenations; the explorer opens on the middle slice
     ["set", "seq", "GRE"], ["click", "tabBtnGeometry"], ["set", "c_slices", 32], ["set", "c_TR", 500], ["set", "c_TE", 100], ["click", "tabBtnKspace"],
     ["expect", "the explorer link carries 32 slices and the concatenations", `(() => { const q = new URL(document.getElementById("kExplorer").href).searchParams;
