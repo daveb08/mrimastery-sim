@@ -254,7 +254,7 @@ export function dixonLuts(p, opts = {}) {
 
 // One complex echo: per pixel, (water + fat e^(-i 2 pi df TE)) e^(-i 2 pi dB0 TE), summed over the wrap shifts, plus
 // complex Gaussian noise of standard deviation sigma. shape: sampleB0's arrays; b0Hz: the map's peak (0 = uniform B0).
-function dixonEcho(sampled, shape, lut, TE, { shiftHz, b0Hz, sigma, seed }) {
+export function dixonEchoImage(sampled, shape, lut, TE, { shiftHz, b0Hz, sigma, seed }) {
   const { nx, ny, groups } = sampled, n = nx * ny;
   const re = new Float64Array(n), im = new Float64Array(n), w = new Float64Array(n), f = new Float64Array(n);
   const phF = -2 * Math.PI * shiftHz * TE / 1000, cF = Math.cos(phF), sF = Math.sin(phF);
@@ -285,8 +285,8 @@ function dixonEcho(sampled, shape, lut, TE, { shiftHz, b0Hz, sigma, seed }) {
 // The four Dixon images and the B0 map (Hz) of one plane. luts: dixonLuts(); t: { TEop, TEip, shiftHz, b0Hz, sigma, seed }
 // with b0Hz = 0 when B0 non-uniformity is switched off. Each echo has its own noise.
 export function renderDixon(sampled, shape, luts, t) {
-  const op = dixonEcho(sampled, shape, luts.op, t.TEop, t);
-  const ip = dixonEcho(sampled, shape, luts.ip, t.TEip, { ...t, seed: t.seed + 1 });
+  const op = dixonEchoImage(sampled, shape, luts.op, t.TEop, t);
+  const ip = dixonEchoImage(sampled, shape, luts.ip, t.TEip, { ...t, seed: t.seed + 1 });
   const out = combineTwoPoint(ip, op);
   const centre = Math.floor(shape.length / 2); // wrapShifts is symmetric: the middle entry is shift 0
   out.b0 = new Float32Array(sampled.nx * sampled.ny);

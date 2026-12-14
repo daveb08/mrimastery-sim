@@ -120,6 +120,15 @@ export function reconstruct(K, mask, nx, ny, sigma = 0, seed = 4242) {
   return out;
 }
 
+// The complex image from the filled points, without noise (the two Dixon echoes are combined as complex images).
+export function reconstructComplex(K, mask, nx, ny) {
+  const n = nx * ny, re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < n; i++) if (mask[i]) { re[i] = K.re[i]; im[i] = K.im[i]; }
+  const ur = fftshift2(re, nx, ny, true), ui = fftshift2(im, nx, ny, true);
+  fft2(ur, ui, nx, ny, true);
+  return { re: ur, im: ui };
+}
+
 export const combineMasks = (a, b) => a.map((v, i) => v & b[i]);
 export const countFilled = (mask) => mask.reduce((s, v) => s + v, 0);
 

@@ -206,3 +206,27 @@ test("coronal and sagittal views centre on the height of the phantom's data when
   const b0 = sampleB0("coronal", 0, { nx: 8, ny: 8, fovRead: 240, fovPhase: 240, center: [0, 22] });
   dixNear(b0[Math.floor(b0.length / 2)][2 * 8 + 3], b0Shape(-120 + 3.5 * 30, 0, 22 + 120 - 2.5 * 30), 1e-6);
 });
+
+test("each Dixon echo survives k-space and back, and the round-tripped pair combines to renderDixon's images", async () => {
+  const { dixonEchoImage } = await import("./image.js");
+  const { kspaceOf, reconstructComplex, reconstruct } = await import("./kspace.js");
+  const { combineTwoPoint } = await import("./dixon.js");
+  const spec = { nx: 32, ny: 32, fovRead: 240, fovPhase: 240, thicknessMm: 5 };
+  const sampled = sampleSlice(phantom, "axial", 14, spec), shape = sampleB0("axial", 14, spec);
+  const luts = dixonLuts(dixP), t = dixOpts({ b0Hz: 200 });
+  const full = new Uint8Array(32 * 32).fill(1);
+  const back = {};
+  for (const kind of ["ip", "op"]) {
+    const e = dixonEchoImage(sampled, shape, luts[kind], kind === "ip" ? t.TEip : t.TEop, t);
+    const K = kspaceOf(e.re, 32, 32, e.im), r = reconstructComplex(K, full, 32, 32);
+    for (let i = 0; i < e.re.length; i++) { dixNear(r.re[i], e.re[i], 1e-9); dixNear(r.im[i], e.im[i], 1e-9); }
+    const mag = reconstruct(K, full, 32, 32, 0);
+    for (let i = 0; i < mag.length; i += 37) dixNear(mag[i], Math.hypot(r.re[i], r.im[i]), 1e-6);
+    back[kind] = r;
+  }
+  const a = combineTwoPoint(back.ip, back.op), b = renderDixon(sampled, shape, luts, t);
+  for (const k of ["ip", "op", "water", "fat"]) for (let i = 0; i < a[k].length; i++) dixNear(a[k][i], b[k][i], 1e-6, k);
+  // nothing acquired: an all-zero image, not NaN
+  const none = reconstructComplex(kspaceOf(back.ip.re, 32, 32, back.ip.im), new Uint8Array(32 * 32), 32, 32);
+  assert.ok(none.re.every((v) => v === 0) && none.im.every((v) => v === 0));
+});
