@@ -34,7 +34,7 @@ node tools/smoke.mjs --baseline                  # run, then save the screenshot
 and matching · `phantom/` 3D head phantom and viewer: Colin27 tissue classes (default, `data/colin27/`, keep its LICENSE with it), the
 procedural phantom, optional BrainWeb · `contrast/` contrast simulator and
 multi-slice protocol page (`dixon.js` two-point Dixon timing, water/fat separation and the B0 map) · `kspace/` k-space explorer (`scan.js` shots and rows, `settings.js`, `strip.js`, `ui.js`) ·
-`shared/` stylesheet, plot helpers, FFT, `sequence.js` (event-list pulse sequences), `ktraj.js` (k-space paths),
+`shared/` stylesheet, plot helpers, FFT, `sequence.js` (event-list pulse sequences, incl. `dixonEcho`, the two-echo builder both Dixon pages take their timing limits from), `ktraj.js` (k-space paths),
 `seqdiagram.js` (to-scale diagram), `crosstalk.js`, `hint.js` (hover, focus and tap explanations) · `tools/` smoke test and
 BrainWeb preparation · `docs/` plans, specs and plans under `docs/superpowers/`.
 

@@ -122,9 +122,13 @@ artifacts).
 - **Dixon water–fat imaging, then IDEAL (multi-echo)** — added 2026-11-29. Next in the order (owner, 2026-12-13). Stage 1
   (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is built on
   branch `dixon` and merged 2026-12-13: `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`.
-  To settle before the explorer stage: the Dixon timing rule (first echo at 0.7 ms + 500/BW) is shorter than the to-scale
-  builder in `shared/sequence.js` allows (2.24 ms at the 3 T default), and 2000 Hz/px exceeds its 40 mT/m gradient limit;
-  the contrast page does not show the builder's errors, the explorer will. Then the k-space explorer, the liver phantom, and IDEAL.
+  Stage 2 (the k-space explorer plays the two echoes: two k-spaces, one image with In-phase / Opposed-phase / Water / Fat
+  buttons, B0 non-uniformity, 3 T only) is built on branch `dixon-explorer`, not merged:
+  `docs/superpowers/specs/2026-12-13-dixon-explorer-design.md`. With it, both pages take the echo times from the to-scale
+  two-echo builder (`dixonEcho` in `shared/sequence.js`, 1 ms excitation pulse): at 3 T the default pair is in-phase
+  2.24 ms then opposed-phase 3.36 ms at about 1400 Hz/px, and the contrast page shows the builder's gradient-limit errors.
+  Later refinement: the chemical-shift displacement of fat along the read-out direction (opposite in the two echoes,
+  because the read-out gradient is reversed) is left out. Then the liver phantom, and IDEAL.
   The owner wants these as pulse sequences, in this order:
   1. **Basic (two-point) Dixon:** an in-phase and an opposed-phase echo. Water and fat precess at slightly different
      frequencies (about 3.5 ppm apart: roughly 220 Hz at 1.5 T, 440 Hz at 3 T), so at some TEs they add and at others they
