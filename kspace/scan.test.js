@@ -229,3 +229,29 @@ test("sliceResidual names the tissue the TI nulls: fat at a short TI; a TI below
   const r = sliceResidual({ ...p, TR: 9000, TI: short.first.info.ti[0] }, stackCrossTalk("FSE", IRP({ TI: 1 }), TISSUE_T1()).slices[2]);
   assert.ok(Number.isFinite(r.value) && Number.isFinite(r.alone));
 });
+
+test("Dixon: every TR reads its row twice, once per echo, and each echo fills every cell once over the scan", () => {
+  const s0 = initialState("?seq=DIXON&matrix=32"), P = explorerParams(s0), scan = buildShots("DIXON", P);
+  assert.deepEqual(scan.first.errors, []);
+  assert.equal(scan.shots.length, 32);
+  assert.equal(trReadout("DIXON", scan.shots[16].rows, 16, 32, 32), "TR 17 of 32 · line 16 (centre)");
+  for (const echo of [0, 1]) {
+    const seen = new Uint8Array(32 * 32);
+    for (const shot of scan.shots) {
+      const mine = shot.samples.filter((p) => p.echo === echo);
+      assert.equal(mine.length, 32);
+      assert.ok(mine.every((p) => p.row === shot.rows[0]));
+      assert.equal(echo === 0 ? mine[0].col < mine[31].col : mine[0].col > mine[31].col, true, "echo 2 is read right to left");
+      for (const p of mine) seen[p.row * 32 + p.col]++;
+    }
+    assert.ok(seen.every((v) => v === 1), `echo ${echo}`);
+  }
+  // three slices: the same samples in each slice's block, echo tags kept
+  const multi = buildShots("DIXON", { ...P, slices: 3 }, 1), full = multi.full(0);
+  assert.equal(full.samples.length, 3 * 64);
+  assert.equal(full.samples.filter((p) => p.slice === 1 && p.echo === 1).length, 32);
+  const dt = multi.offset(1), one = multi.shots[0].samples;
+  const mine = full.samples.filter((p) => p.slice === 1);
+  mine.forEach((p, i) => { assert.ok(Math.abs(p.t - one[i].t - dt) < 1e-9); assert.equal(p.echo, one[i].echo); });
+  assert.ok(stackCrossTalk("DIXON", { ...P, slices: 3 }, TISSUE_T1()).slices.length === 3);
+});

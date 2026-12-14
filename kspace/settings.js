@@ -2,9 +2,11 @@
 // contrast simulator's parameters into explorer settings (used by its "Open in k-space explorer" button), and the
 // explorer's settings into builder parameters.
 import { DEFAULTS, DEFAULT_LIMITS } from "../shared/sequence.js";
+import { dixonAutoTimes, dixonDefaultBW } from "../contrast/dixon.js";
 
 export const EPI_MIN_TIMING_BW = 1500; // Hz/px: EPI reads each line in well under a millisecond
-export const SEQS = ["SE", "GRE", "FSE", "EPI"];
+export const SEQS = ["SE", "GRE", "FSE", "EPI", "DIXON"];
+export const DIXON_FIELD = "3.0T"; // the explorer's tissue values are for 3 T, so its fat-water timing is too
 export const MATRICES = [32, 64, 128, 256];
 export const INVERSIONS = ["none", "IR", "DIR"];
 export const INVERSION_SEQS = ["SE", "FSE"]; // spin-echo readouts, as in FLAIR, STIR and DIR
@@ -13,16 +15,18 @@ export const RANGES = {
   TE: [1, 200], TR: [10, 12000], flip: [5, 90], ETL: [2, 32], fov: [120, 400], bw: [50, 3000], sliceMm: [1, 10],
   TI: [20, 4000], TI1: [300, 5000], TI2: [20, 2500], slices: [1, 32], gapPct: [0, 100],
   invThick: [1, 3], // inversion thickness in slice thicknesses (one inversion with several slices)
+  TEop: [0.5, 60], TEip: [0.5, 60], b0Hz: [0, 600], // two-point Dixon: echo times set by hand, peak of the B0 map
 };
 const KEYS = {
   seq: "seq", TE: "te", TR: "tr", flip: "flip", ETL: "etl", inversion: "inv", TI: "ti", TI1: "ti1", TI2: "ti2", invThick: "invt",
   ny: "matrix", fov: "fov", bw: "bw", sliceMm: "slice", gMax: "gmax", slew: "slew", from: "from",
   slices: "slices", gapPct: "gap", sliceOrder: "order", conc: "conc", sel: "sel", phantom: "phantom",
+  dixAuto: "auto", TEop: "teop", TEip: "teip", b0Hz: "b0", // Dixon: auto=0 and the two times only when set by hand; b0 only when on
   field: "field", // only what the contrast simulator was set to, for a note: the explorer's tissue values are for 3 T
 };
 // Colin27 is the default and is left out of the address; the other two are named in it.
 export const PHANTOMS = ["colin27", "generated", "brainweb"];
-const NUMERIC = ["TE", "TR", "flip", "ETL", "TI", "TI1", "TI2", "fov", "bw", "sliceMm", "slices", "gapPct", "invThick"];
+const NUMERIC = ["TE", "TR", "flip", "ETL", "TI", "TI1", "TI2", "fov", "bw", "sliceMm", "slices", "gapPct", "invThick", "TEop", "TEip", "b0Hz"];
 export const INV_THICK_DEFAULT = 2; // a Siemens-like default for head FLAIR, which the explorer's inversion defaults are
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
@@ -41,6 +45,8 @@ export function fromQuery(search) {
     if (q.has(KEYS[key]) && Number.isFinite(v)) out[key] = clamp(v, RANGES[key]);
   }
   if (out.invThick !== undefined) out.invThick = Math.round(out.invThick * 4) / 4;
+  if (q.get(KEYS.dixAuto) === "0") out.dixAuto = false;
+  if (out.b0Hz !== undefined) { out.b0Hz = Math.round(out.b0Hz / 10) * 10; out.b0On = out.b0Hz > 0; if (!out.b0On) delete out.b0Hz; }
   if (ORDERS.includes(q.get(KEYS.sliceOrder))) out.sliceOrder = q.get(KEYS.sliceOrder);
   // concatenations: "auto", or any whole number of passes from 1 (a linked protocol may need more than the control's 4)
   const conc = q.get(KEYS.conc);
@@ -64,7 +70,11 @@ export function applies(key, s) {
   if (key === "gapPct" || key === "sliceOrder" || key === "sel" || key === "conc") return multi;
   if (key === "invThick") return multi && inv === "IR";
   if (multi && (key === "TI1" || key === "TI2")) return false; // double inversion with several slices is not modelled yet
-  if (key === "flip") return s.seq === "GRE";
+  if (key === "dixAuto" || key === "b0On") return s.seq === "DIXON";
+  if (key === "TEop" || key === "TEip") return s.seq === "DIXON" && s.dixAuto === false;
+  if (key === "b0Hz") return s.seq === "DIXON" && !!s.b0On;
+  if (key === "TE") return s.seq !== "DIXON"; // Dixon has its two echo times instead
+  if (key === "flip") return s.seq === "GRE" || s.seq === "DIXON";
   if (key === "ETL") return s.seq === "FSE";
   if (key === "inversion") return inv !== "none";
   if (key === "TI") return inv === "IR";
@@ -76,6 +86,7 @@ export function toQuery(s) {
   const q = new URLSearchParams();
   for (const [key, name] of Object.entries(KEYS)) {
     if (s[key] === undefined || s[key] === null || !applies(key, s)) continue;
+    if (key === "dixAuto") { if (s.dixAuto === false) q.set(name, "0"); continue; } // automatic is the default
     q.set(name, String(s[key]));
   }
   return q.toString();
@@ -92,6 +103,7 @@ const FROM_CONTRAST = {
   bSSFP: { seq: "GRE", note: "Balanced SSFP is not modelled here yet; this is a spoiled gradient echo with the same timing." },
   MPRAGE: { seq: "GRE", note: "The MPRAGE inversion and 3D encoding are not modelled here yet; this is one gradient-echo readout." },
   DWI: { seq: "EPI", note: "The diffusion gradients are not modelled here yet; this is the EPI readout." },
+  Dixon: { seq: "DIXON" },
 };
 export const contrastNote = (from) => FROM_CONTRAST[from]?.note ?? "";
 
@@ -110,7 +122,13 @@ export function fromContrast(p, timing) {
   out.nx = out.ny;
   if (p.phantom === "brainweb" || p.phantom === "generated") out.phantom = p.phantom;
   if (p.field && p.field !== "3.0T") out.field = p.field;
-  if (seq === "GRE") out.flip = clamp(p.FA ?? 30, RANGES.flip);
+  if (seq === "GRE" || seq === "DIXON") out.flip = clamp(p.FA ?? 30, RANGES.flip);
+  if (seq === "DIXON") {
+    if (p.dixAuto === false) Object.assign(out, { dixAuto: false, TEop: clamp(p.TEop, RANGES.TEop), TEip: clamp(p.TEip, RANGES.TEip) });
+    // from another field strength the automatic times are the explorer's own (3 T), so its own bandwidth goes with them
+    else if (p.field && p.field !== DIXON_FIELD) out.bw = dixonBw({ ...out, gMax: DEFAULT_LIMITS.gMax, slew: DEFAULT_LIMITS.slew });
+    if (p.b0On && p.b0Hz > 0) Object.assign(out, { b0On: true, b0Hz: clamp(Math.round(p.b0Hz / 10) * 10, RANGES.b0Hz) });
+  }
   if (seq === "FSE") out.ETL = clamp(p.ETL ?? 8, RANGES.ETL);
   if (seq === "EPI") out.bw = Math.max(out.bw, EPI_MIN_TIMING_BW);
   if (map.inversion === "IR") Object.assign(out, { inversion: "IR", TI: clamp(p.TI, RANGES.TI) });
@@ -135,7 +153,17 @@ export const SEQ_DEFAULTS = {
   GRE: { TE: 5, TR: 50, flip: 30, nx: 128, ny: 128 },
   FSE: { TE: 80, TR: 3000, ETL: 8, nx: 128, ny: 128 },
   EPI: { TE: 40, TR: 3000, bw: 1500, nx: 64, ny: 64 },
+  DIXON: { TR: 200, flip: 40, nx: 128, ny: 128, dixAuto: true, b0On: false, b0Hz: 150 }, // the bandwidth follows the gradients (dixonBw)
 };
+
+// ---- two-point Dixon: what sets its gradients, its default bandwidth and its echo times ----
+export const dixonGeometry = (s) => ({ BW: s.bw, freqMatrix: s.ny, phaseMatrix: s.ny, fovRead: s.fov, fovPhase: s.fov, sliceMm: s.sliceMm,
+  limits: { gMax: +s.gMax, slew: +s.slew } });
+// The lowest bandwidth that gives the earliest, closest echo pair with these settings (contrast/dixon.js), within the slider's range.
+export const dixonBw = (s) => clamp(dixonDefaultBW(DIXON_FIELD, dixonGeometry(s)), RANGES.bw);
+// { TEop, TEip } in ms: automatic, or as set by hand.
+export const dixonTimes = (s) => (s.dixAuto === false && Number.isFinite(s.TEop) && Number.isFinite(s.TEip)
+  ? { TEop: s.TEop, TEip: s.TEip } : dixonAutoTimes(DIXON_FIELD, dixonGeometry(s)));
 
 // The explorer's settings on opening, from its address (search: location.search).
 export function initialState(search) {
@@ -146,6 +174,10 @@ export function initialState(search) {
   if (state.slices !== undefined) state.slices = Math.round(state.slices);
   if (state.gapPct !== undefined) state.gapPct = Math.round(state.gapPct / 10) * 10;
   state.invThick = q.invThick ?? INV_THICK_DEFAULT; // not the builder's single-slice default of 1
+  if (state.seq === "DIXON") {
+    if (q.bw === undefined) state.bw = dixonBw(state);
+    Object.assign(state, { b0Hz: SEQ_DEFAULTS.DIXON.b0Hz, ...dixonTimes(state), ...(q.b0Hz !== undefined ? { b0Hz: q.b0Hz } : {}) }); // the sliders' starting values
+  }
   return state;
 }
 
@@ -158,6 +190,11 @@ const inversionOf = (s) => {
 // Concatenations 1 keeps one pass and raises TR to fit; Auto or 2 and more make more passes when the slices do not fit.
 export function explorerParams(s) {
   const conc = s.conc ?? "auto";
+  const t = s.seq === "DIXON" ? dixonTimes(s) : null;
+  const dixon = t ? { TE: Math.min(t.TEop, t.TEip), TE2: Math.max(t.TEop, t.TEip), dixon: t } : {};
+  return { ...explorerBase(s, conc), ...dixon };
+}
+function explorerBase(s, conc) {
   return { ...s, slices: s.slices ?? 1, gapPct: s.gapPct ?? 20, sliceOrder: s.sliceOrder ?? "interleaved",
     concatenations: conc, overflow: conc === 1 ? "tr" : "passes",
     inversion: inversionOf(s), invThick: (s.slices ?? 1) > 1 ? s.invThick ?? INV_THICK_DEFAULT : 1, nx: s.ny, fovRead: s.fov, fovPhase: s.fov, limits: { gMax: +s.gMax, slew: +s.slew } };

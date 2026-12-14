@@ -189,3 +189,67 @@ test("a contrast protocol at another field strength says so in the link (the exp
   assert.equal(fromContrast(defaultParams("STIR", "3.0T")).field, undefined);
   assert.equal(fromQuery("field=<b>").field, undefined);
 });
+
+// ---- two-point Dixon ----
+test("Dixon settings round-trip through the address; automatic echo times and B0 off are left out of it", async () => {
+  const s = initialState("?seq=DIXON");
+  assert.equal(s.seq, "DIXON"); assert.equal(s.dixAuto, true); assert.equal(s.b0On, false); assert.equal(s.flip, 40); assert.equal(s.TR, 200);
+  const q = new URLSearchParams(toQuery(s));
+  assert.equal(q.get("seq"), "DIXON"); assert.equal(q.get("flip"), "40");
+  for (const k of ["te", "teop", "teip", "auto", "b0", "etl", "inv"]) assert.equal(q.has(k), false, k);
+  const hand = { ...s, dixAuto: false, TEop: 3.4, TEip: 2.3, b0On: true, b0Hz: 250 };
+  const back = initialState(`?${toQuery(hand)}`);
+  assert.equal(back.dixAuto, false); assert.equal(back.TEop, 3.4); assert.equal(back.TEip, 2.3); assert.equal(back.b0On, true); assert.equal(back.b0Hz, 250);
+  assert.equal(initialState("?seq=DIXON&b0=9999").b0Hz, 600);
+  assert.equal(initialState("?seq=DIXON&b0=0").b0On, false);
+  // another sequence never carries Dixon's keys
+  assert.equal(new URLSearchParams(toQuery({ ...hand, seq: "GRE" })).has("teop"), false);
+  assert.equal(new URLSearchParams(toQuery({ ...hand, seq: "GRE" })).has("b0"), false);
+});
+
+test("Dixon in the explorer: the default bandwidth and automatic echo times are those of 3 T on its own gradients", async () => {
+  const { dixonDefaultBW, dixonAutoTimes, dixonLimits } = await import("../contrast/dixon.js");
+  const { dixonGeometry, dixonBw } = await import("./settings.js");
+  const s = initialState("?seq=DIXON");
+  const g = dixonGeometry(s);
+  assert.deepEqual(g, { BW: s.bw, freqMatrix: 128, phaseMatrix: 128, fovRead: 240, fovPhase: 240, sliceMm: 5, limits: { gMax: 40, slew: 150 } });
+  assert.equal(s.bw, dixonDefaultBW("3.0T", g)); assert.equal(dixonBw(s), s.bw);
+  const P = explorerParams(s), t = dixonAutoTimes("3.0T", g);
+  assert.deepEqual(P.dixon, t);
+  assert.equal(P.TE, Math.min(t.TEop, t.TEip)); assert.equal(P.TE2, Math.max(t.TEop, t.TEip));
+  assert.ok(Math.abs(P.TE - 2.2368) < 1e-3 && Math.abs(P.TE2 - 3.3553) < 1e-3, `${P.TE} ${P.TE2}`);
+  assert.equal(initialState("?seq=DIXON&bw=600").bw, 600); // a bandwidth in the address is kept
+  // weaker gradients: the pair moves later, and still respects the limits
+  const weak = { ...s, gMax: 20, slew: 70 }, Pw = explorerParams(weak), lim = dixonLimits(dixonGeometry(weak));
+  assert.ok(Pw.TE >= lim.minTE - 1e-9 && Pw.TE2 - Pw.TE >= lim.minSpacing - 1e-9 && Pw.TE2 > P.TE2);
+  // set by hand, in-phase later than opposed-phase or the reverse: TE is always the earlier one
+  const a = explorerParams({ ...s, dixAuto: false, TEop: 2.3, TEip: 4.5 }), b = explorerParams({ ...s, dixAuto: false, TEop: 4.5, TEip: 2.3 });
+  assert.deepEqual([a.TE, a.TE2, b.TE, b.TE2], [2.3, 4.5, 2.3, 4.5]);
+  assert.deepEqual(b.dixon, { TEop: 4.5, TEip: 2.3 });
+  assert.equal(explorerParams({ ...s, seq: "GRE" }).TE2, undefined);
+  assert.equal(explorerParams({ ...s, inversion: "IR" }).inversion, "none");
+});
+
+test("the contrast simulator's Dixon opens as Dixon, with hand-set echo times and B0 when they are in use", async () => {
+  const { dixonDefaultBW } = await import("../contrast/dixon.js");
+  const { applyDixon } = await import("../contrast/physics.js");
+  // as the contrast page does it: the head-sized FOV, then the bandwidth and echo times that follow from it
+  const dix = (field) => { const q = { ...PROTOCOL_DEFAULTS, ...defaultParams("Dixon", field), fovRead: 280, fovPhase: 280 }; q.BW = dixonDefaultBW(field, q); return applyDixon(q); };
+  const p = dix("3.0T");
+  const a = fromContrast(p, protocolTiming(p));
+  assert.equal(a.seq, "DIXON"); assert.equal(a.from, "Dixon"); assert.equal(a.flip, 40); assert.equal(a.bw, p.BW); assert.equal(a.ny, 256);
+  assert.equal(a.dixAuto, undefined); assert.equal(a.b0On, undefined); assert.equal(a.field, undefined);
+  assert.equal(contrastNote("Dixon"), "");
+  const s = initialState(new URL(explorerUrl("http://x/kspace/", p, protocolTiming(p))).search), P = explorerParams(s);
+  assert.ok(Math.abs(P.dixon.TEop - p.TEop) < 1e-9 && Math.abs(P.dixon.TEip - p.TEip) < 1e-9, "the same echo times on both pages");
+  const hand = { ...p, dixAuto: false, TEop: 4.47, TEip: 2.24, b0On: true, b0Hz: 300, slices: 6 };
+  const b = fromContrast(hand, protocolTiming(hand));
+  assert.equal(b.dixAuto, false); assert.equal(b.TEop, 4.47); assert.equal(b.TEip, 2.24); assert.equal(b.b0On, true); assert.equal(b.b0Hz, 300);
+  assert.equal(b.slices, 6);
+  // from another field: the explorer is 3 T, so automatic times and the bandwidth are its own
+  const low = dix("1.5T");
+  const c = fromContrast(low, protocolTiming(low));
+  assert.equal(c.field, "1.5T"); assert.notEqual(c.bw, low.BW);
+  const sc = initialState(`?${toQuery(c)}`);
+  assert.ok(Math.abs(explorerParams(sc).TE - 2.2368) < 1e-3);
+});
