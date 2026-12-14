@@ -489,6 +489,13 @@ const PAGES = [
     ["url", "?seq=DIXON&slices=8&conc=2&sel=5"], ["click", "fillAll"], ["wait", 1500],
     ["expect", "Dixon, 8 slices in 2 passes, slice 6 chosen: both k-spaces fill and the strip has 8 thumbnails", `(() => { const lit = (id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); };
       const v = [lit("kCanvas"), lit("kCanvas2"), lit("rCanvas")]; return (v.every((x) => x > 0.02) && document.querySelectorAll("#strip canvas").length === 8) || v.join(" "); })()`],
+    ["url", "?seq=DIXON&slices=2&sel=1"], ["wait", 1500],
+    ["set", "time", 999], ["wait", 300],
+    ["expect", "Dixon, 2 slices, end of the TR: the path after the second echo (down the left edge) is drawn only in the second k-space, for both slices", `(() => {
+      const blue = (id) => { const c = document.getElementById(id), S = c.width, x0 = Math.round(0.02 * S), y0 = Math.round(0.3 * S);
+        const d = c.getContext("2d").getImageData(x0, y0, Math.round(0.035 * S), Math.round(0.15 * S)).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i + 2] > d[i] + 40) n++; return n; };
+      const v = [blue("kCanvas"), blue("kCanvas2")]; return (v[0] === 0 && v[1] > 0) || v.join(" "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {

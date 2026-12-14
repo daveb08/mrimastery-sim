@@ -357,8 +357,8 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   ctx.beginPath(); ctx.arc(dx, dy, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
 }
 
-// Dixon: the first k-space shows the path up to the moment between the selected slice's two sampling windows, the
-// second from then until the next excitation. Also names the two pictures.
+// Dixon: after each excitation (every slice of the TR), the first k-space shows the path up to the moment between that
+// slice's two sampling windows, the second from then until the next excitation. Also names the two pictures.
 function drawKspaces() {
   const dix = !!scan.KE;
   $("kpanels").classList.toggle("dixon", dix);
@@ -368,10 +368,14 @@ function drawKspaces() {
   $("kTitle").textContent = `${name(0)} (read →)`;
   $("kTitle2").textContent = `${name(1)} (read ←)`;
   const ev = shotNow().seq.events;
-  const adcs = ev.filter((e) => e.kind === "adc" && (e.slice ?? state.sel) === state.sel).sort((a, b) => a.tc - b.tc);
-  const split = (adcs[0].tc + adcs[1].tc) / 2;
-  const next = ev.find((e) => e.kind === "rf" && e.role === "excite" && e.center > split)?.center ?? Infinity;
-  const second = (t) => t >= split && t < next;
+  const adcs = ev.filter((e) => e.kind === "adc").sort((a, b) => a.tc - b.tc);
+  const excites = ev.filter((e) => e.kind === "rf" && e.role === "excite").map((e) => e.center).sort((a, b) => a - b);
+  const spans = []; // [from, to): the second echo's part of the path, one per slice excited in this TR
+  for (let i = 1; i < adcs.length; i++) if (adcs[i].echo === 1 && adcs[i - 1].echo !== 1) {
+    const from = (adcs[i - 1].tc + adcs[i].tc) / 2;
+    spans.push([from, excites.find((t) => t > from) ?? Infinity]);
+  }
+  const second = (t) => spans.some(([a, b]) => t >= a && t < b);
   drawKspace($("kCanvas"), scan.KE[0], mask(0), (t) => !second(t));
   drawKspace($("kCanvas2"), scan.KE[1], mask(1), second);
 }
