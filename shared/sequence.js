@@ -144,6 +144,38 @@ export function gradientEcho(P0, row) {
   return finish(events, TE, TR, errors, { ...ro, minTE, rows: [row] });
 }
 
+// ---- two-point Dixon: a gradient echo that reads two echoes after one excitation ----
+// The second read-out lobe has the opposite sign, so its echo is read backwards through k-space on the same row.
+// P.TE is the first echo and P.TE2 the second (without one, as soon after the first as the gradients allow). A fast
+// gradient echo uses a short excitation pulse: DIXON_RF_MS, whatever P.rfExcite says.
+export const DIXON_RF_MS = 1;
+export function dixonEcho(P0, row) {
+  const P = { ...DEFAULTS, ...P0, rfExcite: DIXON_RF_MS }, lim = P.limits, errors = [];
+  const ro = readoutGeometry(P, errors);
+  const ex = excitation(P, 0, P.flip, errors);
+  const ky = (row - P.ny / 2) * ro.dky;
+  const peShape = shortestTrap("y", 0, (P.ny / 2) * ro.dky / GAMMA_BAR, lim, "phase encode");
+  const pre = shortestTrap("x", ex.end, -ro.halfArea, lim, "readout prephaser");
+  const pe = scaledTrap(peShape, ex.end, ky / GAMMA_BAR);
+  const minTE = Math.max(gradEnd(pre), gradEnd(pe), ex.rephEnd) - ex.center + ro.half;
+  const minSpacing = ro.flat + 2 * ro.rise; // one lobe ramps down as the next ramps up, through zero
+  let TE = P.TE;
+  if (TE < minTE - 1e-9) { errors.push(`TE too short: the minimum TE is ${minTE.toFixed(2)} ms`); TE = minTE; }
+  let TE2 = P0.TE2 ?? TE + minSpacing;
+  if (TE2 - TE < minSpacing - 1e-9) { errors.push(`Echoes too close: the minimum echo spacing is ${minSpacing.toFixed(2)} ms`); TE2 = TE + minSpacing; }
+  const t1 = ex.center + TE, t2 = ex.center + TE2;
+  const read1 = trap("x", t1 - ro.half, ro.gRead, ro.flat, lim, "readout");
+  const read2 = trap("x", t2 - ro.half, -ro.gRead, ro.flat, lim, "readout");
+  const rew = scaledTrap(peShape, gradEnd(read2), -ky / GAMMA_BAR, "phase rewinder");
+  const spoil = shortestTrap("z", gradEnd(read2), 4 / (GAMMA_BAR * P.sliceMm), lim, "spoiler");
+  const end = Math.max(gradEnd(rew), gradEnd(spoil));
+  let TR = P.TR;
+  if (TR < end) { errors.push(`TR too short: the minimum TR is ${end.toFixed(1)} ms`); TR = end; }
+  const events = [...ex.events, pre, pe, read1, read2, rew, spoil,
+    { kind: "adc", tc: t1, n: P.nx, dwell: ro.dwell, dir: 1, row, echo: 0 }, { kind: "adc", tc: t2, n: P.nx, dwell: ro.dwell, dir: -1, row, echo: 1 }];
+  return finish(events, TE, TR, errors, { ...ro, minTE, minSpacing, echoes: [TE, TE2], rows: [row] });
+}
+
 // ---- fast spin echo: one echo train per TR; rows[m] is the k-space row of echo m ----
 // The echo spacing is the shortest the hardware allows; echoes sit at ESP, 2 ESP, ... after the 90.
 export function fastSpinEcho(P0, rows) {
@@ -293,7 +325,7 @@ function packSlices(P, N, slotMs, maxSlices = Math.max(1, Math.floor(P.TR / slot
   return { slotMs, maxSlices, concatenations: C, passes: concatenationSlices(N, C), scanFactor: C, messages };
 }
 
-const RAW_BUILDERS = { SE: spinEcho, GRE: gradientEcho, FSE: fastSpinEcho, EPI: epi };
+const RAW_BUILDERS = { SE: spinEcho, GRE: gradientEcho, FSE: fastSpinEcho, EPI: epi, DIXON: dixonEcho };
 // Slice timing for the sequence named by P.seq (SE, GRE, FSE or EPI) or for an explicit `build`. Never inversion recovery
 // (that is irSliceTiming).
 export function sliceTiming(P0, rows, build) {
@@ -430,4 +462,4 @@ function multiSliceIR(build, P0, P, N, rows) {
 }
 
 const wrap = (b) => multiSlice(withInversion(b));
-export const BUILDERS = { SE: wrap(spinEcho), GRE: wrap(gradientEcho), FSE: wrap(fastSpinEcho), EPI: wrap(epi) };
+export const BUILDERS = { SE: wrap(spinEcho), GRE: wrap(gradientEcho), FSE: wrap(fastSpinEcho), EPI: wrap(epi), DIXON: multiSlice(dixonEcho) };
