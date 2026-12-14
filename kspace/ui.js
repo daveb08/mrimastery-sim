@@ -13,7 +13,7 @@ import { createPhantom } from "../phantom/phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
 import { buildShots, stackCrossTalk, trReadout } from "./scan.js";
 import { toQuery, contrastNote, applies, clampSel, initialState, explorerParams, SEQ_DEFAULTS, RANGES, INVERSION_SEQS,
-  dixonBw, dixonTimes, dixonGeometry, DIXON_FIELD } from "./settings.js";
+  dixonBw, dixonTimes, dixonHandTimes, dixonGeometry, DIXON_FIELD } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -253,7 +253,7 @@ function syncControls() {
 function set(key, value, rebuildControls = true) {
   if (key === "seq") state = { ...state, ...DEFAULTS, ...SEQ_DEFAULTS[value], seq: value, invThick: state.invThick, slices: state.slices, gapPct: state.gapPct, sliceOrder: state.sliceOrder, conc: state.conc, sel: state.sel, fov: state.fov, gMax: state.gMax, slew: state.slew, from: undefined };
   else if (key === "dixAuto") { // times set by hand start from the automatic ones, on the sliders' 0.01 ms grid
-    if (!value) { const t = dixonTimes({ ...state, dixAuto: true }); state.TEop = Math.round(t.TEop * 100) / 100; state.TEip = Math.round(t.TEip * 100) / 100; }
+    if (!value) Object.assign(state, dixonHandTimes(state));
     state.dixAuto = !!value;
   }
   else if (key === "matrix") state.nx = state.ny = Number(value);

@@ -125,8 +125,10 @@ export function fromContrast(p, timing) {
   if (seq === "GRE" || seq === "DIXON") out.flip = clamp(p.FA ?? 30, RANGES.flip);
   if (seq === "DIXON") {
     if (p.dixAuto === false) Object.assign(out, { dixAuto: false, TEop: clamp(p.TEop, RANGES.TEop), TEip: clamp(p.TEip, RANGES.TEip) });
-    // from another field strength the automatic times are the explorer's own (3 T), so its own bandwidth goes with them
-    else if (p.field && p.field !== DIXON_FIELD) out.bw = dixonBw({ ...out, gMax: DEFAULT_LIMITS.gMax, slew: DEFAULT_LIMITS.slew });
+    // from another field strength, or a matrix or field of view the explorer cannot hold (it is square, on four matrix
+    // sizes), the automatic times are the explorer's own, so its own bandwidth goes with them
+    else if ((p.field && p.field !== DIXON_FIELD) || out.ny !== (p.freqMatrix ?? p.phaseMatrix) || out.ny !== p.phaseMatrix
+      || out.fov !== p.fovRead || (p.fovPhase ?? p.fovRead) !== p.fovRead) out.bw = dixonBw({ ...out, gMax: DEFAULT_LIMITS.gMax, slew: DEFAULT_LIMITS.slew });
     if (p.b0On && p.b0Hz > 0) Object.assign(out, { b0On: true, b0Hz: clamp(Math.round(p.b0Hz / 10) * 10, RANGES.b0Hz) });
   }
   if (seq === "FSE") out.ETL = clamp(p.ETL ?? 8, RANGES.ETL);
@@ -162,6 +164,15 @@ export const dixonGeometry = (s) => ({ BW: s.bw, freqMatrix: s.ny, phaseMatrix: 
 // The lowest bandwidth that gives the earliest, closest echo pair with these settings (contrast/dixon.js), within the slider's range.
 export const dixonBw = (s) => clamp(dixonDefaultBW(DIXON_FIELD, dixonGeometry(s)), RANGES.bw);
 // { TEop, TEip } in ms: automatic, or as set by hand.
+// The automatic echo times moved onto the sliders' 0.01 ms grid, for taking them over by hand: both are rounded up, the
+// later one from the earlier one's rounded value, so neither the first echo nor the spacing drops below what the gradients allow.
+export function dixonHandTimes(s) {
+  const t = dixonAutoTimes(DIXON_FIELD, dixonGeometry(s)), up = (v) => Math.ceil(v * 100 - 1e-6) / 100;
+  const [first, second] = t.TEop < t.TEip ? ["TEop", "TEip"] : ["TEip", "TEop"];
+  const a = up(t[first]);
+  return { [first]: a, [second]: up(a + t[second] - t[first]) };
+}
+
 export const dixonTimes = (s) => (s.dixAuto === false && Number.isFinite(s.TEop) && Number.isFinite(s.TEip)
   ? { TEop: s.TEop, TEip: s.TEip } : dixonAutoTimes(DIXON_FIELD, dixonGeometry(s)));
 

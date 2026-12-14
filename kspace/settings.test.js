@@ -253,3 +253,26 @@ test("the contrast simulator's Dixon opens as Dixon, with hand-set echo times an
   const sc = initialState(`?${toQuery(c)}`);
   assert.ok(Math.abs(explorerParams(sc).TE - 2.2368) < 1e-3);
 });
+
+test("the contrast simulator's Dixon at a matrix the explorer cannot hold still opens the same echo times", async () => {
+  const { dixonDefaultBW } = await import("../contrast/dixon.js");
+  const { applyDixon } = await import("../contrast/physics.js");
+  for (const [f, ph] of [[192, 192], [64, 128]]) {
+    const q = { ...PROTOCOL_DEFAULTS, ...defaultParams("Dixon", "3.0T"), fovRead: 280, fovPhase: 280, freqMatrix: f, phaseMatrix: ph };
+    q.BW = dixonDefaultBW("3.0T", q);
+    const p = applyDixon(q);
+    const s = initialState(new URL(explorerUrl("http://x/kspace/", p, protocolTiming(p))).search), P = explorerParams(s);
+    assert.ok(Math.abs(P.dixon.TEop - p.TEop) < 1e-9 && Math.abs(P.dixon.TEip - p.TEip) < 1e-9, `${f} x ${ph}: ${P.dixon.TEip} / ${P.dixon.TEop} against ${p.TEip} / ${p.TEop}`);
+  }
+});
+
+test("echo times taken over by hand sit on the 0.01 ms grid without breaking the gradients' limits", async () => {
+  const { dixonHandTimes, dixonGeometry } = await import("./settings.js");
+  const { dixonLimits } = await import("../contrast/dixon.js");
+  for (const q of ["?seq=DIXON", "?seq=DIXON&slice=2&slices=4", "?seq=DIXON&gmax=20&slew=70", "?seq=DIXON&matrix=256&fov=200"]) {
+    const s = initialState(q), t = dixonHandTimes(s), lim = dixonLimits(dixonGeometry(s));
+    const a = Math.min(t.TEop, t.TEip), b = Math.max(t.TEop, t.TEip);
+    for (const v of [a, b]) assert.ok(Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, `${q}: ${v} on the grid`);
+    assert.ok(a >= lim.minTE - 1e-9 && b - a >= lim.minSpacing - 1e-9, `${q}: ${a} / ${b} within ${lim.minTE} and ${lim.minSpacing}`);
+  }
+});
