@@ -65,7 +65,19 @@
   #passNote { font-size: .9rem; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   #strip figcaption { font-size: .72rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   #strip figcaption .pass-state { display: block; }
-  @media (max-width: 800px) { .kpanels { grid-template-columns: 1fr; } }
+  .kpanels.dixon { grid-template-columns: 1fr 1fr 1fr; }
+  .kpanels > div[hidden] { display: none; }
+  .dixbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
+  .dixbar[hidden], .dixbtn[hidden] { display: none; }
+  .dixbtn { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 76px; padding: 4px; background: var(--panel);
+    color: var(--muted); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .78rem; cursor: pointer; }
+  .kpanels .dixbtn canvas { display: block; width: 100%; aspect-ratio: 1; background: #000; border-radius: 3px; image-rendering: auto; margin: 0; }
+  .dixbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+  .dixbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #controls .check { display: flex; align-items: center; gap: 6px; }
+  #controls .check input { width: auto; margin: 0; }
+  #controls .check label { margin: 0; color: var(--text); }
+  @media (max-width: 800px) { .kpanels, .kpanels.dixon { grid-template-columns: 1fr; } }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="../shared/text-size.js"></script>
@@ -165,9 +177,19 @@
           <option value="generated" selected>Generated</option>
           <option value="brainweb" hidden disabled>BrainWeb</option>
         </select></div>
-      <div class="kpanels">
-        <div><h2>K-space: the path so far and the samples taken<span class="slice-of"></span></h2><canvas id="kCanvas" width="560" height="560"></canvas></div>
-        <div><h2>Image from the samples taken so far<span class="slice-of"></span></h2><canvas id="rCanvas" width="1" height="1"></canvas>
+      <div class="kpanels" id="kpanels">
+        <div><h2><span id="kTitle">K-space: the path so far and the samples taken</span><span class="slice-of"></span></h2><canvas id="kCanvas" width="560" height="560"></canvas></div>
+        <!-- two-point Dixon only: the second echo of each TR fills its own k-space -->
+        <div id="kPanel2" hidden><h2><span id="kTitle2">Echo 2</span><span class="slice-of"></span></h2><canvas id="kCanvas2" width="560" height="560"></canvas></div>
+        <div><h2><span id="rTitle">Image from the samples taken so far</span><span class="slice-of"></span></h2>
+          <div class="dixbar" id="dixonBar" role="group" aria-label="Dixon image shown" hidden>
+            <button type="button" class="dixbtn" id="dix_ip" aria-pressed="true"><canvas width="1" height="1"></canvas><span>In-phase</span></button>
+            <button type="button" class="dixbtn" id="dix_op" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Opposed-phase</span></button>
+            <button type="button" class="dixbtn" id="dix_water" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Water</span></button>
+            <button type="button" class="dixbtn" id="dix_fat" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Fat</span></button>
+            <button type="button" class="dixbtn" id="dix_b0" aria-pressed="false" hidden><canvas width="1" height="1"></canvas><span>B0 map</span></button>
+          </div>
+          <canvas id="rCanvas" width="1" height="1"></canvas>
           <label class="fixed-wl" title="Ticked: every frame uses the grey scale of the finished image, so you see the image build up on one scale; the first lines look dark because they hold little of the signal. Unticked: the grey scale is re-fitted to each frame, which exaggerates the change when the centre of k-space arrives."><input type="checkbox" id="fixedWl"> Keep brightness fixed (scale of the finished image)</label></div>
       </div>
       <div class="transport">
@@ -194,6 +216,7 @@
         <div class="readouts"><span id="clock"></span></div>
       </div>
       <p class="caption" id="kNote"></p>
+      <p class="caption" id="dixNote" hidden></p>
       <p class="caption" id="bwStatus" role="status" hidden></p>
       <p class="caption" id="c27Credit" hidden>Anatomy: <a href="https://nist.mni.mcgill.ca/colin-27-average-brain-2008/" target="_blank" rel="noopener">Colin 27 Average Brain, high-resolution version 2008</a>: the tissue classes of one normal adult's head, covering the head down to about the skull base. Copyright (C) 1993&ndash;2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Only tissue membership is stored; the simulator computes the signal.</p>
       <details id="c27Cite" hidden><summary>Cite Colin27</summary>

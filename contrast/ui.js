@@ -695,7 +695,6 @@ function drawStackLines(plane, v, cu) {
 $("showStack").addEventListener("change", scheduleImages);
 
 function updateExplorerLink() {
-  $("kExplorer").hidden = p.seq === "Dixon"; $("kExplorerNote").hidden = p.seq !== "Dixon";
   $("kExplorer").href = explorerUrl("../kspace/", { ...p, phantom: shown }, timing);
 }
 

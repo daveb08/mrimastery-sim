@@ -3,20 +3,22 @@ import { sampleTrajectory } from "../shared/ktraj.js";
 import { diagramSvg, diagramGeometry, gpeValueSvg } from "../shared/seqdiagram.js";
 import { textScale, draw, layout, axisStyle, COLORS } from "../shared/plot.js";
 import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from "../contrast/physics.js";
-import { sampleSlice, composeSignal, labelSignals, toRgba } from "../contrast/image.js";
-import { kspaceOf, reconstruct, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
+import { sampleSlice, composeSignal, labelSignals, toRgba, sampleB0, dixonLuts, dixonEchoImage } from "../contrast/image.js";
+import { kspaceOf, reconstruct, reconstructComplex, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
+import { combineTwoPoint, fatShiftHz, dixonLimits, dixonBest, dixonTeRange, leak } from "../contrast/dixon.js";
 import { thumbMatrix, thumbRow, createSampleCache, pump } from "./strip.js";
-import { TISSUE_T1 } from "../shared/crosstalk.js";
+import { TISSUE_T1, labelFactors } from "../shared/crosstalk.js";
 import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
 import { buildShots, stackCrossTalk, trReadout } from "./scan.js";
-import { toQuery, contrastNote, applies, clampSel, initialState, explorerParams, SEQ_DEFAULTS, RANGES, INVERSION_SEQS } from "./settings.js";
+import { toQuery, contrastNote, applies, clampSel, initialState, explorerParams, SEQ_DEFAULTS, RANGES, INVERSION_SEQS,
+  dixonBw, dixonTimes, dixonGeometry, DIXON_FIELD } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 
-const NAMES = { SE: "Spin echo", GRE: "Gradient echo (spoiled)", FSE: "Fast spin echo", EPI: "Single-shot EPI" };
-const CONTRAST_SEQ = { SE: "FSE", GRE: "GRE", FSE: "FSE", EPI: "EPI (single-shot)" }; // tissue signal model to use
+const NAMES = { SE: "Spin echo", GRE: "Gradient echo (spoiled)", FSE: "Fast spin echo", EPI: "Single-shot EPI", DIXON: "Dixon (2-point GRE)" };
+const CONTRAST_SEQ = { SE: "FSE", GRE: "GRE", FSE: "FSE", EPI: "EPI (single-shot)", DIXON: "Dixon" }; // tissue signal model to use
 const INVERSION_MODEL = { IR: "FLAIR", DIR: "DIR" }; // ... or with an inversion (FLAIR's equation is the same as STIR's)
 const INVERSION_TR = { IR: 9000, DIR: 8000 }; // TR raised to at least this when an inversion is switched on
 
@@ -28,6 +30,12 @@ const CONTROLS = [
   { key: "TE", label: "TE (ms)", min: 1, max: 200, step: 0.5 },
   { key: "TR", label: "TR (ms)", min: RANGES.TR[0], max: RANGES.TR[1], step: 10 },
   { key: "flip", label: "Flip angle (°)", min: 5, max: 90, step: 1 },
+  // two-point Dixon: the echo-time sliders are disabled while the times are automatic, the peak while B0 is uniform
+  { key: "dixAuto", label: "Set echo times automatically", type: "check", when: ["DIXON"] },
+  { key: "TEop", label: "TE opposed-phase (ms)", min: 0.5, max: 14, step: 0.01, digits: 2, when: ["DIXON"] },
+  { key: "TEip", label: "TE in-phase (ms)", min: 0.5, max: 14, step: 0.01, digits: 2, when: ["DIXON"] },
+  { key: "b0On", label: "B0 non-uniformity", type: "check", when: ["DIXON"] },
+  { key: "b0Hz", label: "Peak off-resonance (Hz)", min: RANGES.b0Hz[0], max: RANGES.b0Hz[1], step: 10, when: ["DIXON"] },
   { key: "ETL", label: "Echo train length", min: 2, max: 32, step: 1 },
   { key: "inversion", label: "Inversion", type: "select", when: INVERSION_SEQS,
     options: [["none", "None"], ["IR", "One inversion (FLAIR, STIR)"], ["DIR", "Two inversions (DIR)"]] },
@@ -76,7 +84,11 @@ function buildScan() {
   const te = state.seq === "FSE" ? first.info.esp * (eff + 1) : first.te;
   scan = { P, N, C, pass, shots, full, offset, eff, scanMs, nx: P.nx, ny: P.ny, errors: first.errors, info: first.info, te, tr: first.tr };
   scan.xt = N > 1 ? stackXt(P) : null; // steady-state cross-talk between the slices of each pass
-  scan.K = phantomKspace(P, { tr: first.tr, te, ti: first.info.ti }); // the inversion times actually played
+  if (state.seq === "DIXON") { // the echoes as played, and which is which: kinds[0] is the first echo's
+    scan.echoes = first.info.echoes;
+    scan.kinds = P.dixon.TEop < P.dixon.TEip ? ["op", "ip"] : ["ip", "op"];
+  }
+  loadKspace();
   // largest gradient on each axis over the whole scan, so every TR's diagram uses the same heights
   // (every slice block repeats the single-slice gradients; an inversion's own lobes are not in these shots, and the
   // diagram takes the larger of these peaks and the sequence's own, which is the same in every TR)
@@ -99,6 +111,8 @@ function modelParams(P, seq) {
   const [ti1, ti2] = seq.ti ?? [];
   const p = { ...defaultParams(name, "3.0T"), TR: seq.tr, TE: seq.te ?? P.TE, FA: P.flip ?? 90, freqMatrix: P.nx, phaseMatrix: P.ny,
     fovRead: P.fovRead, fovPhase: P.fovPhase, sliceMm: P.sliceMm, ETL: P.ETL ?? 1, TI: ti1 ?? 0, TI1: ti1 ?? 0, TI2: ti2 ?? 0 };
+  // Dixon: TE is the in-phase echo (as on the contrast simulator); both echo times as played
+  if (name === "Dixon") Object.assign(p, { BW: P.bw, dixAuto: false, TEip: p.TE, TEop: seq.teOp ?? p.TE, fatSat: false });
   return { name, p };
 }
 function phantomKspace(P, seq) {
@@ -120,6 +134,48 @@ function phantomKspace(P, seq) {
   return kCache.get(key);
 }
 
+// The times the contrast model needs for this scan; Dixon: its two echoes as played, by kind.
+const dixTe = () => ({ [scan.kinds[0]]: scan.echoes[0], [scan.kinds[1]]: scan.echoes[1] });
+const scanTimes = () => (state.seq === "DIXON" ? { tr: scan.tr, te: dixTe().ip, teOp: dixTe().op } : { tr: scan.tr, te: scan.te, ti: scan.info.ti });
+
+// Two-point Dixon: the two echoes of the slice shown, each a complex image with its own k-space, and the B0 map.
+// Echo e (0 = first) is of kind scan.kinds[e], at the time actually played (scan.echoes[e]).
+function dixonKspaces(P) {
+  const z = scan.xt ? scan.xt.slices[state.sel].zMm : 14;
+  const te = dixTe(), { p } = modelParams(P, scanTimes());
+  const factors = scan.xt ? labelFactors(scan.xt.slices[state.sel].factor) : null;
+  const b0Hz = P.b0On ? P.b0Hz : 0;
+  const key = ["DIXON", phantomSource, p.TR.toFixed(1), te.op.toFixed(4), te.ip.toFixed(4), p.FA, b0Hz, P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
+  if (!kCache.has(key)) {
+    const spec = { nx: P.nx, ny: P.ny, fovRead: P.fovRead, fovPhase: P.fovPhase, thicknessMm: P.sliceMm };
+    const sampled = sampleSlice(phantom, "axial", z, spec), shape = sampleB0("axial", z, spec);
+    const luts = dixonLuts(p), t = { shiftHz: fatShiftHz(DIXON_FIELD), b0Hz, sigma: 0, seed: 1 };
+    const out = { shape: shape[Math.floor(shape.length / 2)] }; // the map's shape inside the field of view
+    for (const kind of ["op", "ip"]) {
+      if (factors) for (let i = 0; i < luts[kind].length; i++) luts[kind][i] *= factors[i];
+      const img = dixonEchoImage(sampled, shape, luts[kind], te[kind], t), K = kspaceOf(img.re, P.nx, P.ny, img.im);
+      let max = 0;
+      for (let i = 0; i < K.re.length; i++) max = Math.max(max, Math.hypot(K.re[i], K.im[i]));
+      out[kind] = { ...K, max };
+    }
+    if (kCache.size > 6) kCache.clear();
+    kCache.set(key, out);
+  }
+  return kCache.get(key);
+}
+
+// The k-space (Dixon: the two k-spaces) of the slice shown.
+function loadKspace() {
+  if (state.seq === "DIXON") {
+    scan.dix = dixonKspaces(scan.P);
+    scan.KE = scan.kinds.map((kind) => scan.dix[kind]);
+    scan.K = scan.KE[0];
+  } else {
+    scan.dix = scan.KE = null;
+    scan.K = phantomKspace(scan.P, { tr: scan.tr, te: scan.te, ti: scan.info.ti }); // the inversion times actually played
+  }
+}
+
 // ---- playback state: TR index and time within that TR ----
 const play = { shot: 0, t: 0, playing: false, lastT: 0 };
 const shotNow = () => scan.full(play.shot); // this TR with every slice block
@@ -130,10 +186,11 @@ function pathOf(shot) {
 }
 
 // the selected slice's samples taken so far: the single-slice samples, offset to the slice's block in the current TR
-function mask() {
+// (Dixon: of one echo, 0 or 1; every other sequence has only echo 0)
+function mask(echo = 0) {
   const m = new Uint8Array(scan.nx * scan.ny), dt = scan.offset(state.sel);
-  for (let s = 0; s < play.shot; s++) for (const p of scan.shots[s].samples) m[p.row * scan.nx + p.col] = 1;
-  for (const p of scan.shots[play.shot].samples) if (p.t + dt <= play.t) m[p.row * scan.nx + p.col] = 1;
+  for (let s = 0; s < play.shot; s++) for (const p of scan.shots[s].samples) if (p.echo === echo) m[p.row * scan.nx + p.col] = 1;
+  for (const p of scan.shots[play.shot].samples) if (p.echo === echo && p.t + dt <= play.t) m[p.row * scan.nx + p.col] = 1;
   return m;
 }
 
@@ -154,7 +211,12 @@ function buildControls() {
     wrap.dataset.key = c.key;
     wrap.hidden = !shown(c, state);
     const value = c.key === "matrix" ? state.ny : c.key === "conc" ? state.conc ?? "auto" : state[c.key] ?? 0;
-    if (c.type === "select") {
+    if (c.type === "check") {
+      wrap.className = "check";
+      wrap.innerHTML = `<input type="checkbox" id="${id}"><label for="${id}">${c.label}</label>`;
+      wrap.querySelector("input").checked = !!state[c.key];
+      wrap.querySelector("input").addEventListener("change", (e) => set(c.key, e.target.checked));
+    } else if (c.type === "select") {
       const options = typeof c.options === "function" ? c.options(state) : c.options;
       wrap.innerHTML = `<label for="${id}">${c.label}</label><select id="${id}">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
       wrap.querySelector("select").value = value;
@@ -162,23 +224,45 @@ function buildControls() {
     } else {
       wrap.innerHTML = `<label for="${id}">${c.label} <span class="v" id="${id}V">${value}</span></label>`
         + `<input id="${id}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${value}">`;
-      wrap.querySelector("input").addEventListener("input", (e) => { $(`${id}V`).textContent = e.target.value; set(c.key, Number(e.target.value), false); });
+      wrap.querySelector("input").addEventListener("input", (e) => { $(`${id}V`).textContent = c.digits ? Number(e.target.value).toFixed(c.digits) : e.target.value; set(c.key, Number(e.target.value), false); });
     }
     box.append(wrap);
   }
+  syncDixonControls();
+}
+
+// Dixon controls that follow other settings: the echo-time sliders show the automatic times and are disabled while
+// "automatic" is ticked (their range follows the read-out length); the peak slider is disabled while B0 is uniform.
+function syncDixonControls() {
+  if (state.seq !== "DIXON" || !$("k_TEop")) return;
+  const t = dixonTimes(state), { max } = dixonTeRange(DIXON_FIELD, dixonGeometry(state));
+  for (const k of ["TEop", "TEip"]) {
+    const el = $(`k_${k}`);
+    el.disabled = state.dixAuto !== false;
+    el.max = max; el.value = t[k];
+    $(`k_${k}V`).textContent = t[k].toFixed(2);
+  }
+  $("k_b0Hz").disabled = !state.b0On;
 }
 
 function syncControls() {
   for (const wrap of $("controls").children) wrap.hidden = !shown(CONTROLS.find((c) => c.key === wrap.dataset.key), state);
+  syncDixonControls();
 }
 
 function set(key, value, rebuildControls = true) {
   if (key === "seq") state = { ...state, ...DEFAULTS, ...SEQ_DEFAULTS[value], seq: value, invThick: state.invThick, slices: state.slices, gapPct: state.gapPct, sliceOrder: state.sliceOrder, conc: state.conc, sel: state.sel, fov: state.fov, gMax: state.gMax, slew: state.slew, from: undefined };
+  else if (key === "dixAuto") { // times set by hand start from the automatic ones, on the sliders' 0.01 ms grid
+    if (!value) { const t = dixonTimes({ ...state, dixAuto: true }); state.TEop = Math.round(t.TEop * 100) / 100; state.TEip = Math.round(t.TEip * 100) / 100; }
+    state.dixAuto = !!value;
+  }
   else if (key === "matrix") state.nx = state.ny = Number(value);
   else if (key === "inversion") { state.inversion = value; if (value !== "none") state.TR = Math.max(state.TR, INVERSION_TR[value]); }
   else if (key === "slices") state.slices = Math.max(RANGES.slices[0], Math.min(RANGES.slices[1], Math.round(Number(value))));
   else if (key === "gapPct") state.gapPct = Math.round(Number(value) / 10) * 10;
   else state[key] = typeof value === "string" && !isNaN(value) ? Number(value) : value;
+  // Dixon starts at the lowest bandwidth that gives the earliest, closest echo pair on these gradients
+  if (key === "seq" && value === "DIXON") state.bw = dixonBw(state);
   if (rebuildControls) buildControls();
   else syncControls(); // a slider: only the slice count changes which controls are shown
   history.replaceState(null, "", `?${toQuery(state)}`); // the address always describes what is shown, so it can be shared
@@ -197,8 +281,9 @@ function diagramWindow() {
   const mine = adcs.filter((a) => (a.slice ?? 0) === state.sel);
   const c = mine.find((a) => a.row === scan.ny / 2) ?? mine[Math.floor(mine.length / 2)];
   const w = Math.max(4 * (c.n / 2 + 1) * c.dwell, 4);
-  const window = [Math.max(0, c.tc - w), Math.min(seq.tr, c.tc + w)];
-  return { window, note: `Showing ${window[0].toFixed(1)}–${window[1].toFixed(1)} ms around the echo of line ${c.row}${scan.xt ? ` of slice ${state.sel + 1}` : ""}.` };
+  const row = mine.filter((a) => a.row === c.row); // Dixon reads the line twice: show both echoes
+  const window = [Math.max(0, row[0].tc - w), Math.min(seq.tr, row[row.length - 1].tc + w)];
+  return { window, note: `Showing ${window[0].toFixed(1)}–${window[1].toFixed(1)} ms around the ${row.length > 1 ? "echoes" : "echo"} of line ${c.row}${scan.xt ? ` of slice ${state.sel + 1}` : ""}.` };
 }
 
 function renderDiagram() {
@@ -207,8 +292,8 @@ function renderDiagram() {
   $("viewNote").textContent = note;
   // received signal: |S| at each sample, from the phantom's k-space (square root so weak echoes stay visible)
   const signal = shot.samples.map((p) => {
-    const i = p.row * scan.nx + p.col;
-    return { t: p.t, v: Math.sqrt(Math.hypot(scan.K.re[i], scan.K.im[i]) / (scan.K.max || 1)) }; // max is 0 for a slice in air
+    const i = p.row * scan.nx + p.col, K = scan.KE ? scan.KE[p.echo] : scan.K, top = scan.KE ? Math.max(scan.KE[0].max, scan.KE[1].max) : K.max;
+    return { t: p.t, v: Math.sqrt(Math.hypot(K.re[i], K.im[i]) / (top || 1)) }; // max is 0 for a slice in air
   });
   const width = Math.max(700, $("diagram").clientWidth || 1000);
   const opts = { width, rowHeight: 42, window, fontScale: textScale(), scale: $("scale").value, signal, peaks: scan.peaks, ladder: true };
@@ -225,8 +310,9 @@ function renderCursor() {
     + gpeValueSvg(shotNow().seq, geom, t, textScale()); // this moment's phase encode, under the Gpe label
 }
 
-function drawKspace() {
-  const cv = $("kCanvas"), ctx = cv.getContext("2d"), S = cv.width;
+// Dixon draws two of these: each echo's own samples, and the part of the path that belongs to it (`mine(t)`).
+function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true) {
+  const ctx = cv.getContext("2d"), S = cv.width;
   const { nx, ny } = scan, shot = shotNow(), path = pathOf(shot);
   // scale: the grid plus any excursion of this TR's path (prephasers reach a little past the edge)
   let ext = Math.max(nx, ny) / 2;
@@ -234,8 +320,8 @@ function drawKspace() {
   const px = (S * 0.46) / ext, c = S / 2;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
   // filled k-space (log magnitude), drawn into the grid square
-  const m = mask(), logs = new Float32Array(nx * ny);
-  for (let i = 0; i < m.length; i++) if (m[i]) logs[i] = Math.log1p(Math.hypot(scan.K.re[i], scan.K.im[i]));
+  const logs = new Float32Array(nx * ny);
+  for (let i = 0; i < m.length; i++) if (m[i]) logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i]));
   const img = toInferno(logs);
   const off = new OffscreenCanvas(nx, ny);
   off.getContext("2d").putImageData(new ImageData(img, nx, ny), 0, 0);
@@ -254,6 +340,7 @@ function drawKspace() {
   ctx.strokeStyle = "rgba(127,216,255,.9)"; ctx.lineWidth = 1.6; ctx.beginPath();
   let last = null;
   for (let i = 0; i < path.t.length && path.t[i] <= play.t; i++) {
+    if (!mine(path.t[i])) { last = null; continue; } // the other echo's part of the path
     const x = X(path.kx[i]), y = Y(path.ky[i]);
     const jumped = i > 0 && jumps.some((tj) => path.t[i - 1] < tj && path.t[i] >= tj);
     if (!last || jumped) { if (last) dashed.push([last, [x, y]]); ctx.moveTo(x, y); } else ctx.lineTo(x, y);
@@ -263,18 +350,98 @@ function drawKspace() {
   ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.2;
   for (const [a, b] of dashed) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   ctx.restore();
+  if (!mine(play.t)) return; // the dot is in the other echo's k-space
   const k = shot.prep.kAt(play.t);
   const [dx, dy] = last && play.t > 0 ? [X(k[0]), Y(k[1])] : [c, c];
   ctx.fillStyle = "#7fd8ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(dx, dy, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
 }
 
+// Dixon: the first k-space shows the path up to the moment between the selected slice's two sampling windows, the
+// second from then until the next excitation. Also names the two pictures.
+function drawKspaces() {
+  const dix = !!scan.KE;
+  $("kpanels").classList.toggle("dixon", dix);
+  $("kPanel2").hidden = !dix;
+  if (!dix) { $("kTitle").textContent = "K-space: the path so far and the samples taken"; drawKspace(); return; }
+  const name = (e) => `Echo ${e + 1}: ${KIND_NAMES[scan.kinds[e]].toLowerCase()}, ${scan.echoes[e].toFixed(2)} ms`;
+  $("kTitle").textContent = `${name(0)} (read →)`;
+  $("kTitle2").textContent = `${name(1)} (read ←)`;
+  const ev = shotNow().seq.events;
+  const adcs = ev.filter((e) => e.kind === "adc" && (e.slice ?? state.sel) === state.sel).sort((a, b) => a.tc - b.tc);
+  const split = (adcs[0].tc + adcs[1].tc) / 2;
+  const next = ev.find((e) => e.kind === "rf" && e.role === "excite" && e.center > split)?.center ?? Infinity;
+  const second = (t) => t >= split && t < next;
+  drawKspace($("kCanvas"), scan.KE[0], mask(0), (t) => !second(t));
+  drawKspace($("kCanvas2"), scan.KE[1], mask(1), second);
+}
+
+// ---- Dixon images: in-phase, opposed-phase, water, fat, and the B0 map the simulator assumed ----
+const KIND_NAMES = { ip: "In-phase", op: "Opposed-phase", water: "Water", fat: "Fat", b0: "B0 map" };
+const DIX_KINDS = Object.keys(KIND_NAMES);
+let dixView = "ip";
+for (const kind of DIX_KINDS) $(`dix_${kind}`).addEventListener("click", () => { dixView = kind; drawRecon(true); refreshStrip(true); });
+
+// The four images from the filled parts of the two k-spaces (m0, m1: echo 1's and echo 2's masks): each echo is rebuilt
+// as a complex image, then the two are combined (contrast/dixon.js). KE, kinds and n default to the slice shown.
+function dixonCombine(m0, m1, KE = scan.KE, kinds = scan.kinds, n = scan.nx) {
+  const c = [reconstructComplex(KE[0], m0, n, n), reconstructComplex(KE[1], m1, n, n)];
+  return combineTwoPoint(c[kinds.indexOf("ip")], c[kinds.indexOf("op")]);
+}
+
+// The finished Dixon images of the slice shown (cached with its k-spaces, as completeRecon), and the mean water and
+// fat signal where the B0 map is strongest, which the page check reads.
+function completeDixon() {
+  const d = scan.dix;
+  if (d.completeShots !== scan.shots) {
+    const m = [new Uint8Array(scan.nx * scan.ny), new Uint8Array(scan.nx * scan.ny)];
+    for (const shot of scan.shots) for (const p of shot.samples) m[p.echo][p.row * scan.nx + p.col] = 1;
+    d.complete = dixonCombine(m[0], m[1]);
+    let fat = 0, water = 0, n = 0;
+    for (let i = 0; i < d.shape.length; i++) if (d.shape[i] > 0.5) { fat += d.complete.fat[i]; water += d.complete.water[i]; n++; }
+    d.frontal = { fat: n ? fat / n : 0, water: n ? water / n : 0 };
+    d.completeShots = scan.shots;
+  }
+  return d.complete;
+}
+
+// Shows or hides the image buttons, and marks the one chosen.
+function syncDixonBar() {
+  const dix = !!scan.KE;
+  $("dixonBar").hidden = !dix;
+  if (!dix) { $("rTitle").textContent = "Image from the samples taken so far"; return; }
+  if (dixView === "b0" && !scan.P.b0On) dixView = "water"; // the map was on show when B0 non-uniformity was switched off
+  $("dix_b0").hidden = !scan.P.b0On;
+  for (const kind of DIX_KINDS) $(`dix_${kind}`).setAttribute("aria-pressed", kind === dixView);
+  $("dixonBar").dataset.view = dixView;
+  $("rTitle").textContent = dixView === "b0" ? "B0 map assumed (not measured)" : `${KIND_NAMES[dixView]} image (samples so far)`;
+}
+
+function drawDixonRecon(m0, m1, empty) {
+  const cv = $("rCanvas"), n = scan.nx * scan.ny;
+  const done = completeDixon(), part = empty ? null : dixonCombine(m0, m1);
+  // one grey scale for the four images, from the in-phase image; the B0 map runs from -peak (black) to +peak (white)
+  const wl = part ? reconWindowLevel(part.ip, done.ip, $("fixedWl").checked) : null;
+  const black = () => { const out = new Uint8ClampedArray(n * 4); for (let i = 3; i < out.length; i += 4) out[i] = 255; return out; };
+  const rgba = (kind) => {
+    if (kind === "b0") return toRgba(Float32Array.from(scan.dix.shape, (v) => v * scan.P.b0Hz), 2 * Math.max(1, scan.P.b0Hz), 0);
+    return part ? imageRgba(part[kind], wl) : black();
+  };
+  const put = (canvas, kind) => { canvas.width = scan.nx; canvas.height = scan.ny; canvas.getContext("2d").putImageData(new ImageData(rgba(kind), scan.nx, scan.ny), 0, 0); };
+  put(cv, dixView);
+  for (const kind of DIX_KINDS) if (kind !== "b0" || scan.P.b0On) put($(`dix_${kind}`).querySelector("canvas"), kind);
+  $("dixonBar").dataset.fatFrontal = scan.dix.frontal.fat.toFixed(5);
+  $("dixonBar").dataset.waterFrontal = scan.dix.frontal.water.toFixed(5);
+}
+
 let lastRecon = 0, reconCount = -1;
 function drawRecon(force = false) {
-  const m = mask(), count = m.reduce((s, v) => s + v, 0);
+  syncDixonBar();
+  const m = mask(), m1 = scan.KE ? mask(1) : null, count = m.reduce((s, v) => s + v, 0) + (m1 ? m1.reduce((s, v) => s + v, 0) : 0);
   const now = performance.now();
   if (!force && (count === reconCount || now - lastRecon < 120)) return;
   lastRecon = now; reconCount = count;
+  if (scan.KE) { drawDixonRecon(m, m1, count === 0); return; }
   const cv = $("rCanvas");
   cv.width = scan.nx; cv.height = scan.ny;
   const ctx = cv.getContext("2d");
@@ -325,7 +492,8 @@ function renderStatus() {
         : `180° refocusing pulse${where}: k jumps to −k`);
   }
   if (active.length) parts.push(`gradients on: ${[...new Set(active)].join(", ")} (Gx ${g[0].toFixed(1)}, Gy ${g[1].toFixed(1)}, Gz ${g[2].toFixed(1)} mT/m)`);
-  if (adc) parts.push(`ADC sampling line ${adc.row}${adc.slice !== undefined ? ` of slice ${adc.slice + 1}` : ""}`);
+  if (adc) parts.push(`ADC sampling line ${adc.row}${adc.slice !== undefined ? ` of slice ${adc.slice + 1}` : ""}`
+    + (scan.KE ? ` (echo ${adc.echo + 1}, ${KIND_NAMES[scan.kinds[adc.echo]].toLowerCase()}, read ${adc.dir > 0 ? "left to right" : "right to left"})` : ""));
   $("kNote").textContent = parts.length ? parts.join(" · ") : "No gradients or RF at this moment.";
 }
 
@@ -336,6 +504,11 @@ function renderInfo() {
     ["Readout gradient", `${i.gRead.toFixed(2)} mT/m`], ["Sample spacing", `${(i.dwell * 1000).toFixed(1)} µs`],
     ["Readout duration", `${(i.dwell * i.nx).toFixed(2)} ms`],
   ];
+  if (scan.KE) { // Dixon: both echo times as played, and what sets them
+    const te = dixTe();
+    items.splice(0, 1, ["TE in-phase", `${te.ip.toFixed(2)} ms`], ["TE opposed-phase", `${te.op.toFixed(2)} ms`]);
+    items.push(["Minimum echo spacing", `${i.minSpacing.toFixed(2)} ms`], ["Fat–water shift (3 T)", `${fatShiftHz(DIXON_FIELD).toFixed(0)} Hz`]);
+  }
   if (i.ti) {
     // inversion times that null a tissue at this TR (3 T relaxation times, as in the contrast simulator)
     const T = tissuesAt("3.0T");
@@ -375,11 +548,38 @@ function renderInfo() {
   const passes = (i.messages ?? []).map((m) => `<div class="info">${m}.</div>`).join("");
   $("passNote").textContent = scan.C > 1 ? `Pass ${scan.pass + 1} of ${scan.C} · slices played in the order ${[...i.slices].sort((a, b) => a.acq - b.acq).map((s) => s.index + 1).join(", ")} (neighbouring slices go to ${scan.C === 2 ? "the other pass" : "other passes"})` : "";
   $("passNote").hidden = scan.C <= 1;
+  renderDixNote();
   $("messages").innerHTML = note + from + passes + scan.errors.map((e) => `<div class="alert">${e}. The sequence is drawn at the nearest possible value.</div>`).join("");
 }
 
+// Dixon: why these echo times, what the two k-spaces are, and what B0 does to the result.
+function renderDixNote() {
+  const el = $("dixNote");
+  el.hidden = !scan.KE;
+  if (!scan.KE) return;
+  const g = dixonGeometry(state), lim = dixonLimits(g), shift = fatShiftHz(DIXON_FIELD), half = 500 / shift, cycle = 2 * half;
+  const best = dixonBest(DIXON_FIELD, g), dTE = Math.abs(scan.echoes[1] - scan.echoes[0]), pct = (v) => `${(100 * v).toFixed(0)} %`;
+  const isBest = Math.abs(scan.echoes[0] - best.k1 * half) < 1e-6 && Math.abs(scan.echoes[1] - best.k2 * half) < 1e-6;
+  let text = `At 3 T fat precesses ${shift.toFixed(0)} Hz slower than water, so the two are opposed every ${cycle.toFixed(2)} ms starting at ${half.toFixed(2)} ms, `
+    + `and in phase at multiples of ${cycle.toFixed(2)} ms. With these gradients, at ${state.bw} Hz/pixel the first echo can be no earlier than ${lim.minTE.toFixed(2)} ms `
+    + `and the two echoes no closer than ${lim.minSpacing.toFixed(2)} ms. `;
+  if (state.dixAuto !== false && !isBest) text += `At ${best.BW} Hz/pixel the pair would be the earliest and closest these gradients can play. `;
+  text += "Each TR reads the same line twice: left to right for the first echo, then right to left for the second, because the read-out gradient is reversed. "
+    + "Water = |in-phase + opposed-phase| / 2 and fat = |in-phase − opposed-phase| / 2, after the phase of the in-phase echo has been removed from both, "
+    + "so the water and fat images exist only once both echoes have data. ";
+  if (dTE > 0) {
+    text += `The method assumes a uniform B0. With these echoes (${dTE.toFixed(2)} ms apart), an off-resonance of ${(250 / dTE).toFixed(0)} Hz puts a water pixel equally `
+      + `into both images, and ${(500 / dTE).toFixed(0)} Hz swaps water and fat completely. `;
+    if (scan.P.b0On) {
+      const l = leak(scan.P.b0Hz, dTE);
+      text += `At the present peak of ${scan.P.b0Hz} Hz (above the frontal sinus) a water pixel shows ${pct(l.water)} of its signal in the water image and ${pct(l.fat)} in the fat image.`;
+    } else text += "Tick “B0 non-uniformity” to see this.";
+  }
+  el.textContent = text;
+}
+
 function renderFrame(forceRecon = false) {
-  renderCursor(); drawKspace(); drawRecon(forceRecon); renderStatus(); refreshStrip();
+  renderCursor(); drawKspaces(); drawRecon(forceRecon); renderStatus(); refreshStrip();
 }
 function renderAll() { renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); buildStrip(); }
 // ---- slice-profile panel (only with more than one slice) ----
@@ -445,7 +645,7 @@ function buildStrip() {
   strip.queue = []; strip.key = null; strip.K = []; strip.mask = null; strip.wl = null; strip.refP99 = -1; strip.drawn.clear();
   if (!scan.xt) { el.innerHTML = ""; return; }
   const P = scan.P, N = scan.xt.slices.length, m = thumbMatrix(P.ny);
-  const { p } = modelParams(P, { tr: scan.tr, te: scan.te, ti: scan.info.ti });
+  const { p } = modelParams(P, scanTimes());
   strip.m = m;
   strip.p = p; strip.inverted = invertedStack(P);
   strip.lut = labelSignals(computeModel(p), p);
@@ -529,8 +729,15 @@ function renderThumb(j) {
   const P = scan.P, m = strip.m, sl = scan.xt.slices[j];
   if (!strip.K[j]) { // the thumbnail's k-space does not depend on how much has been acquired
     const sampled = strip.cache.get(sl.zMm, P.sliceMm, [P.fovRead, P.fovPhase], m);
-    const lut = sliceLabelSignals(strip.p, sl, strip.inverted);
-    strip.K[j] = kspaceOf(composeSignal(sampled, lut), m, m);
+    if (scan.KE) { // Dixon: the two echoes of this slice, in the order played
+      const shape = sampleB0("axial", sl.zMm, { nx: m, ny: m, fovRead: P.fovRead, fovPhase: P.fovPhase });
+      const luts = dixonLuts(strip.p), f = labelFactors(sl.factor), t = { shiftHz: fatShiftHz(DIXON_FIELD), b0Hz: P.b0On ? P.b0Hz : 0, sigma: 0, seed: 1 };
+      strip.K[j] = scan.kinds.map((kind) => {
+        const lut = luts[kind].map((v, i) => v * f[i]);
+        const img = dixonEchoImage(sampled, shape, lut, kind === "ip" ? strip.p.TEip : strip.p.TEop, t);
+        return kspaceOf(img.re, m, m, img.im);
+      });
+    } else strip.K[j] = kspaceOf(composeSignal(sampled, sliceLabelSignals(strip.p, sl, strip.inverted)), m, m);
     // a brighter isolated slice than any so far sets the shared window; redraw the thumbnails drawn with the old one
     const alone = composeSignal(sampled, strip.lut), p99 = percentile99(alone);
     if (p99 > strip.refP99) {
@@ -542,7 +749,8 @@ function renderThumb(j) {
     }
   }
   const mk = sl.pass === scan.pass ? strip.mask : sl.pass < scan.pass ? strip.done : strip.none;
-  const rec = reconstruct(strip.K[j], mk, m, m, 0);
+  // Dixon: the kind of image chosen with the buttons (in-phase while the B0 map is chosen)
+  const rec = scan.KE ? dixonCombine(mk, mk, strip.K[j], scan.kinds, m)[dixView === "b0" ? "ip" : dixView] : reconstruct(strip.K[j], mk, m, m, 0);
   fig.querySelector("canvas").getContext("2d").putImageData(new ImageData(imageRgba(rec, strip.wl), m, m), 0, 0);
   strip.drawn.add(j);
 }
@@ -568,7 +776,7 @@ function selectSlice(j) {
   if (scan.xt && scan.xt.slices[state.sel].pass !== scan.pass) { // another pass: its own sequence (cross-talk is cached)
     buildScan(); play.shot = 0; play.t = 0; renderAll(); return;
   }
-  scan.K = phantomKspace(scan.P, { tr: scan.tr, te: scan.te, ti: scan.info.ti });
+  loadKspace();
   renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); markStrip();
 }
 

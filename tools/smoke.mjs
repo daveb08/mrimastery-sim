@@ -223,10 +223,11 @@ const PAGES = [
       const bw = Number(document.getElementById("c_BW").value); window.__dixBw3 = bw; // (1400 at the default matrix and FOV; less for a smaller matrix)
       const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, bw].join(" ");
       return (t.startsWith("3.36 2.24 ") && bw >= 900 && bw <= 1500 && document.getElementById("c_BWV").textContent === String(bw) && document.getElementById("c_TEop").disabled && document.getElementById("c_dixAuto").checked) || t; })()`],
-    ["expect", "Dixon: the fat-water plot is selected and drawn; no fat saturation box; no explorer link", `(() => {
+    ["expect", "Dixon: the fat-water plot is selected and drawn; no fat saturation box; the explorer link is shown and asks for Dixon", `(() => {
       const n = document.querySelectorAll("#plotVoxel .scatterlayer .trace").length;
       return (document.getElementById("tabBtnVoxel").getAttribute("aria-selected") === "true" && n >= 2 && !document.getElementById("c_fatSat")
-        && document.getElementById("kExplorer").hidden && !document.getElementById("kExplorerNote").hidden) || "traces " + n; })()`],
+        && !document.getElementById("kExplorer").hidden && !document.getElementById("kExplorerNote")
+        && new URL(document.getElementById("kExplorer").href).searchParams.get("seq") === "DIXON") || "traces " + n; })()`],
     ["set", "field", "1.5T"], ["wait", 500],
     ["expect", "Dixon at 1.5 T: echo times 2.24 and 4.47 ms, and the bandwidth followed the field down", `(() => {
       const bw = Number(document.getElementById("c_BW").value);
@@ -462,6 +463,32 @@ const PAGES = [
     ["url", "?seq=FSE&slices=32&slice=10&gap=100&sel=0"], ["click", "fillAll"],
     ["expect", "selected slice in air: no NaN in the diagram", `!document.getElementById("diagram").innerHTML.includes("NaN")`],
     ["expect", "selected slice in air: image is black", `(() => { const d = document.getElementById("rCanvas").getContext("2d").getImageData(0, 0, 1, 1).data; return d[0] === 0 && d[1] === 0 && d[2] === 0; })()`],
+    // two-point Dixon: two k-spaces, one image with four buttons, B0 non-uniformity
+    ["url", "?seq=GRE"],
+    ["expect", "GRE: one k-space, no Dixon buttons or note", `document.getElementById("kPanel2").hidden && document.getElementById("dixonBar").hidden && document.getElementById("dixNote").hidden && !document.getElementById("k_TEop")?.checkVisibility()`],
+    ["url", "?seq=DIXON"], ["wait", 1500],
+    ["expect", "Dixon: second k-space, four image buttons (no B0 map), echo times 2.24 then 3.36 ms set automatically", `(() => {
+      const vis = (id) => document.getElementById(id).checkVisibility(), t = document.getElementById("info").innerText;
+      return (vis("kCanvas2") && ["dix_ip", "dix_op", "dix_water", "dix_fat"].every(vis) && !vis("dix_b0") && document.getElementById("k_TEop").disabled
+        && document.getElementById("kTitle").textContent.includes("in-phase") && document.getElementById("kTitle2").textContent.includes("opposed-phase")
+        && /TE in-phase\\s*2\\.24 ms/.test(t) && /TE opposed-phase\\s*3\\.36 ms/.test(t) && !document.getElementById("dixNote").hidden)
+        || [vis("kCanvas2"), ["dix_ip", "dix_op", "dix_water", "dix_fat"].map(vis), vis("dix_b0"), document.getElementById("k_TEop").disabled, document.getElementById("kTitle").textContent, document.getElementById("kTitle2").textContent, t].join(" | "); })()`],
+    ["click", "fillAll"], ["wait", 800],
+    ["expect", "Dixon, uniform B0: both k-spaces and the image are filled", `(() => { const lit = (id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); };
+      const v = [lit("kCanvas"), lit("kCanvas2"), lit("rCanvas")]; return v.every((x) => x > 0.02) || v.join(" "); })()`],
+    ["click", "dix_fat"],
+    ["expect", "Dixon: the fat button shows the fat image", `document.getElementById("dix_fat").getAttribute("aria-pressed") === "true" && document.getElementById("rTitle").textContent.startsWith("Fat image")`],
+    ["url", "?seq=DIXON&b0=300"], ["click", "fillAll"], ["wait", 800],
+    ["expect", "Dixon, B0 peak 300 Hz: above the sinus much of the water signal lands in the fat image; the B0 map button appears", `(() => {
+      const d = document.getElementById("dixonBar").dataset, f = Number(d.fatFrontal), w = Number(d.waterFrontal);
+      return (f > 0.5 * w && w > 0 && document.getElementById("dix_b0").checkVisibility() && document.getElementById("k_b0On").checked) || f + " " + w; })()`],
+    ["set", "k_b0Hz", 0], ["click", "fillAll"], ["wait", 800],
+    ["expect", "Dixon, B0 peak 0 Hz: above the sinus the fat image is nearly empty", `(() => {
+      const d = document.getElementById("dixonBar").dataset, f = Number(d.fatFrontal), w = Number(d.waterFrontal);
+      return (f < 0.15 * w && w > 0) || f + " " + w; })()`],
+    ["url", "?seq=DIXON&slices=8&conc=2&sel=5"], ["click", "fillAll"], ["wait", 1500],
+    ["expect", "Dixon, 8 slices in 2 passes, slice 6 chosen: both k-spaces fill and the strip has 8 thumbnails", `(() => { const lit = (id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); };
+      const v = [lit("kCanvas"), lit("kCanvas2"), lit("rCanvas")]; return (v.every((x) => x > 0.02) && document.querySelectorAll("#strip canvas").length === 8) || v.join(" "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
