@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as P from "./physics.js";
+import * as D from "./dixon.js";
 
 const golden = JSON.parse(readFileSync(new URL("./golden.json", import.meta.url), "utf8"));
 const near = (a, b, rtol = 1e-11, atol = 1e-13, msg = "") =>
@@ -441,9 +442,10 @@ test("flairSignal: an optional shift adds to the longitudinal term (multi-slice 
 // ---- Dixon (two-point, two echoes of a spoiled gradient echo) ----
 test("Dixon defaults: the lowest bandwidth for the adjacent pair, automatic echo times, TE = in-phase", () => {
   const p = P.defaultParams("Dixon", "3.0T");
-  assert.equal(p.BW, 1230);
+  assert.equal(p.BW, D.dixonDefaultBW("3.0T", p)); // for this matrix, FOV and slice
+  assert.ok(p.BW >= 1000 && p.BW <= 1500);
   assert.equal(p.dixAuto, true);
-  near(p.TEop, 1.11842, 1e-4); near(p.TEip, 2.23684, 1e-4);
+  near(p.TEip, 2.23684, 1e-4); near(p.TEop, 3.35527, 1e-4); // the earliest pair the gradients can play
   assert.equal(p.TE, p.TEip);
   assert.equal(p.b0On, false);
   assert.equal(P.SEQUENCE_LABELS.Dixon, "Dixon (2-point GRE)");

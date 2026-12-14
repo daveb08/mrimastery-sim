@@ -22,26 +22,28 @@ function fseShots(P) {
   return { rows: [...new Set(ro.map((r) => r.group))].map((g) => ro.filter((r) => r.group === g).map((r) => r.row)), eff };
 }
 
+// Sequences that read one k-space row per TR (Dixon reads it twice): their builders take the row, not a list.
+export const ONE_ROW = new Set(["SE", "GRE", "DIXON"]);
+const rowsArg = (name, rows) => (ONE_ROW.has(name) ? rows[0] : rows);
+
 // k-space rows of each TR, and (FSE) the effective echo index
 export function shotRows(name, P) {
-  if (name === "SE" || name === "GRE") return { rowsPerShot: acquiredRows(P.ny, 1).map((r) => [r]) };
+  if (ONE_ROW.has(name)) return { rowsPerShot: acquiredRows(P.ny, 1).map((r) => [r]) };
   if (name === "EPI") return { rowsPerShot: [acquiredRows(P.ny, 1)] };
   const { rows, eff } = fseShots(P);
   return { rowsPerShot: rows, eff };
 }
 
-const buildOne = (name, P, rows) => (name === "SE" ? BUILDERS.SE(P, rows[0]) : name === "GRE" ? BUILDERS.GRE(P, rows[0])
-  : name === "EPI" ? BUILDERS.EPI(P, rows) : BUILDERS.FSE(P, rows));
+const buildOne = (name, P, rows) => BUILDERS[Object.hasOwn(BUILDERS, name) ? name : "FSE"](P, rowsArg(name, rows));
 
 const activeEndOf = (seq) => Math.max(...seq.events.filter((e) => e.kind === "grad").map(gradEnd));
 
 function shotOf(seq) {
   const prep = prepare(seq);
-  const samples = adcSamples(seq, prep).map((s) => ({ t: s.t, col: Math.round(s.colExact), row: Math.round(s.rowExact), slice: s.slice ?? 0 }));
+  const samples = adcSamples(seq, prep).map((s) => ({ t: s.t, col: Math.round(s.colExact), row: Math.round(s.rowExact), slice: s.slice ?? 0, echo: s.echo ?? 0 }));
   return { seq, prep, samples, activeEnd: activeEndOf(seq), path: null };
 }
 
-const rowsArg = (name, rows) => (name === "SE" || name === "GRE" ? rows[0] : rows);
 const stackSize = (P) => Math.max(1, Math.floor(P.slices ?? 1));
 // The pass (concatenation) that holds full-stack slice sel: concatenation k holds slices k, k + C, ...
 const passOf = (sel, C) => (Number.isInteger(sel) && sel >= 0 ? sel % C : 0);
@@ -50,7 +52,7 @@ const interleavedIR = (P) => P.inversion === "IR" && stackSize(P) > 1;
 const concatenationsOf = (name, P, rows) => (stackSize(P) <= 1 ? 1
   : (interleavedIR(P) ? irSliceTiming : sliceTiming)({ ...P, seq: name }, rowsArg(name, rows)).concatenations);
 
-// name: "SE" | "GRE" | "FSE" | "EPI"; P: builder parameters (kspace/settings.js explorerParams); sel: the selected
+// name: "SE" | "GRE" | "FSE" | "EPI" | "DIXON"; P: builder parameters (kspace/settings.js explorerParams); sel: the selected
 // slice (full-stack index), whose pass is played (without sel, P.pass).
 // Returns { first, eff, N, C, pass, shots, offset(j), full(i), scanMs }:
 //   first      the full sequence of the first TR (for timing, errors, info and the cross-talk)
@@ -87,7 +89,7 @@ export function buildShots(name, P0, sel) {
     const samples = [];
     byAcq.forEach((j, a) => {
       const dt = blockStart(a);
-      for (const p of shots[i].samples) samples.push({ t: p.t + dt, col: p.col, row: p.row, slice: j });
+      for (const p of shots[i].samples) samples.push({ t: p.t + dt, col: p.col, row: p.row, slice: j, echo: p.echo });
     });
     shot = { seq, prep: prepare(seq), samples, activeEnd: activeEndOf(seq), path: null, rows: shots[i].rows };
     if (i !== 0 && kept.size > FULL_KEEP) for (const k of kept.keys()) if (k !== 0) { kept.delete(k); break; }
@@ -115,6 +117,6 @@ export function stackCrossTalk(name, P, tissues) {
 // ky = 0, row ny / 2); for an echo train, whether it holds the centre line.
 export function trReadout(name, rows, k, n, ny) {
   const head = `TR ${k + 1} of ${n}`;
-  if (name === "SE" || name === "GRE") return `${head} · line ${rows[0]}${rows[0] === ny / 2 ? " (centre)" : ""}`;
+  if (ONE_ROW.has(name)) return `${head} · line ${rows[0]}${rows[0] === ny / 2 ? " (centre)" : ""}`;
   return rows.includes(ny / 2) ? `${head} · holds the centre line` : head;
 }

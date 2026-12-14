@@ -350,16 +350,16 @@ export function defaultParams(seq = "FSE", field = "3.0T", preset = null) {
   else base.nPartitions = 1;
   if (base.seq === "DIR") base.TI = base.TI1;
   if (base.seq === "STIR" && !(src && "TI" in src)) base.TI = stirDefaultTi(base.TR, field);
-  if (base.seq === "Dixon") { if (!(src && "BW" in src)) base.BW = dixonDefaultBW(field); applyDixon(base); }
+  if (base.seq === "Dixon") { if (!(src && "BW" in src)) base.BW = dixonDefaultBW(field, base); applyDixon(base); }
   return base;
 }
 
 // Dixon settings that follow from others (changes p and returns it; other sequences are left alone): no fat saturation,
-// automatic echo times from the field and bandwidth, and TE = the in-phase echo, which the bars, curves and SNR use.
+// automatic echo times from the field and what the gradients can play (bandwidth, matrix, FOV, slice), and TE = the in-phase echo, which the bars, curves and SNR use.
 export function applyDixon(p) {
   if (p.seq !== "Dixon") return p;
   p.fatSat = false;
-  if (p.dixAuto) Object.assign(p, dixonAutoTimes(p.field, p.BW));
+  if (p.dixAuto) Object.assign(p, dixonAutoTimes(p.field, p));
   p.TE = p.TEip;
   return p;
 }

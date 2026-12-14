@@ -89,7 +89,7 @@ test("Dixon diagram: two echoes, each labelled with its own echo time, earlier o
   const fig = drawPulseSequence(psdParams(p, computeModel(p)));
   assert.ok(fig, "drawn");
   const s = JSON.stringify(fig);
-  assert.ok(s.includes("TE opposed-phase=1.12 ms") && s.includes("TE in-phase=2.24 ms"), "both labels");
+  assert.ok(s.includes("TE in-phase=2.24 ms") && s.includes("TE opposed-phase=3.36 ms"), "both labels");
   const finite = (v) => typeof v === "number" ? Number.isFinite(v) : !v || typeof v !== "object" || Object.values(v).every(finite);
   assert.ok(finite(fig), "every number in the figure is finite");
   // hand-set times the other way round: the in-phase echo is now the earlier one and both labels are still there

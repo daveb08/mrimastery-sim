@@ -1,6 +1,6 @@
 // DOM-free: the contrast simulator's settings mapped onto the shared slice timing (shared/sequence.js) and cross-talk.
 import { sliceTiming, irSliceTiming, BUILDERS, DEFAULTS } from "../shared/sequence.js";
-import { shotRows } from "../kspace/scan.js";
+import { shotRows, ONE_ROW } from "../kspace/scan.js";
 import { crossTalk, irShiftOf } from "../shared/crosstalk.js";
 import { tissuesAt } from "./physics.js";
 import { EPI_MIN_TIMING_BW } from "../kspace/settings.js";
@@ -23,14 +23,15 @@ export function invThickOf(p) {
 
 export function builderName(p) {
   if (p.seq === "FSE" || protocolMode(p.seq) === "ir") return p.ETL === 1 ? "SE" : "FSE";
-  if (p.seq === "GRE" || p.seq === "Dixon") return "GRE"; // Dixon: timed as a gradient echo out to its second echo
+  if (p.seq === "Dixon") return "DIXON"; // one excitation, two read-outs
+  if (p.seq === "GRE") return "GRE";
   return "EPI"; // EPI (single-shot) and DWI
 }
 
 export function builderParams(p) {
   const ir = protocolMode(p.seq) === "ir";
   return { ...DEFAULTS, seq: builderName(p), nx: p.freqMatrix, ny: p.phaseMatrix, fovRead: p.fovRead, fovPhase: p.fovPhase,
-    bw: builderName(p) === "EPI" ? Math.max(p.BW, EPI_MIN_TIMING_BW) : p.BW, TE: p.seq === "Dixon" ? Math.max(p.TEop, p.TEip) : p.TE, TR: p.TR, ETL: p.ETL, flip: p.FA ?? 90, sliceMm: p.sliceMm,
+    bw: builderName(p) === "EPI" ? Math.max(p.BW, EPI_MIN_TIMING_BW) : p.BW, TE: p.seq === "Dixon" ? Math.min(p.TEop, p.TEip) : p.TE, ...(p.seq === "Dixon" ? { TE2: Math.max(p.TEop, p.TEip) } : {}), TR: p.TR, ETL: p.ETL, flip: p.FA ?? 90, sliceMm: p.sliceMm,
     slices: p.slices ?? 1, gapPct: p.gapPct ?? 20, sliceOrder: p.sliceOrder ?? "interleaved",
     concatenations: p.concatenations ?? "auto", overflow: "passes",
     ...(ir ? { inversion: "IR", TI: p.TI, invThick: invThickOf(p) } : { inversion: "none" }) };
@@ -62,7 +63,7 @@ export function protocolTiming(p) {
     }
     const P = builderParams(p), name = builderName(p);
     const rows = shotRows(name, { ...P, slices: 1 }).rowsPerShot[0];
-    const t = (mode === "ir" ? irSliceTiming : sliceTiming)(P, name === "SE" || name === "GRE" ? rows[0] : rows);
+    const t = (mode === "ir" ? irSliceTiming : sliceTiming)(P, ONE_ROW.has(name) ? rows[0] : rows);
     return { mode, N, maxSlices: t.maxSlices, concatenations: t.concatenations, passes: t.passes, slotMs: t.slotMs, scanFactor: t.scanFactor, messages: t.messages,
       ...(mode === "ir" ? { ir: t.ir } : {}) };
   });
@@ -75,7 +76,7 @@ function middleSlice(p) {
   const pass = Math.max(0, t.passes.findIndex((s) => s.includes(mid)));
   const P = builderParams(p), name = builderName(p);
   const rows = shotRows(name, { ...P, slices: 1 }).rowsPerShot[0];
-  const seq = BUILDERS[name]({ ...P, pass }, name === "SE" || name === "GRE" ? rows[0] : rows);
+  const seq = BUILDERS[name]({ ...P, pass }, ONE_ROW.has(name) ? rows[0] : rows);
   const T1 = {};
   for (const [n, v] of Object.entries(tissuesAt(p.field))) T1[n] = v.T1;
   for (const [n, v] of Object.entries(EXTRA_TISSUES)) T1[n] = v.T1;

@@ -37,6 +37,7 @@ let model = null;
 let timing = null; // the latest protocolTiming(p)
 let modelOpts = {}; // the options the latest model was computed with (the Dixon echoes are computed with the same ones)
 let beforeDixon = null; // bandwidth and fat saturation as they were when Dixon was chosen, given back on leaving it
+let dixBwAuto = true; // Dixon: the bandwidth follows the field, matrix, FOV and slice until the user moves its slider
 let dixView = "ip"; // which Dixon image the three planes show: ip, op, water, fat or b0
 let ffPct = 30; // fat fraction of the one-voxel plot
 
@@ -47,6 +48,7 @@ function normalize(q) {
   if (q.seq === "DIR") q.TI = q.TI1;
   if (q.seq === "MPRAGE") q.sliceMm = 1.0; else q.nPartitions = 1;
   if (!PARTIAL_FOURIER_SEQUENCES.includes(q.seq)) q.pfFraction = 1.0;
+  if (q.seq === "Dixon" && dixBwAuto) q.BW = dixonDefaultBW(q.field, q);
   applyDixon(q); // Dixon: no fat saturation, automatic echo times, TE = the in-phase echo
   return q;
 }
@@ -86,7 +88,7 @@ $("seq").addEventListener("change", () => {
   const next = $("seq").value, was = p.seq;
   // Dixon needs a far higher bandwidth than the other sequences allow, so it starts from its own default; the bandwidth
   // and fat saturation in use before are given back when another sequence is chosen.
-  if (next === "Dixon" && was !== "Dixon") { beforeDixon = { BW: p.BW, fatSat: p.fatSat }; delete keep.BW; }
+  if (next === "Dixon" && was !== "Dixon") { beforeDixon = { BW: p.BW, fatSat: p.fatSat }; delete keep.BW; dixBwAuto = true; }
   if (was === "Dixon" && next !== "Dixon") {
     delete keep.BW; delete keep.fatSat;
     if (beforeDixon) Object.assign(keep, { BW: Math.min(500, beforeDixon.BW), fatSat: beforeDixon.fatSat });
@@ -99,10 +101,7 @@ $("seq").addEventListener("change", () => {
   syncVoxelTab(was);
 });
 $("field").addEventListener("change", () => {
-  const oldField = p.field;
-  p.field = $("field").value;
-  // Dixon: a bandwidth still at the old field's default follows the field; one the user has set is kept
-  if (p.seq === "Dixon" && p.BW === dixonDefaultBW(oldField)) p.BW = dixonDefaultBW(p.field);
+  p.field = $("field").value; // (Dixon: a bandwidth the user has not set follows the field, in normalize)
   const r = trRange(p.seq, p.field);
   p.TR = Math.min(r.max, Math.max(r.min, p.TR));
   clearPreset(); buildControls(); update();
@@ -116,7 +115,7 @@ $("preset").addEventListener("change", () => {
   p = { ...PROTOCOL_DEFAULTS, ...defaultParams(null, p.field, key) }; // protocol presets are single-slice
   p.invThick = defaultInvThick(p.seq);
   $("seq").value = p.seq;
-  beforeDixon = null;
+  beforeDixon = null; dixBwAuto = false; // a protocol sets its own bandwidth
   buildControls(); update();
   syncVoxelTab(was);
 });
@@ -134,6 +133,7 @@ function slider(key, label, min, max, step, fmt = (v) => v) {
   out.textContent = fmt(Number(input.value));
   input.addEventListener("input", () => {
     p[key] = Number(input.value);
+    if (key === "BW") dixBwAuto = false;
     out.textContent = fmt(p[key]);
     markEdited(); update();
   });
@@ -165,7 +165,7 @@ function buildControls() {
   }
   if (p.seq === "DIR") p.TI = p.TI1;
   if (p.seq === "Dixon") {
-    const { step, max } = dixonTeRange(p.field, p.BW), ms = (v) => v.toFixed(2); // the range follows the bandwidth (syncDixonControls)
+    const { step, max } = dixonTeRange(p.field, p), ms = (v) => v.toFixed(2); // the range follows the bandwidth (syncDixonControls)
     contrast.append(checkbox("dixAuto", "Set echo times automatically"));
     contrast.append(slider("TEop", "TE opposed-phase (ms)", step, max, step, ms));
     contrast.append(slider("TEip", "TE in-phase (ms)", step, max, step, ms));
@@ -261,7 +261,7 @@ function syncSliceControls() {
 // "automatic" is ticked; the off-resonance slider is disabled while B0 non-uniformity is off.
 function syncDixonControls() {
   if (p.seq !== "Dixon" || !$("c_TEop")) return;
-  const { max } = dixonTeRange(p.field, p.BW); // a low bandwidth pushes the echoes later, so the sliders reach further
+  const { max } = dixonTeRange(p.field, p); // a low bandwidth pushes the echoes later, so the sliders reach further
   for (const k of ["TEop", "TEip"]) {
     const el = $(`c_${k}`);
     el.disabled = !!p.dixAuto;
@@ -270,6 +270,7 @@ function syncDixonControls() {
     $(`c_${k}V`).textContent = p[k].toFixed(2);
   }
   $("c_b0Hz").disabled = !p.b0On;
+  if (dixBwAuto && $("c_BW")) { $("c_BW").value = p.BW; $("c_BWV").textContent = p.BW; } // the bandwidth that follows the other settings
 }
 
 // The fat-water plot tab exists only for Dixon: it is opened when Dixon is chosen and closed when it is left.
@@ -357,11 +358,9 @@ function renderNotes(m) {
     const d = t.dixon, cycle = 2 * d.halfPeriodMs;
     $("dixNote").textContent = `At ${p.field.replace("T", " T")} fat precesses ${d.shiftHz.toFixed(0)} Hz slower than water, so the two are `
       + `opposed every ${cycle.toFixed(2)} ms starting at ${d.halfPeriodMs.toFixed(2)} ms, and in phase at multiples of ${cycle.toFixed(2)} ms. `
-      + `At ${p.BW} Hz/px the first echo can be no earlier than ${d.minTE.toFixed(2)} ms and the two echoes no closer than ${d.minSpacing.toFixed(2)} ms.`
+      + `With these gradients, at ${p.BW} Hz/px the first echo can be no earlier than ${d.minTE.toFixed(2)} ms and the two echoes no closer than ${d.minSpacing.toFixed(2)} ms.`
       // (said only of the automatic pair: times set by hand sit on the slider's grid, a hair off the exact ones)
-      + (d.adjacent || !p.dixAuto ? "" : p.BW < DIXON_BW_RANGE[1]
-        ? " These two echoes are not neighbours in the fat–water cycle. A higher bandwidth shortens the read-out and would bring them closer, which makes the water and fat images less sensitive to B0 errors."
-        : " These two echoes are not neighbours in the fat–water cycle: at this field strength the cycle is too fast for the read-out, even at the highest bandwidth.");
+      + (d.adjacent || !p.dixAuto ? "" : ` At ${d.best.BW} Hz/px the pair would be the earliest and closest these gradients can play, which makes the water and fat images less sensitive to B0 errors.`);
   }
   const [px, py] = m.pixelMm;
   if ($("geomNote")) $("geomNote").textContent = `Pixel ${px.toFixed(2)} × ${py.toFixed(2)} mm, voxel ${m.voxelVol.toFixed(2)} mm³`

@@ -170,8 +170,10 @@ test("irResidual reports how much the neighbours add, even when that happens to 
 test("Dixon packs slices like a gradient echo, long enough for the second echo, with no stray TE message", () => {
   const p = { ...PROTOCOL_DEFAULTS, ...defaultParams("Dixon", "3.0T"), fovRead: 280, fovPhase: 280, slices: 8 };
   assert.equal(protocolMode("Dixon"), "packed");
-  assert.equal(builderName(p), "GRE");
-  assert.equal(builderParams(p).TE, Math.max(p.TEop, p.TEip));
+  assert.equal(builderName(p), "DIXON");
+  assert.equal(builderParams(p).TE, Math.min(p.TEop, p.TEip));
+  assert.equal(builderParams(p).TE2, Math.max(p.TEop, p.TEip));
+  assert.equal(builderParams({ ...p, seq: "GRE" }).TE2, undefined);
   const t = protocolTiming(p);
   assert.equal(t.mode, "packed"); assert.equal(t.N, 8);
   assert.ok(Number.isFinite(t.maxSlices) && t.maxSlices >= 1);

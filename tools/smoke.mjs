@@ -204,7 +204,8 @@ const PAGES = [
     ["set", "seq", "MPRAGE"],
     ["expect", "MPRAGE: no slice controls", `!document.getElementById("c_slices")`],
     // two-point Dixon: its own controls, four images and a B0 map, the fat-water plot, and a clean return to another sequence
-    ["set", "seq", "FSE"], ["wait", 400],
+    // (a 5 mm slice: the 1 mm slice left by MPRAGE needs a stronger slice-select gradient than the 1 ms Dixon pulse can have)
+    ["set", "seq", "FSE"], ["set", "c_sliceMm", 5], ["wait", 400],
     ["expect", "before Dixon: FSE at 300 Hz/px with fat saturation on (remembered for the return)", `(async () => {
       const bw = document.getElementById("c_BW"); window.__bw0 = bw.value;
       bw.value = 300; bw.dispatchEvent(new Event("input", { bubbles: true }));
@@ -218,18 +219,21 @@ const PAGES = [
       return (document.getElementById("seq").selectedOptions[0].textContent === "Dixon (2-point GRE)"
         && ["dix_ip", "dix_op", "dix_water", "dix_fat"].every((id) => vis(id) && document.querySelector("#" + id + " canvas").width > 1)
         && !vis("dix_b0") && vis("dixonNote")) || "buttons"; })()`],
-    ["expect", "Dixon at 3 T: echo times 1.12 and 2.24 ms at 1230 Hz/px, set automatically", `(() => {
-      const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, document.getElementById("c_BW").value].join(" ");
-      return (t === "1.12 2.24 1230" && document.getElementById("c_TEop").disabled && document.getElementById("c_dixAuto").checked) || t; })()`],
+    ["expect", "Dixon at 3 T: in-phase 2.24 and opposed-phase 3.36 ms (the earliest pair the gradients can play) at the lowest bandwidth that reaches it, set automatically", `(() => {
+      const bw = Number(document.getElementById("c_BW").value); window.__dixBw3 = bw; // (1400 at the default matrix and FOV; less for a smaller matrix)
+      const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, bw].join(" ");
+      return (t.startsWith("3.36 2.24 ") && bw >= 900 && bw <= 1500 && document.getElementById("c_BWV").textContent === String(bw) && document.getElementById("c_TEop").disabled && document.getElementById("c_dixAuto").checked) || t; })()`],
     ["expect", "Dixon: the fat-water plot is selected and drawn; no fat saturation box; no explorer link", `(() => {
       const n = document.querySelectorAll("#plotVoxel .scatterlayer .trace").length;
       return (document.getElementById("tabBtnVoxel").getAttribute("aria-selected") === "true" && n >= 2 && !document.getElementById("c_fatSat")
         && document.getElementById("kExplorer").hidden && !document.getElementById("kExplorerNote").hidden) || "traces " + n; })()`],
     ["set", "field", "1.5T"], ["wait", 500],
-    ["expect", "Dixon at 1.5 T: echo times 2.24 and 4.47 ms at 520 Hz/px", `(() => {
-      const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, document.getElementById("c_BW").value].join(" ");
-      return t === "2.24 4.47 520" || t; })()`],
+    ["expect", "Dixon at 1.5 T: echo times 2.24 and 4.47 ms, and the bandwidth followed the field down", `(() => {
+      const bw = Number(document.getElementById("c_BW").value);
+      const t = [document.getElementById("c_TEopV").textContent, document.getElementById("c_TEipV").textContent, bw].join(" ");
+      return (t.startsWith("2.24 4.47 ") && bw >= 400 && bw <= 600) || t; })()`],
     ["set", "field", "3.0T"], ["wait", 500],
+    ["expect", "back at 3 T the bandwidth is the 3 T default again", `Number(document.getElementById("c_BW").value) === window.__dixBw3 || document.getElementById("c_BW").value`],
     ["expect", "Dixon with uniform B0: the fat image is nearly empty over the frontal brain", `(() => {
       const d = document.getElementById("dixonBar").dataset, w = Number(d.waterFrontal);
       window.__fat0 = Number(d.fatFrontal);
@@ -241,7 +245,7 @@ const PAGES = [
       const late = Math.max(Number(document.getElementById("c_TEopV").textContent), Number(document.getElementById("c_TEipV").textContent));
       return (late > 15 && Number(op.max) >= late && ip.max === op.max && Math.abs(Number(op.value) - Number(document.getElementById("c_TEopV").textContent)) < 0.011
         && Math.abs(Number(ip.value) - Number(document.getElementById("c_TEipV").textContent)) < 0.011) || t; })()`],
-    ["set", "c_BW", 1230], ["wait", 400],
+    ["set", "c_BW", 1400], ["wait", 400],
     ["click", "c_b0On"], ["set", "c_b0Hz", 300], ["wait", 700],
     ["expect", "Dixon with 300 Hz of B0 error: water appears in the fat image, and the B0 button shows", `(() => {
       const f = Number(document.getElementById("dixonBar").dataset.fatFrontal);
@@ -250,7 +254,7 @@ const PAGES = [
     ["expect", "the B0 map is the image shown", `document.getElementById("dixonBar").dataset.view === "b0" && document.getElementById("dix_b0").getAttribute("aria-pressed") === "true"`],
     ["click", "c_b0On"], ["wait", 400],
     ["expect", "B0 switched off while its map was shown: back to an image, B0 button hidden", `document.getElementById("dixonBar").dataset.view !== "b0" && !document.getElementById("dix_b0").checkVisibility()`],
-    ["click", "c_dixAuto"], ["set", "c_TEop", 1.12], ["set", "c_TEip", 2.24], ["wait", 500],
+    ["click", "c_dixAuto"], ["set", "c_TEip", 2.24], ["set", "c_TEop", 3.36], ["wait", 500],
     ["expect", "hand-set to the neighbouring pair (on the slider's 0.01 ms grid): the note does not call them 'not neighbours'", `(() => {
       const t = document.getElementById("dixNote").textContent;
       return (!t.includes("not neighbours") && t.includes("447 Hz")) || t; })()`],
@@ -261,7 +265,7 @@ const PAGES = [
     ["click", "c_dixAuto"], ["set", "c_slices", 8], ["wait", 500],
     ["expect", "Dixon with 8 slices: automatic times return, no timing error", `(() => {
       const m = document.getElementById("messages").innerText, s = document.getElementById("meters").innerText;
-      return (document.getElementById("c_TEopV").textContent === "1.12" && !m.includes("too short") && !m.includes("too close")
+      return (document.getElementById("c_TEopV").textContent === "3.36" && !m.includes("too short") && !m.includes("too close")
         && s.includes("Slices: 8 (max ") && s.includes(" per TR) · 1 concatenation")) || m + " / " + s; })()`],
     ["set", "c_slices", 1],
     ["set", "seq", "FSE"], ["wait", 500],

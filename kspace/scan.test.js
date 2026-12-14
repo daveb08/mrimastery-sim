@@ -15,7 +15,7 @@ const params = (name, extra) => {
 };
 const build = (name, P, rows) => (name === "SE" || name === "GRE" ? BUILDERS[name](P, rows[0]) : BUILDERS[name](P, rows));
 // the explorer's per-shot samples, straight from the full sequence (what it built before)
-const direct = (seq) => adcSamples(seq, prepare(seq)).map((s) => ({ t: s.t, col: Math.round(s.colExact), row: Math.round(s.rowExact), slice: s.slice ?? 0 }));
+const direct = (seq) => adcSamples(seq, prepare(seq)).map((s) => ({ t: s.t, col: Math.round(s.colExact), row: Math.round(s.rowExact), slice: s.slice ?? 0, echo: s.echo ?? 0 }));
 
 test("one slice: every shot is the full sequence, built exactly as before", () => {
   for (const name of ["SE", "GRE", "FSE", "EPI"]) {

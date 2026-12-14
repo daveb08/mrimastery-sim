@@ -126,14 +126,15 @@ test("Dixon label signals: one table per echo, each the gradient-echo signal at 
   const at = (te) => labelSignals(computeModel({ ...dixP, TE: te }), { ...dixP, TE: te });
   assert.deepEqual(Array.from(luts.op), Array.from(at(dixP.TEop)));
   assert.deepEqual(Array.from(luts.ip), Array.from(at(dixP.TEip)));
-  assert.ok(luts.op[LABELS.FAT] > luts.ip[LABELS.FAT], "the earlier echo has decayed less");
+  const [first, second] = dixP.TEop < dixP.TEip ? [luts.op, luts.ip] : [luts.ip, luts.op];
+  assert.ok(first[LABELS.FAT] > second[LABELS.FAT], "the earlier echo has decayed less");
 });
 
 test("without B0 error or noise the water and fat images are the tissues' own signals", () => {
   const luts = dixonLuts(dixP), r = renderDixon(mixSampling(), flat(0), luts, dixOpts());
   const w = (luts.ip[LABELS.WM] + luts.op[LABELS.WM]) / 2, f = (luts.ip[LABELS.FAT] + luts.op[LABELS.FAT]) / 2; // mean of the two echoes
-  dixNear(r.water[0], w, 1e-6); dixNear(r.fat[0], (luts.op[LABELS.WM] - luts.ip[LABELS.WM]) / 2, 1e-6, "T2* difference only");
-  dixNear(r.fat[1], f, 1e-6); dixNear(r.water[1], (luts.op[LABELS.FAT] - luts.ip[LABELS.FAT]) / 2, 1e-6);
+  dixNear(r.water[0], w, 1e-6); dixNear(r.fat[0], Math.abs(luts.op[LABELS.WM] - luts.ip[LABELS.WM]) / 2, 1e-6, "T2* difference only");
+  dixNear(r.fat[1], f, 1e-6); dixNear(r.water[1], Math.abs(luts.op[LABELS.FAT] - luts.ip[LABELS.FAT]) / 2, 1e-6);
   // a mixed pixel: each result is its own tissue's mean over the echoes, less half the other tissue's T2* decay between them
   const dW = (luts.op[LABELS.WM] - luts.ip[LABELS.WM]) / 2, dF = (luts.op[LABELS.FAT] - luts.ip[LABELS.FAT]) / 2;
   dixNear(r.water[2], 0.7 * w - 0.3 * dF, 1e-6); dixNear(r.fat[2], 0.3 * f - 0.7 * dW, 1e-6);
