@@ -66,6 +66,12 @@
   #strip figcaption { font-size: .72rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   #strip figcaption .pass-state { display: block; }
   .kpanels.dixon { grid-template-columns: 1fr 1fr 1fr; }
+  /* the note under the k-space figure(s) sits in the space beside the taller image column */
+  .kpanels { grid-template-rows: auto 1fr; }
+  .kpanels > .rpanel { grid-column: 2; grid-row: 1 / span 2; }
+  .kpanels.dixon > .rpanel { grid-column: 3; }
+  .kpanels > .kpath-note { grid-column: 1; grid-row: 2; margin: 0; text-align: center; }
+  .kpanels.dixon > .kpath-note { grid-column: 1 / span 2; }
   .kpanels > div[hidden] { display: none; }
   .dixbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
   .dixbar[hidden], .dixbtn[hidden] { display: none; }
@@ -77,7 +83,8 @@
   #controls .check { display: flex; align-items: center; gap: 6px; }
   #controls .check input { width: auto; margin: 0; }
   #controls .check label { margin: 0; color: var(--text); }
-  @media (max-width: 800px) { .kpanels, .kpanels.dixon { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) { .kpanels, .kpanels.dixon { grid-template-columns: 1fr; }
+    .kpanels > .rpanel, .kpanels.dixon > .rpanel, .kpanels > .kpath-note, .kpanels.dixon > .kpath-note { grid-column: auto; grid-row: auto; } }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="../shared/text-size.js"></script>
@@ -181,7 +188,7 @@
         <div><h2><span id="kTitle">K-space: the path so far and the samples taken</span><span class="slice-of"></span></h2><canvas id="kCanvas" width="560" height="560"></canvas></div>
         <!-- two-point Dixon only: the second echo of each TR fills its own k-space -->
         <div id="kPanel2" hidden><h2><span id="kTitle2">Echo 2</span><span class="slice-of"></span></h2><canvas id="kCanvas2" width="560" height="560"></canvas></div>
-        <div><h2><span id="rTitle">Image from the samples taken so far</span><span class="slice-of"></span></h2>
+        <div class="rpanel"><h2><span id="rTitle">Image from the samples taken so far</span><span class="slice-of"></span></h2>
           <div class="dixbar" id="dixonBar" role="group" aria-label="Dixon image shown" hidden>
             <button type="button" class="dixbtn" id="dix_ip" aria-pressed="true"><canvas width="1" height="1"></canvas><span>In-phase</span></button>
             <button type="button" class="dixbtn" id="dix_op" aria-pressed="false"><canvas width="1" height="1"></canvas><span>Opposed-phase</span></button>
@@ -191,6 +198,7 @@
           </div>
           <canvas id="rCanvas" width="1" height="1"></canvas>
           <label class="fixed-wl" title="Ticked: every frame uses the grey scale of the finished image, so you see the image build up on one scale; the first lines look dark because they hold little of the signal. Unticked: the grey scale is re-fitted to each frame, which exaggerates the change when the centre of k-space arrives."><input type="checkbox" id="fixedWl"> Keep brightness fixed (scale of the finished image)</label></div>
+        <p class="caption kpath-note">The path runs a little outside the sampled box because the read-out gradient is still ramping when the ADC is off.</p>
       </div>
       <div class="transport">
         <button class="btn" id="play">▶ Play</button>
@@ -232,7 +240,7 @@
       <li>D.L. Collins, A.P. Zijdenbos, V. Kollokian, J.G. Sled, N.J. Kabani, C.J. Holmes, A.C. Evans: Design and Construction of a Realistic Digital Brain Phantom. IEEE Transactions on Medical Imaging 17(3):463-468, 1998.</li>
       <li>B. Aubert-Broche, M. Griffin, G.B. Pike, A.C. Evans, D.L. Collins: Twenty new digital brain phantoms for creation of validation image data bases. IEEE Transactions on Medical Imaging 25(11):1410-1416, 2006.</li>
       </ul></details>
-      <p class="caption">The blue line is the path k(t) traced during this TR; the dot is where k is now. The path runs a little outside the sampled box because the read-out gradient is still ramping when the ADC is off. During the ADC windows
+      <p class="caption">The blue line is the path k(t) traced during this TR; the dot is where k is now. During the ADC windows
         the signal is sampled and k-space fills in. Idle time (the shaded breaks in the diagram) is skipped during playback, except in
         real time, which plays every millisecond of the scan.
         The phantom image is noise-free here so that the effect of the sampling stands out.</p>
