@@ -687,7 +687,9 @@ async function launch() {
   const args = ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb",
     // sets navigator.webdriver, so shared/clarity.js skips Microsoft Clarity and test runs are not recorded as visits
-    "--enable-automation", "about:blank"];
+    "--enable-automation",
+    // Chrome no longer falls back to software WebGL on its own (seen 2026-12-19); without this the Bloch 3D view never draws
+    "--enable-unsafe-swiftshader", "about:blank"];
   if (process.env.CI) args.push("--no-sandbox");
   const proc = spawn(findChrome(), args, { stdio: "ignore" });
   const portFile = join(profile, "DevToolsActivePort");
