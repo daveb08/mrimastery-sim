@@ -685,7 +685,9 @@ function findChrome() {
 async function launch() {
   const profile = mkdtempSync(join(tmpdir(), "smoke-chrome-"));
   const args = ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-    "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb", "about:blank"];
+    "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb",
+    // sets navigator.webdriver, so shared/clarity.js skips Microsoft Clarity and test runs are not recorded as visits
+    "--enable-automation", "about:blank"];
   if (process.env.CI) args.push("--no-sandbox");
   const proc = spawn(findChrome(), args, { stdio: "ignore" });
   const portFile = join(profile, "DevToolsActivePort");
@@ -716,8 +718,8 @@ async function launch() {
 // ---- running one page --------------------------------------------------------------------------------------------
 async function runPage(cdp, base, page, outDir) {
   const problems = [], warnings = [], urls = new Map();
-  // Visitor analytics (Cloudflare's beacon) is not part of the page and is blocked or unreachable on test machines.
-  const external = (url) => /^https?:\/\/([^/]*\.)?cloudflareinsights\.com\//.test(url ?? "");
+  // Visitor analytics (Cloudflare's beacon, Microsoft Clarity) is not part of the page and is blocked or unreachable on test machines.
+  const external = (url) => /^https?:\/\/([^/]*\.)?(cloudflareinsights\.com|clarity\.ms)\//.test(url ?? "");
   const record = (m) => {
     if (m.method === "Network.requestWillBeSent") {
       urls.set(m.params.requestId, m.params.request.url);
