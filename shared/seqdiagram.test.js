@@ -181,3 +181,13 @@ test("inversion pulses of a multi-slice inversion-recovery sequence carry their 
   const svg = diagramSvg(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500, slices: 3 }, rows));
   for (const s of ["S1", "S2", "S3"]) assert.equal(svg.split(`>${s}</text>`).length - 1, 2, `${s}: once at its inversion, once at its excitation`);
 });
+
+test("the left margin grows with the text size, so the row labels are not cut off", () => {
+  const gre = gradientEcho({ ...P, TE: 5, TR: 50 }, 0);
+  assert.equal(diagramGeometry(gre, {}).left, 58);
+  assert.equal(diagramGeometry(gre, { fontScale: 1 }).left, 58);
+  const big = diagramGeometry(gre, { fontScale: 1.3 });
+  assert.ok(big.left >= 8 + 1.3 * 47, `left ${big.left}`); // the widest label is about 47 units at scale 1, 8 from the plot
+  assert.equal(big.plotW, big.W - big.left - big.right);
+  assert.match(diagramSvg(gre, { fontScale: 1.3 }), new RegExp(`<clipPath id="sdclip"><rect x="${big.left}"`));
+});

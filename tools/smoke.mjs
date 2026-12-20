@@ -496,6 +496,15 @@ const PAGES = [
         const d = c.getContext("2d").getImageData(x0, y0, Math.round(0.035 * S), Math.round(0.15 * S)).data; let n = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i + 2] > d[i] + 40) n++; return n; };
       const v = [blue("kCanvas"), blue("kCanvas2")]; return (v[0] === 0 && v[1] > 0) || v.join(" "); })()`],
+    ["expect", "Dixon, 2 slices: no label left of the sequence diagram is cut off, at the normal and the largest text size", `(() => {
+      const worst = () => Math.min(...[...document.querySelectorAll("#diagram text, #cursor text")].map((t) => t.getBBox().x));
+      const out = [];
+      for (const s of ["1", "1.3"]) {
+        document.documentElement.style.setProperty("--ts", s); window.dispatchEvent(new Event("textsizechange"));
+        out.push(worst().toFixed(1));
+      }
+      document.documentElement.style.setProperty("--ts", "1"); window.dispatchEvent(new Event("textsizechange"));
+      return out.every((x) => +x >= 2) || out.join(" "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
