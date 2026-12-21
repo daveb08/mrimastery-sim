@@ -789,8 +789,9 @@ function tileFrame() {
 function markStrip() {
   const note = $("passOrderNote");
   note.hidden = !scan.xt || scan.C <= 1;
-  note.textContent = scan.C === 2 ? "Passes run one after another: pass 1 is complete before pass 2 starts."
-    : "Passes run one after another: each is complete before the next starts.";
+  note.textContent = (scan.C === 2 ? "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts."
+    : "On a scanner the passes run one after another: each is complete before the next starts.")
+    + ` This page plays one pass at a time: pass ${scan.pass + 1}, which holds the selected slice. Click a slice in another pass to play that pass.`;
   if (!scan.xt) return;
   $("stripLabelNote").textContent = strip.inverted
     ? "Labels give the slice number, its place in the acquisition order and the residual signal of the nulled tissue (CSF or fat), as a percentage of that tissue's full signal: the neighbours' inversions raise it."
