@@ -63,6 +63,8 @@ Units: ms, Hz, mT/m, mm. Add physics as pure functions with a test first.
   (`opts.ladder`, ...) so the other page's output does not change.
 - Bloch convention: `dM/dt = γ M×B` in the rotating frame; +x RF tips Mz toward +y; positive off-resonance precesses clockwise.
   The spoiled-GRE test hard-codes a value from the contrast physics; update it if that equation changes.
+- k-space explorer: which slice is "playing" is decided by the excitations only (`excitesOf` in `kspace/strip.js`), never by
+  inversions; the small k-spaces in the strip reuse `drawKspace`, so a change to the large panel's drawing changes them too.
 - k-space explorer: with several concatenations, slices are split into passes (pass k holds slices k, k + C, ...), passes
   run one after another, and slice order only sets the order within a pass.
 - Explainers (`explainers/`): links to the simulators and to the contact form open in a new tab (`target="_blank" rel="noopener"`), so readers keep their place in the article.
