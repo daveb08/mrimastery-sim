@@ -496,6 +496,18 @@ const PAGES = [
         const d = c.getContext("2d").getImageData(x0, y0, Math.round(0.035 * S), Math.round(0.15 * S)).data; let n = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i + 2] > d[i] + 40) n++; return n; };
       const v = [blue("kCanvas"), blue("kCanvas2")]; return (v[0] === 0 && v[1] > 0) || v.join(" "); })()`],
+    ["expect", "Dixon, slice 2 of 2 shown, end of the TR (slice 2 played last): the dot is blue and no other slice is named", `(() => {
+      const cv = document.getElementById("kCanvas2"), S = cv.width, d = cv.getContext("2d").getImageData(0, Math.round(0.47 * S), Math.round(0.1 * S), Math.round(0.06 * S)).data;
+      let blue = 0, grey = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 2] > 200 && d[i] < 170) blue++; else if (Math.abs(d[i] - d[i + 1]) < 10 && Math.abs(d[i + 1] - d[i + 2]) < 10 && d[i] > 110 && d[i] < 200) grey++; }
+      return (blue > 20 && cv.dataset.otherSlice === undefined && document.getElementById("kCanvas").dataset.otherSlice === undefined) || [blue, grey, cv.dataset.otherSlice].join(" "); })()`],
+    ["url", "?seq=DIXON&slices=2&sel=0"], ["wait", 1500],
+    ["set", "time", 999], ["wait", 300],
+    ["expect", "Dixon, slice 1 of 2 shown, end of the TR (slice 2 played last): the dot is grey and the panel names slice 2", `(() => {
+      const cv = document.getElementById("kCanvas2"), S = cv.width, d = cv.getContext("2d").getImageData(0, Math.round(0.47 * S), Math.round(0.1 * S), Math.round(0.06 * S)).data;
+      let blue = 0, grey = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 2] > 200 && d[i] < 170) blue++; else if (Math.abs(d[i] - d[i + 1]) < 10 && Math.abs(d[i + 1] - d[i + 2]) < 10 && d[i] > 110 && d[i] < 200) grey++; }
+      return (grey > 20 && cv.dataset.otherSlice === "2") || [blue, grey, cv.dataset.otherSlice].join(" "); })()`],
     ["expect", "Dixon, 2 slices: no label left of the sequence diagram is cut off, at the normal and the largest text size", `(() => {
       const worst = () => Math.min(...[...document.querySelectorAll("#diagram text, #cursor text")].map((t) => t.getBBox().x));
       const out = [];

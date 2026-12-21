@@ -314,6 +314,10 @@ function renderCursor() {
 function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true) {
   const ctx = cv.getContext("2d"), S = cv.width;
   const { nx, ny } = scan, shot = shotNow(), path = pathOf(shot);
+  // several slices in the TR: each excitation starts that slice's own path; only the slice shown is drawn in blue
+  const exc = shot.seq.events.filter((e) => e.kind === "rf" && e.role === "excite" && e.slice !== undefined).sort((a, b) => a.center - b.center);
+  const owner = (t) => { let s = exc[0]?.slice; for (const e of exc) if (e.center <= t) s = e.slice; return s; };
+  const other = (t) => exc.length > 0 && owner(t) !== state.sel;
   // scale: the grid plus any excursion of this TR's path (prephasers reach a little past the edge)
   let ext = Math.max(nx, ny) / 2;
   for (let i = 0; i < path.t.length; i++) ext = Math.max(ext, Math.abs(path.kx[i] / scan.info.dkx), Math.abs(path.ky[i] / scan.info.dky));
@@ -336,25 +340,38 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   const X = (k) => c + (k / scan.info.dkx) * px, Y = (k) => c + (k / scan.info.dky) * px;
   // a refocusing pulse moves k instantly from k to -k: draw that as a dashed jump, not as part of the path
   const jumps = shot.seq.events.filter((e) => e.kind === "rf" && e.role === "refocus").map((e) => e.center);
-  const dashed = [];
-  ctx.strokeStyle = "rgba(127,216,255,.9)"; ctx.lineWidth = 1.6; ctx.beginPath();
-  let last = null;
+  const dashed = [], runs = []; // runs: unbroken stretches of path, each the shown slice's (blue) or another's (grey)
+  let last = null, run = null;
   for (let i = 0; i < path.t.length && path.t[i] <= play.t; i++) {
     if (!mine(path.t[i])) { last = null; continue; } // the other echo's part of the path
-    const x = X(path.kx[i]), y = Y(path.ky[i]);
+    const x = X(path.kx[i]), y = Y(path.ky[i]), o = other(path.t[i]);
     const jumped = i > 0 && jumps.some((tj) => path.t[i - 1] < tj && path.t[i] >= tj);
-    if (!last || jumped) { if (last) dashed.push([last, [x, y]]); ctx.moveTo(x, y); } else ctx.lineTo(x, y);
+    if (run && run.other !== o) last = null; // the next slice's excitation: a new path from the centre
+    if (!last || jumped) { if (last) dashed.push([last, [x, y]]); run = { other: o, pts: [] }; runs.push(run); }
+    run.pts.push([x, y]);
     last = [x, y];
   }
-  ctx.stroke();
+  ctx.lineWidth = 1.6;
+  for (const grey of [true, false]) { // the shown slice's path on top
+    ctx.strokeStyle = grey ? "rgba(150,150,150,.75)" : "rgba(127,216,255,.9)"; ctx.beginPath();
+    for (const r of runs) if (r.other === grey) r.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  }
   ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.2;
   for (const [a, b] of dashed) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   ctx.restore();
+  delete cv.dataset.otherSlice;
   if (!mine(play.t)) return; // the dot is in the other echo's k-space
-  const k = shot.prep.kAt(play.t);
+  const k = shot.prep.kAt(play.t), away = other(play.t);
   const [dx, dy] = last && play.t > 0 ? [X(k[0]), Y(k[1])] : [c, c];
-  ctx.fillStyle = "#7fd8ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+  ctx.fillStyle = away ? "#999" : "#7fd8ff"; ctx.strokeStyle = away ? "#ccc" : "#fff"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(dx, dy, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  if (!away) return;
+  // another slice is playing: its samples go into its own k-space, so say whose path this is
+  cv.dataset.otherSlice = String(owner(play.t) + 1);
+  const txt = `slice ${owner(play.t) + 1} (its k-space is not shown)`, w = ctx.measureText(txt).width;
+  const tx = Math.max(4, dx + 10 + w > S - 4 ? dx - 10 - w : dx + 10), ty = dy - 10 < 14 ? dy + 20 : dy - 10;
+  ctx.fillStyle = "#bbb"; ctx.fillText(txt, tx, ty);
 }
 
 // Dixon: after each excitation (every slice of the TR), the first k-space shows the path up to the moment between that
