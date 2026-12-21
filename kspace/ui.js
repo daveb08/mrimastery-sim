@@ -319,6 +319,19 @@ function renderCursor() {
 }
 
 // Dixon draws two of these: each echo's own samples, and the part of the path that belongs to it (`mine(t)`).
+// The finished k-space K as colours (one 32-bit pixel per sample), kept for as long as K is.
+const tilePics = new WeakMap(), INFERNO_ZERO = new Uint32Array(toInferno(new Float32Array(1)).buffer)[0];
+function tilePicture(K) {
+  let pic = tilePics.get(K);
+  if (!pic) {
+    const logs = new Float32Array(K.re.length);
+    for (let i = 0; i < logs.length; i++) logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i]));
+    pic = new Uint32Array(toInferno(logs).buffer);
+    tilePics.set(K, pic);
+  }
+  return pic;
+}
+
 // `small`: a strip tile (no axis text, a smaller dot). Sets cv.dataset.dot while the dot is drawn.
 function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true, small = false) {
   const ctx = cv.getContext("2d"), S = cv.width;
@@ -329,11 +342,17 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   const px = (S * 0.46) / ext, c = S / 2;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
   // filled k-space (log magnitude), drawn into the grid square
-  const logs = new Float32Array(nx * ny);
-  let taken = 0;
-  for (let i = 0; i < m.length; i++) if (m[i]) { logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i])); taken++; }
+  const logs = small ? null : new Float32Array(nx * ny);
+  let taken = 0, img;
+  if (small) { // a strip tile: the finished k-space's colours (kept), shown where sampled, so a redraw costs little
+    const pic = tilePicture(K), out = new Uint32Array(nx * ny);
+    for (let i = 0; i < m.length; i++) if (m[i]) { out[i] = pic[i]; taken++; } else out[i] = INFERNO_ZERO;
+    img = new Uint8ClampedArray(out.buffer);
+  } else {
+    for (let i = 0; i < m.length; i++) if (m[i]) { logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i])); taken++; }
+    img = toInferno(logs);
+  }
   cv.dataset.samples = String(taken); // read by the page checks
-  const img = toInferno(logs);
   const off = new OffscreenCanvas(nx, ny);
   off.getContext("2d").putImageData(new ImageData(img, nx, ny), 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -615,7 +634,10 @@ function renderDixNote() {
 function renderFrame(forceRecon = false) {
   renderCursor(); drawKspaces(); drawRecon(forceRecon); renderStatus(); refreshStrip(); drawTiles(forceRecon);
 }
-function renderAll() { renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); buildStrip(); }
+function renderAll() {
+  tiles.lo = tiles.hi = 0; tiles.now = undefined; tiles.queue = []; // the strip is rebuilt below: its small k-spaces are the old scan's
+  renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); buildStrip();
+}
 // ---- slice-profile panel (only with more than one slice) ----
 function drawProfiles() {
   const panel = $("profilePanel");
@@ -732,7 +754,8 @@ function layoutTiles() {
 // slice j's small k-space(s): its own samples so far, and its path and dot during its own part of the TR
 function renderTile(j) {
   const fig = $("strip").children[j], cvs = fig ? fig.querySelectorAll("canvas.ktile") : [];
-  if (!cvs.length) return;
+  // (the strip can be a step behind the scan while the settings change: never draw a slice or an echo that is not there)
+  if (!scan.xt || j >= scan.xt.slices.length || cvs.length !== (scan.KE ? 2 : 1)) return;
   const shot = shotNow(), own = sliceMine(shot, j), Ks = sliceKspaces(j);
   if (Ks.length === 1) { drawKspace(cvs[0], Ks[0], mask(0, j), own, true); return; }
   const second = echoSplit(shot);

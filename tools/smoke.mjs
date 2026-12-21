@@ -572,6 +572,27 @@ const PAGES = [
       const big = document.getElementById("kCanvas").dataset.samples, n = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.samples);
       const el = document.getElementById("time"); el.value = 500; const t0 = performance.now(); el.dispatchEvent(new Event("input", { bubbles: true })); const dt = performance.now() - t0;
       return (n.length === 12 && n.every((x) => x === big) && dt < 500) || [dt.toFixed(0), big, n].join(" | "); })()`],
+    ["url", "?seq=GRE&slices=12"], ["click", "fillAll"], ["wait", 1500],
+    ["set", "k_slices", 5], ["wait", 1500],
+    ["expect", "12 slices filled, then 5 slices (review finding: this threw and left the old strip): 5 figures, 5 small k-spaces, the large k-space drawn", `(() => {
+      const v = [document.querySelectorAll("#strip figure").length, document.querySelectorAll("#strip canvas.ktile").length, document.getElementById("kCanvas").dataset.samples];
+      return (v[0] === 5 && v[1] === 5 && v[2] !== undefined) || v.join(" "); })()`],
+    ["url", "?seq=GRE&slices=4"], ["wait", 1500],
+    ["set", "k_seq", "DIXON"], ["wait", 2000],
+    ["expect", "4 slices, gradient echo then Dixon: two small k-spaces per slice, and the large echo-1 panel is still its own (ten times the tiles' pixels would not fit a tile)", `(() => {
+      const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.echo).join(""), k = document.getElementById("kCanvas");
+      const d = k.getContext("2d").getImageData(k.width - 60, k.height / 2 - 20, 60, 20).data; let label = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 100 && Math.abs(d[i] - d[i + 2]) < 20) label++; // the grey "kx" axis label
+      return (t === "01010101" && label > 5) || t + " " + label; })()`],
+    ["url", "?seq=GRE&slices=12&matrix=256"], ["wait", 4000],
+    ["expect", "12 slices, matrix 256, played at 10 TRs per second: at least 80 frames in 2 seconds (review finding: about 60)", `(async () => {
+      const sp = document.getElementById("speed"); sp.value = [...sp.options].find((o) => o.textContent.includes("10 TRs")).value; sp.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("play").click();
+      await new Promise((r) => setTimeout(r, 500));
+      let n = 0; const t0 = performance.now();
+      await new Promise((done) => { const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+      document.getElementById("play").click();
+      return n >= 80 || n; })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
