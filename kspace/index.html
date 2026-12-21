@@ -60,7 +60,9 @@
   #strip { display: flex; flex-wrap: wrap; gap: 8px; }
   #strip figure { margin: 0; width: 112px; cursor: pointer; text-align: center; }
   #strip canvas { display: block; width: 112px; height: 112px; background: #000; border-radius: 4px; image-rendering: pixelated; outline: 2px solid transparent; }
-  #strip figure.sel canvas { outline-color: #7fd8ff; }
+  #strip canvas.ktile { margin-top: 4px; image-rendering: auto; }
+  #strip figure.now canvas { outline-color: #e8c468; } /* the slice being played */
+  #strip figure.sel canvas.thumb { outline-color: #7fd8ff; }
   #strip figure.other { opacity: .45; }
   #passNote { font-size: .9rem; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   #strip figcaption { font-size: .72rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -252,6 +254,7 @@
       <p class="caption">Each thumbnail is built from the same TRs as the main image, with the signal change its neighbours' pulses cause. All use one window and level, so a dimmer slice has lost signal.
         <span id="stripLabelNote">Labels give the slice number, its place in the acquisition order and the white-matter signal change.</span>
         The thumbnails are black until rows have been acquired: press Play or Fill all.
+        <span id="stripKNote"></span>
         With several concatenations, P gives each slice's pass; the TRs shown play the selected slice's pass, and the slices of other
         passes are dimmed (an earlier pass is already acquired, a later one has not started).</p>
     </div>

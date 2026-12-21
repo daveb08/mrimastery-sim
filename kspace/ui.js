@@ -104,7 +104,7 @@ const residualText = (r) => `${r.tissue === "CSF" ? "CSF" : "fat"} ${(r.value * 
 // Generated is the default; BrainWeb replaces it once its data has loaded (choosePhantom). Every cache that depends on
 // the image carries the phantom's source in its key.
 let phantom = createPhantom({ seed: 1, sulcalDepthMm: 14 }), phantomSource = "generated";
-const kCache = new Map();
+const kCache = new Map(), K_CACHE = 40; // room for every slice with a small k-space in the strip, and a few settings back
 // the contrast model's parameters for this scan (shared by the main image and the strip thumbnails)
 function modelParams(P, seq) {
   const name = INVERSION_MODEL[P.inversion] ?? CONTRAST_SEQ[state.seq];
@@ -115,11 +115,11 @@ function modelParams(P, seq) {
   if (name === "Dixon") Object.assign(p, { BW: P.bw, dixAuto: false, TEip: p.TE, TEop: seq.teOp ?? p.TE, fatSat: false });
   return { name, p };
 }
-function phantomKspace(P, seq) {
-  const z = scan.xt ? scan.xt.slices[state.sel].zMm : 14;
+function phantomKspace(P, seq, j = state.sel) {
+  const z = scan.xt ? scan.xt.slices[j].zMm : 14;
   const { name, p } = modelParams(P, seq);
   // this slice's signals: scaled by its neighbours' pulses, or (one inversion per slice) shifted by their inversions
-  const lut = sliceLabelSignals(p, scan.xt ? scan.xt.slices[state.sel] : null, invertedStack(P));
+  const lut = sliceLabelSignals(p, scan.xt ? scan.xt.slices[j] : null, invertedStack(P));
   const factors = scan.xt ? lut : null;
   const key = [phantomSource, name, p.TR.toFixed(1), p.TE.toFixed(2), p.FA, p.TI1.toFixed(1), p.TI2.toFixed(1), P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
   if (!kCache.has(key)) {
@@ -128,7 +128,7 @@ function phantomKspace(P, seq) {
     const K = kspaceOf(v, P.nx, P.ny);
     let max = 0;
     for (let i = 0; i < K.re.length; i++) max = Math.max(max, Math.hypot(K.re[i], K.im[i]));
-    if (kCache.size > 6) kCache.clear();
+    if (kCache.size > K_CACHE) kCache.clear();
     kCache.set(key, { ...K, max });
   }
   return kCache.get(key);
@@ -140,10 +140,10 @@ const scanTimes = () => (state.seq === "DIXON" ? { tr: scan.tr, te: dixTe().ip, 
 
 // Two-point Dixon: the two echoes of the slice shown, each a complex image with its own k-space, and the B0 map.
 // Echo e (0 = first) is of kind scan.kinds[e], at the time actually played (scan.echoes[e]).
-function dixonKspaces(P) {
-  const z = scan.xt ? scan.xt.slices[state.sel].zMm : 14;
+function dixonKspaces(P, j = state.sel) {
+  const z = scan.xt ? scan.xt.slices[j].zMm : 14;
   const te = dixTe(), { p } = modelParams(P, scanTimes());
-  const factors = scan.xt ? labelFactors(scan.xt.slices[state.sel].factor) : null;
+  const factors = scan.xt ? labelFactors(scan.xt.slices[j].factor) : null;
   const b0Hz = P.b0On ? P.b0Hz : 0;
   const key = ["DIXON", phantomSource, p.TR.toFixed(1), te.op.toFixed(4), te.ip.toFixed(4), p.FA, b0Hz, P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
   if (!kCache.has(key)) {
@@ -158,10 +158,16 @@ function dixonKspaces(P) {
       for (let i = 0; i < K.re.length; i++) max = Math.max(max, Math.hypot(K.re[i], K.im[i]));
       out[kind] = { ...K, max };
     }
-    if (kCache.size > 6) kCache.clear();
+    if (kCache.size > K_CACHE) kCache.clear();
     kCache.set(key, out);
   }
   return kCache.get(key);
+}
+
+// Slice j's k-space at the full matrix, as a list: one, or for Dixon the two echoes in the order played.
+function sliceKspaces(j) {
+  if (state.seq === "DIXON") { const d = dixonKspaces(scan.P, j); return scan.kinds.map((kind) => d[kind]); }
+  return [phantomKspace(scan.P, { tr: scan.tr, te: scan.te, ti: scan.info.ti }, j)];
 }
 
 // The k-space (Dixon: the two k-spaces) of the slice shown.
@@ -185,10 +191,12 @@ function pathOf(shot) {
   return shot.path;
 }
 
-// the selected slice's samples taken so far: the single-slice samples, offset to the slice's block in the current TR
-// (Dixon: of one echo, 0 or 1; every other sequence has only echo 0)
-function mask(echo = 0) {
-  const m = new Uint8Array(scan.nx * scan.ny), dt = scan.offset(state.sel);
+// slice j's samples taken so far: the single-slice samples, offset to the slice's block in the current TR
+// (Dixon: of one echo, 0 or 1; every other sequence has only echo 0). A slice in another pass: an earlier pass is
+// finished (everything), a later one has not started (nothing).
+function mask(echo = 0, j = state.sel) {
+  const m = new Uint8Array(scan.nx * scan.ny), dt = scan.offset(j);
+  if (dt === null) return scan.xt.slices[j].pass < scan.pass ? m.fill(1) : m;
   for (let s = 0; s < play.shot; s++) for (const p of scan.shots[s].samples) if (p.echo === echo) m[p.row * scan.nx + p.col] = 1;
   for (const p of scan.shots[play.shot].samples) if (p.echo === echo && p.t + dt <= play.t) m[p.row * scan.nx + p.col] = 1;
   return m;
@@ -322,7 +330,9 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
   // filled k-space (log magnitude), drawn into the grid square
   const logs = new Float32Array(nx * ny);
-  for (let i = 0; i < m.length; i++) if (m[i]) logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i]));
+  let taken = 0;
+  for (let i = 0; i < m.length; i++) if (m[i]) { logs[i] = Math.log1p(Math.hypot(K.re[i], K.im[i])); taken++; }
+  cv.dataset.samples = String(taken); // read by the page checks
   const img = toInferno(logs);
   const off = new OffscreenCanvas(nx, ny);
   off.getContext("2d").putImageData(new ImageData(img, nx, ny), 0, 0);
@@ -603,7 +613,7 @@ function renderDixNote() {
 }
 
 function renderFrame(forceRecon = false) {
-  renderCursor(); drawKspaces(); drawRecon(forceRecon); renderStatus(); refreshStrip();
+  renderCursor(); drawKspaces(); drawRecon(forceRecon); renderStatus(); refreshStrip(); drawTiles(forceRecon);
 }
 function renderAll() { renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); buildStrip(); }
 // ---- slice-profile panel (only with more than one slice) ----
@@ -661,6 +671,9 @@ $("profileTissue").addEventListener("change", drawProfiles);
 const stripCaches = {};
 const stripCacheFor = (source, ph) => stripCaches[source] ??= createSampleCache((z, th, fov, m) =>
   sampleSlice(ph, "axial", z, { nx: m, ny: m, fovRead: fov[0], fovPhase: fov[1], thicknessMm: th }));
+const K_DIAGRAM_CAP = 12; // small k-spaces in the strip, at most (Dixon has two per slice)
+// which slices have small k-spaces ([lo, hi)), those still to draw, the TR they were drawn for and the slice playing then
+const tiles = { lo: 0, hi: 0, queue: [], raf: 0, shot: -1, now: undefined };
 const strip = { queue: [], key: null, K: [], mask: null, lut: null, wl: null, refP99: -1, drawn: new Set(), m: 0, raf: 0, cache: stripCacheFor("generated", phantom) };
 
 function buildStrip() {
@@ -680,12 +693,73 @@ function buildStrip() {
   for (let j = 0; j < N; j++) {
     const fig = document.createElement("figure");
     fig.dataset.j = j;
-    fig.innerHTML = `<canvas width="${m}" height="${m}"></canvas><figcaption></figcaption>`;
+    fig.innerHTML = `<canvas class="thumb" width="${m}" height="${m}"></canvas><figcaption></figcaption>`;
     fig.addEventListener("click", () => selectSlice(j));
     el.appendChild(fig);
   }
+  tiles.lo = tiles.hi = 0; tiles.now = undefined;
   markStrip();
   refreshStrip(true);
+}
+
+// ---- a small live k-space under each slice's thumbnail (Dixon: two), for the slices nearest the selected one ----
+const TILE_PX = 224; // drawn at twice the 112 px they are shown at
+
+// Give the slices in the window their canvases and take them from the others; says what they are under the strip.
+function layoutTiles() {
+  const N = scan.xt.slices.length, echoes = scan.KE ? 2 : 1, cap = Math.floor(K_DIAGRAM_CAP / echoes);
+  const [lo, hi] = kspaceWindow(N, state.sel, cap);
+  $("stripKNote").textContent = (echoes === 2
+    ? "The two small k-spaces under each image are that slice's own (echo 1 above echo 2): they fill, and show the path and the dot, only while that slice is being played (gold outline)."
+    : "The small k-space under each image is that slice's own: it fills, and shows the path and the dot, only while that slice is being played (gold outline).")
+    + (N > cap ? ` Only the ${cap} slices nearest the selected one have a k-space.` : "");
+  const have = $("strip").querySelector("canvas.ktile");
+  if (lo === tiles.lo && hi === tiles.hi && have && $("strip").children[lo].querySelectorAll("canvas.ktile").length === echoes) return;
+  tiles.lo = lo; tiles.hi = hi;
+  for (const fig of $("strip").children) {
+    const j = Number(fig.dataset.j), want = j >= lo && j < hi ? echoes : 0, got = fig.querySelectorAll("canvas.ktile");
+    if (got.length === want) continue;
+    for (const c of got) c.remove();
+    for (let e = 0; e < want; e++) {
+      const c = document.createElement("canvas");
+      c.className = "ktile"; c.width = c.height = TILE_PX; c.dataset.echo = e;
+      fig.insertBefore(c, fig.querySelector("figcaption"));
+    }
+  }
+  drawTiles(true);
+}
+
+// slice j's small k-space(s): its own samples so far, and its path and dot during its own part of the TR
+function renderTile(j) {
+  const fig = $("strip").children[j], cvs = fig ? fig.querySelectorAll("canvas.ktile") : [];
+  if (!cvs.length) return;
+  const shot = shotNow(), own = sliceMine(shot, j), Ks = sliceKspaces(j);
+  if (Ks.length === 1) { drawKspace(cvs[0], Ks[0], mask(0, j), own, true); return; }
+  const second = echoSplit(shot);
+  drawKspace(cvs[0], Ks[0], mask(0, j), (t) => own(t) && !second(t), true);
+  drawKspace(cvs[1], Ks[1], mask(1, j), (t) => own(t) && second(t), true);
+}
+
+// Every frame: redraw the small k-spaces of the slice being played and of the one played just before (its dot goes),
+// and mark the playing slice's figure. When the TR or the settings have changed, queue all of them a few per frame.
+function drawTiles(force = false) {
+  if (!scan.xt || !$("strip").children.length) return;
+  const now = playingSlice(excitesOf(shotNow().seq.events), play.t);
+  if (now !== tiles.now || force) for (const fig of $("strip").children) fig.classList.toggle("now", Number(fig.dataset.j) === now);
+  const inWin = (j) => j !== undefined && j >= tiles.lo && j < tiles.hi;
+  if (force || play.shot !== tiles.shot) {
+    tiles.shot = play.shot;
+    tiles.queue = Array.from({ length: tiles.hi - tiles.lo }, (_, i) => tiles.lo + i).sort((a, b) => (b === state.sel) - (a === state.sel));
+  }
+  for (const j of new Set([now, tiles.now])) if (inWin(j)) { renderTile(j); tiles.queue = tiles.queue.filter((k) => k !== j); }
+  tiles.now = now;
+  if (tiles.queue.length && !tiles.raf) tiles.raf = requestAnimationFrame(tileFrame);
+}
+
+function tileFrame() {
+  tiles.raf = 0;
+  pump(tiles.queue, renderTile, 40);
+  if (tiles.queue.length) tiles.raf = requestAnimationFrame(tileFrame);
 }
 
 // signed WM change and acquisition order under each thumbnail; outline the selected slice
@@ -712,6 +786,7 @@ function markStrip() {
     fig.classList.toggle("other", sl.pass !== scan.pass); // in another pass: not played in the TRs shown
     fig.title = sl.pass === scan.pass ? "" : sl.pass < scan.pass ? `Pass ${sl.pass + 1}: acquired before this pass` : `Pass ${sl.pass + 1}: acquired after this pass`;
   }
+  layoutTiles(); // the window follows the selected slice
 }
 
 // queue every thumbnail again when the acquired rows have changed (a TR boundary, Fill all, Reset)
@@ -775,7 +850,7 @@ function renderThumb(j) {
   const mk = sl.pass === scan.pass ? strip.mask : sl.pass < scan.pass ? strip.done : strip.none;
   // Dixon: the kind of image chosen with the buttons (in-phase while the B0 map is chosen)
   const rec = scan.KE ? dixonCombine(mk, mk, strip.K[j], scan.kinds, m)[dixView === "b0" ? "ip" : dixView] : reconstruct(strip.K[j], mk, m, m, 0);
-  fig.querySelector("canvas").getContext("2d").putImageData(new ImageData(imageRgba(rec, strip.wl), m, m), 0, 0);
+  fig.querySelector("canvas.thumb").getContext("2d").putImageData(new ImageData(imageRgba(rec, strip.wl), m, m), 0, 0);
   strip.drawn.add(j);
 }
 

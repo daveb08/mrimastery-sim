@@ -344,7 +344,7 @@ const PAGES = [
     ["url", "?seq=GRE&slices=3"], ["click", "fillAll"],
     ["url", "?seq=EPI&slices=4&order=sequential"], ["click", "fillAll"],
     ["url", "?seq=SE&slices=5&order=interleaved"], ["click", "fillAll"],
-    ["expect", "strip shows five slices", `document.querySelectorAll('#strip canvas').length === 5`],
+    ["expect", "strip shows five slices", `document.querySelectorAll('#strip canvas.thumb').length === 5`],
     ["url", "?slices=6&conc=2"], ["click", "fillAll"],
     ["url", "?seq=SE"],
     ["expect", "one slice: the panel headings name no slice", `![...document.querySelectorAll(".kpanels h2")].some((h) => h.innerText.includes("slice "))`],
@@ -413,7 +413,7 @@ const PAGES = [
       for (let i = 0; i < 80 && ok && document.body.dataset.phantom !== "brainweb"; i++) await new Promise((r) => setTimeout(r, 100));
       await new Promise((r) => setTimeout(r, 300));
       const s = document.getElementById("phantomSrc");
-      const thumbs = document.querySelectorAll("#strip canvas").length === 3;
+      const thumbs = document.querySelectorAll("#strip canvas.thumb").length === 3;
       if (ok) return document.body.dataset.phantom === "brainweb" && s.value === "brainweb" && !document.getElementById("bwCredit").hidden && thumbs;
       const c27 = (await fetch("../data/colin27/colin27_labels_0.5mm.json")).ok;
       for (let i = 0; i < 80 && c27 && document.body.dataset.phantom !== "colin27"; i++) await new Promise((r) => setTimeout(r, 100));
@@ -488,7 +488,7 @@ const PAGES = [
       return (f < 0.15 * w && w > 0) || f + " " + w; })()`],
     ["url", "?seq=DIXON&slices=8&conc=2&sel=5"], ["click", "fillAll"], ["wait", 1500],
     ["expect", "Dixon, 8 slices in 2 passes, slice 6 chosen: both k-spaces fill and the strip has 8 thumbnails", `(() => { const lit = (id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 4); };
-      const v = [lit("kCanvas"), lit("kCanvas2"), lit("rCanvas")]; return (v.every((x) => x > 0.02) && document.querySelectorAll("#strip canvas").length === 8) || v.join(" "); })()`],
+      const v = [lit("kCanvas"), lit("kCanvas2"), lit("rCanvas")]; return (v.every((x) => x > 0.02) && document.querySelectorAll("#strip canvas.thumb").length === 8) || v.join(" "); })()`],
     ["url", "?seq=DIXON&slices=2&sel=1"], ["wait", 1500],
     ["set", "time", 999], ["wait", 300],
     ["expect", "Dixon, 2 slices, end of the TR: the path after the second echo (down the left edge) is drawn only in the second k-space, for both slices", `(() => {
@@ -514,6 +514,64 @@ const PAGES = [
       }
       document.documentElement.style.setProperty("--ts", "1"); window.dispatchEvent(new Event("textsizechange"));
       return out.every((x) => +x >= 2) || out.join(" "); })()`],
+    // ---- a small live k-space for each slice in the strip (at most 12 diagrams) ----
+    ["url", "?seq=GRE&slices=5"], ["wait", 1500],
+    ["expect", "5 slices: each strip figure has its image and one small k-space, and no note about a window", `(() => {
+      const v = [document.querySelectorAll("#strip canvas.thumb").length, document.querySelectorAll("#strip canvas.ktile").length, document.getElementById("stripKNote").innerText];
+      return (v[0] === 5 && v[1] === 5 && v[2].includes("small k-space") && !v[2].includes("nearest")) || v.join(" | "); })()`],
+    ["url", "?seq=GRE&slices=32&sel=15"], ["wait", 3000],
+    ["expect", "32 slices, slice 16 selected: 12 small k-spaces, on slices 10 to 21, and the note says so; selecting slice 32 moves them to slices 21 to 32", `(async () => {
+      const js = () => [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(",");
+      const a = js(), note = document.getElementById("stripKNote").innerText;
+      document.querySelector('#strip figure[data-j="31"]').click();
+      await new Promise((r) => setTimeout(r, 1500));
+      const b = js(), thumbs = document.querySelectorAll("#strip canvas.thumb").length;
+      return (a === "9,10,11,12,13,14,15,16,17,18,19,20" && b === "20,21,22,23,24,25,26,27,28,29,30,31" && thumbs === 32 && note.includes("Only the 12 slices nearest")) || [a, b, thumbs, note].join(" | "); })()`],
+    ["url", "?seq=DIXON&slices=8&sel=5"], ["wait", 2500],
+    ["expect", "Dixon, 8 slices, slice 6 selected: 12 small k-spaces on 6 slices (3 to 8), echo 1 above echo 2", `(() => {
+      const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.closest("figure").dataset.j + ":" + c.dataset.echo).join(",");
+      return (t === "2:0,2:1,3:0,3:1,4:0,4:1,5:0,5:1,6:0,6:1,7:0,7:1" && document.getElementById("stripKNote").innerText.includes("Only the 6 slices nearest")) || t; })()`],
+    ["url", "?seq=GRE&slices=3&sel=0"], ["wait", 1500],
+    ["set", "time", 999], ["wait", 800],
+    ["expect", "3 slices, slice 1 shown, end of the first TR: one slice is marked as playing (not slice 1), the only dot is in its small k-space, and every small k-space holds the same one row as the large one", `(() => {
+      const now = [...document.querySelectorAll("#strip figure.now")].map((f) => f.dataset.j), tiles = [...document.querySelectorAll("#strip canvas.ktile")];
+      const dots = tiles.filter((c) => c.dataset.dot === "1").map((c) => c.closest("figure").dataset.j), big = document.getElementById("kCanvas").dataset;
+      const n = tiles.map((c) => c.dataset.samples);
+      return (now.length === 1 && now[0] !== "0" && dots.join() === now[0] && big.dot === undefined && Number(big.samples) > 0 && n.every((x) => x === big.samples)) || [now, dots, big.dot, big.samples, n].join(" | "); })()`],
+    ["click", "fillAll"], ["wait", 1500],
+    ["expect", "3 slices, Fill all: every small k-space is full and coloured", `(() => {
+      const big = document.getElementById("kCanvas").dataset.samples;
+      const v = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 40 && !(d[i + 2] > 200 && d[i + 1] > 180)) n++;
+        return [c.dataset.samples, n / (d.length / 4)]; });
+      return (Number(big) > 1000 && v.length === 3 && v.every(([s, f]) => s === big && f > 0.1)) || big + " " + v.join(" | "); })()`],
+    ["url", "?seq=FSE&slices=3&sel=1"], ["click", "fillAll"], ["wait", 1500],
+    ["expect", "fast spin echo, 3 slices, Fill all: every small k-space is full", `(() => { const big = document.getElementById("kCanvas").dataset.samples, n = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.samples);
+      return (Number(big) > 1000 && n.length === 3 && n.every((x) => x === big)) || big + " " + n; })()`],
+    ["click", "reset"], ["set", "time", 999], ["wait", 800],
+    ["expect", "fast spin echo, 3 slices, end of the first TR: one dot among the small k-spaces, each holding the same rows as the large one", `(() => { const tiles = [...document.querySelectorAll("#strip canvas.ktile")], big = document.getElementById("kCanvas").dataset.samples;
+      const dots = tiles.filter((c) => c.dataset.dot === "1").length, n = tiles.map((c) => c.dataset.samples);
+      return (dots === 1 && Number(big) > 0 && n.every((x) => x === big)) || dots + " " + big + " " + n; })()`],
+    ["url", "?seq=FSE&inv=IR&ti=2500&tr=9000&te=90&etl=16&slices=12&gap=20&invt=2&matrix=64"], ["wait", 3000],
+    ["set", "time", 500], ["wait", 800],
+    ["expect", "FLAIR, 12 slices (one inversion each), mid TR: 12 small k-spaces, one slice marked as playing, and any dot is in that slice's small k-space", `(() => {
+      const now = [...document.querySelectorAll("#strip figure.now")].map((f) => f.dataset.j), tiles = [...document.querySelectorAll("#strip canvas.ktile")];
+      const dots = tiles.filter((c) => c.dataset.dot === "1").map((c) => c.closest("figure").dataset.j);
+      return (tiles.length === 12 && now.length === 1 && dots.length <= 1 && dots.every((j) => j === now[0])) || [tiles.length, now, dots].join(" | "); })()`],
+    ["url", "?seq=SE&slices=6&conc=2&sel=0"], ["click", "fillAll"], ["wait", 2000],
+    ["expect", "6 slices in 2 passes, pass 1 filled: pass 1's small k-spaces are full, pass 2's are empty and have no dot; choosing a pass 2 slice shows pass 1's as full", `(async () => {
+      const read = () => [...document.querySelectorAll("#strip canvas.ktile")].map((c) => [c.closest("figure").classList.contains("other"), Number(c.dataset.samples), c.dataset.dot]);
+      const a = read(), full = Number(document.getElementById("kCanvas").dataset.samples);
+      const okA = a.length === 6 && full > 1000 && a.every(([other, n, dot]) => (other ? n === 0 && dot === undefined : n === full));
+      document.querySelector('#strip figure[data-j="1"]').click();
+      await new Promise((r) => setTimeout(r, 2000));
+      const b = read(), okB = b.filter(([other]) => other).length === 3 && b.every(([other, n, dot]) => (other ? n === full && dot === undefined : n < full));
+      return (okA && okB) || full + " || " + a.join(" | ") + " || " + b.join(" | "); })()`],
+    ["url", "?seq=GRE&slices=12&matrix=256"], ["click", "fillAll"], ["wait", 5000],
+    ["expect", "12 slices, matrix 256: all 12 small k-spaces are full, and a move of the time slider returns in under 500 ms", `(() => {
+      const big = document.getElementById("kCanvas").dataset.samples, n = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.samples);
+      const el = document.getElementById("time"); el.value = 500; const t0 = performance.now(); el.dispatchEvent(new Event("input", { bubbles: true })); const dt = performance.now() - t0;
+      return (n.length === 12 && n.every((x) => x === big) && dt < 500) || [dt.toFixed(0), big, n].join(" | "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
