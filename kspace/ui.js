@@ -6,7 +6,7 @@ import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from ".
 import { sampleSlice, composeSignal, labelSignals, toRgba, sampleB0, dixonLuts, dixonEchoImage } from "../contrast/image.js";
 import { kspaceOf, reconstruct, reconstructComplex, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { combineTwoPoint, fatShiftHz, dixonLimits, dixonBest, dixonTeRange, leak } from "../contrast/dixon.js";
-import { thumbMatrix, thumbRow, createSampleCache, pump } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan } from "./strip.js";
 import { TISSUE_T1, labelFactors } from "../shared/crosstalk.js";
 import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
@@ -311,7 +311,8 @@ function renderCursor() {
 }
 
 // Dixon draws two of these: each echo's own samples, and the part of the path that belongs to it (`mine(t)`).
-function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true) {
+// `small`: a strip tile (no axis text, a smaller dot). Sets cv.dataset.dot while the dot is drawn.
+function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true, small = false) {
   const ctx = cv.getContext("2d"), S = cv.width;
   const { nx, ny } = scan, shot = shotNow(), path = pathOf(shot);
   // scale: the grid plus any excursion of this TR's path (prephasers reach a little past the edge)
@@ -330,14 +331,16 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   ctx.strokeStyle = "#555"; ctx.lineWidth = 1;
   ctx.strokeRect(c - (nx / 2) * px, c - (ny / 2) * px, nx * px, ny * px);
   ctx.strokeStyle = "#333"; ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, S); ctx.moveTo(0, c); ctx.lineTo(S, c); ctx.stroke();
-  ctx.fillStyle = "#888"; ctx.font = `${Math.round(12 * textScale())}px system-ui`;
-  ctx.fillText("kx →", S - 44, c - 6); ctx.fillText("ky ↓", c + 6, 16);
+  if (!small) {
+    ctx.fillStyle = "#888"; ctx.font = `${Math.round(12 * textScale())}px system-ui`;
+    ctx.fillText("kx →", S - 44, c - 6); ctx.fillText("ky ↓", c + 6, 16);
+  }
   // this TR's path up to now (points are sample positions are in units of the grid spacing)
   const X = (k) => c + (k / scan.info.dkx) * px, Y = (k) => c + (k / scan.info.dky) * px;
   // a refocusing pulse moves k instantly from k to -k: draw that as a dashed jump, not as part of the path
   const jumps = shot.seq.events.filter((e) => e.kind === "rf" && e.role === "refocus").map((e) => e.center);
   const dashed = [];
-  ctx.strokeStyle = "rgba(127,216,255,.9)"; ctx.lineWidth = 1.6; ctx.beginPath();
+  ctx.strokeStyle = "rgba(127,216,255,.9)"; ctx.lineWidth = small ? 2.5 : 1.6; ctx.beginPath();
   let last = null;
   for (let i = 0; i < path.t.length && path.t[i] <= play.t; i++) {
     if (!mine(path.t[i])) { last = null; continue; } // the other echo's part of the path
@@ -350,34 +353,51 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
   ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.2;
   for (const [a, b] of dashed) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   ctx.restore();
-  if (!mine(play.t)) return; // the dot is in the other echo's k-space
+  delete cv.dataset.dot;
+  if (!mine(play.t)) return; // the dot is in another slice's k-space, or the other echo's
   const k = shot.prep.kAt(play.t);
   const [dx, dy] = last && play.t > 0 ? [X(k[0]), Y(k[1])] : [c, c];
-  ctx.fillStyle = "#7fd8ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(dx, dy, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#7fd8ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = small ? 2 : 1.5;
+  ctx.beginPath(); ctx.arc(dx, dy, small ? 8 : 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  cv.dataset.dot = "1";
 }
 
-// Dixon: after each excitation (every slice of the TR), the first k-space shows the path up to the moment between that
-// slice's two sampling windows, the second from then until the next excitation. Also names the two pictures.
-function drawKspaces() {
-  const dix = !!scan.KE;
-  $("kpanels").classList.toggle("dixon", dix);
-  $("kPanel2").hidden = !dix;
-  if (!dix) { $("kTitle").textContent = "K-space: the path so far and the samples taken"; drawKspace(); return; }
-  const name = (e) => `Echo ${e + 1}: ${KIND_NAMES[scan.kinds[e]].toLowerCase()}, ${scan.echoes[e].toFixed(2)} ms`;
-  $("kTitle").textContent = `${name(0)} (read →)`;
-  $("kTitle2").textContent = `${name(1)} (read ←)`;
-  const ev = shotNow().seq.events;
+// Several slices in the TR: (t) => t is in slice j's own part of it, from its excitation to the next one. Always true
+// with one slice; always false when slice j is not played in this TR (another pass).
+function sliceMine(shot, j) {
+  const ex = excitesOf(shot.seq.events);
+  if (!ex.length) return () => true;
+  const span = sliceSpan(ex, j);
+  return span ? (t) => t >= span[0] && t < span[1] : () => false;
+}
+
+// Dixon: (t) => t is in a second echo's part of the path. After each excitation (every slice of the TR), the first
+// echo's part runs to the moment between that slice's two sampling windows, the second from then to the next excitation.
+function echoSplit(shot) {
+  const ev = shot.seq.events;
   const adcs = ev.filter((e) => e.kind === "adc").sort((a, b) => a.tc - b.tc);
   const excites = ev.filter((e) => e.kind === "rf" && e.role === "excite").map((e) => e.center).sort((a, b) => a - b);
-  const spans = []; // [from, to): the second echo's part of the path, one per slice excited in this TR
+  const spans = []; // [from, to): one per slice excited in this TR
   for (let i = 1; i < adcs.length; i++) if (adcs[i].echo === 1 && adcs[i - 1].echo !== 1) {
     const from = (adcs[i - 1].tc + adcs[i].tc) / 2;
     spans.push([from, excites.find((t) => t > from) ?? Infinity]);
   }
-  const second = (t) => spans.some(([a, b]) => t >= a && t < b);
-  drawKspace($("kCanvas"), scan.KE[0], mask(0), (t) => !second(t));
-  drawKspace($("kCanvas2"), scan.KE[1], mask(1), second);
+  return (t) => spans.some(([a, b]) => t >= a && t < b);
+}
+
+// The large panels: the selected slice's samples, and its path and dot only during its own part of the TR (the other
+// slices' paths are in their small k-spaces in the strip). Dixon: one panel per echo; also names the two pictures.
+function drawKspaces() {
+  const dix = !!scan.KE, own = sliceMine(shotNow(), state.sel);
+  $("kpanels").classList.toggle("dixon", dix);
+  $("kPanel2").hidden = !dix;
+  if (!dix) { $("kTitle").textContent = "K-space: the path so far and the samples taken"; drawKspace($("kCanvas"), scan.K, mask(), own); return; }
+  const name = (e) => `Echo ${e + 1}: ${KIND_NAMES[scan.kinds[e]].toLowerCase()}, ${scan.echoes[e].toFixed(2)} ms`;
+  $("kTitle").textContent = `${name(0)} (read →)`;
+  $("kTitle2").textContent = `${name(1)} (read ←)`;
+  const second = echoSplit(shotNow());
+  drawKspace($("kCanvas"), scan.KE[0], mask(0), (t) => own(t) && !second(t));
+  drawKspace($("kCanvas2"), scan.KE[1], mask(1), (t) => own(t) && second(t));
 }
 
 // ---- Dixon images: in-phase, opposed-phase, water, fat, and the B0 map the simulator assumed ----

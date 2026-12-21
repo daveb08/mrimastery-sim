@@ -496,6 +496,15 @@ const PAGES = [
         const d = c.getContext("2d").getImageData(x0, y0, Math.round(0.035 * S), Math.round(0.15 * S)).data; let n = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i + 2] > d[i] + 40) n++; return n; };
       const v = [blue("kCanvas"), blue("kCanvas2")]; return (v[0] === 0 && v[1] > 0) || v.join(" "); })()`],
+    ["expect", "Dixon, slice 2 of 2 shown, end of the TR (slice 2 played last): the dot is drawn in the second k-space", `document.getElementById("kCanvas2").dataset.dot === "1" && document.getElementById("kCanvas").dataset.dot === undefined`],
+    ["url", "?seq=DIXON&slices=2&sel=0"], ["wait", 1500],
+    ["set", "time", 999], ["wait", 300],
+    ["expect", "Dixon, slice 1 of 2 shown, end of the TR (slice 2 is playing): neither large k-space has a dot, and the second still shows slice 1's path down the left edge", `(() => {
+      const blue = (id) => { const c = document.getElementById(id), S = c.width, x0 = Math.round(0.02 * S), y0 = Math.round(0.3 * S);
+        const d = c.getContext("2d").getImageData(x0, y0, Math.round(0.035 * S), Math.round(0.15 * S)).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 150 && d[i + 2] > d[i] + 40) n++; return n; };
+      const dots = ["kCanvas", "kCanvas2"].map((id) => document.getElementById(id).dataset.dot);
+      return (dots.every((d) => d === undefined) && blue("kCanvas2") > 0) || dots.join(",") + " " + blue("kCanvas2"); })()`],
     ["expect", "Dixon, 2 slices: no label left of the sequence diagram is cut off, at the normal and the largest text size", `(() => {
       const worst = () => Math.min(...[...document.querySelectorAll("#diagram text, #cursor text")].map((t) => t.getBBox().x));
       const out = [];
