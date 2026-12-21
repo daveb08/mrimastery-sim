@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { thumbMatrix, thumbRow, createSampleCache, pump } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan } from "./strip.js";
 
 test("thumbRow maps central rows", () => {
   assert.equal(thumbMatrix(32), 32); assert.equal(thumbMatrix(256), 64);
@@ -39,4 +39,36 @@ test("pump stops early when the next item would overrun", () => {
   // 30 ms spent so far, last item cost 30: another would end at 60 > 40
   assert.equal(pump(queue, () => { clock += 30; }, 40, now), 1);
   assert.equal(queue.length, 2);
+});
+
+test("kspaceWindow: every slice below the cap, else a window around the selected slice kept inside the stack", () => {
+  assert.deepEqual(kspaceWindow(5, 2, 12), [0, 5]);
+  assert.deepEqual(kspaceWindow(12, 11, 12), [0, 12]);
+  assert.deepEqual(kspaceWindow(32, 16, 12), [10, 22]);
+  assert.deepEqual(kspaceWindow(32, 0, 12), [0, 12]);
+  assert.deepEqual(kspaceWindow(32, 31, 12), [20, 32]);
+  assert.deepEqual(kspaceWindow(8, 7, 6), [2, 8]);
+  for (let sel = 0; sel < 32; sel++) { const [lo, hi] = kspaceWindow(32, sel, 6); assert.ok(hi - lo === 6 && lo <= sel && sel < hi && lo >= 0 && hi <= 32); }
+});
+
+test("playingSlice and sliceSpan follow the excitations, not other pulses", () => {
+  const events = [
+    { kind: "rf", role: "invert", center: 1, slice: 2 },
+    { kind: "rf", role: "excite", center: 10, slice: 0 },
+    { kind: "rf", role: "invert", center: 12, slice: 1 }, // another slice's inversion inside slice 0's span
+    { kind: "rf", role: "excite", center: 30, slice: 2 },
+    { kind: "rf", role: "excite", center: 20, slice: 1 },
+    { kind: "grad", start: 0 },
+  ];
+  const ex = excitesOf(events);
+  assert.deepEqual(ex, [{ t: 10, slice: 0 }, { t: 20, slice: 1 }, { t: 30, slice: 2 }]);
+  assert.equal(playingSlice(ex, 0), 0); // before the first excitation: the first slice
+  assert.equal(playingSlice(ex, 12), 0);
+  assert.equal(playingSlice(ex, 20), 1);
+  assert.equal(playingSlice(ex, 999), 2);
+  assert.equal(playingSlice([], 5), undefined);
+  assert.deepEqual(sliceSpan(ex, 0), [-Infinity, 20]);
+  assert.deepEqual(sliceSpan(ex, 1), [20, 30]);
+  assert.deepEqual(sliceSpan(ex, 2), [30, Infinity]);
+  assert.equal(sliceSpan(ex, 7), null);
 });

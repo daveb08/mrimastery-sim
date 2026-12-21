@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildShots, shotRows, stackCrossTalk, trReadout } from "./scan.js";
+import { excitesOf } from "./strip.js";
 import { crossTalk, TISSUE_T1 } from "../shared/crosstalk.js";
 import { initialState, explorerParams, explorerUrl } from "./settings.js";
 import { protocolTiming, PROTOCOL_DEFAULTS } from "../contrast/protocol.js";
@@ -254,4 +255,11 @@ test("Dixon: every TR reads its row twice, once per echo, and each echo fills ev
   const mine = full.samples.filter((p) => p.slice === 1);
   mine.forEach((p, i) => { assert.ok(Math.abs(p.t - one[i].t - dt) < 1e-9); assert.equal(p.echo, one[i].echo); });
   assert.ok(stackCrossTalk("DIXON", { ...P, slices: 3 }, TISSUE_T1()).slices.length === 3);
+});
+
+test("excitations carry full-stack slice indices, the same as the samples (pass 2 of 4 slices in 2 passes: slices 1 and 3)", () => {
+  const P = params("GRE", { slices: 4, concatenations: 2, overflow: "passes", TR: 500 });
+  const shot = buildShots("GRE", P, 1).full(0);
+  assert.deepEqual(excitesOf(shot.seq.events).map((e) => e.slice).sort(), [1, 3]);
+  assert.deepEqual([...new Set(shot.samples.map((p) => p.slice))].sort(), [1, 3]);
 });

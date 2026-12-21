@@ -36,3 +36,34 @@ export function pump(queue, work, budgetMs, now = () => performance.now()) {
   }
   return n;
 }
+
+// ---- a small k-space for each slice in the strip ----
+
+// [lo, hi): the slices that get a small k-space. All of them up to the cap; above it, cap consecutive slices centred
+// on the selected one and kept inside the stack.
+export function kspaceWindow(N, sel, cap) {
+  if (N <= cap) return [0, N];
+  const lo = Math.min(N - cap, Math.max(0, sel - Math.floor(cap / 2)));
+  return [lo, lo + cap];
+}
+
+// The excitations of a TR that name their slice, in time order: [{ t, slice }]. Inversions and refocusing pulses do
+// not count: a slice's turn starts at its excitation.
+export function excitesOf(events) {
+  return events.filter((e) => e.kind === "rf" && e.role === "excite" && e.slice !== undefined)
+    .map((e) => ({ t: e.center, slice: e.slice })).sort((a, b) => a.t - b.t);
+}
+
+// The slice being played at time t: the latest one excited (before the first excitation, the first slice).
+export function playingSlice(excites, t) {
+  let s = excites[0]?.slice;
+  for (const e of excites) if (e.t <= t) s = e.slice;
+  return s;
+}
+
+// [from, to): slice j's part of the TR, from its excitation to the next one; null when it is not played in this TR.
+export function sliceSpan(excites, j) {
+  const i = excites.findIndex((e) => e.slice === j);
+  if (i < 0) return null;
+  return [i === 0 ? -Infinity : excites[i].t, i + 1 < excites.length ? excites[i + 1].t : Infinity];
+}
