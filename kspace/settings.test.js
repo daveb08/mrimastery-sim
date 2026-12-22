@@ -276,3 +276,11 @@ test("echo times taken over by hand sit on the 0.01 ms grid without breaking the
     assert.ok(a >= lim.minTE - 1e-9 && b - a >= lim.minSpacing - 1e-9, `${q}: ${a} / ${b} within ${lim.minTE} and ${lim.minSpacing}`);
   }
 });
+
+test("playing through every pass is kept in the address only when on and with several slices", () => {
+  assert.ok(toQuery({ seq: "SE", slices: 6, allPasses: true }).includes("passes=all"));
+  assert.ok(!toQuery({ seq: "SE", slices: 6 }).includes("passes"));
+  assert.ok(!toQuery({ seq: "SE", slices: 1, allPasses: true }).includes("passes"));
+  assert.equal(fromQuery("slices=6&passes=all").allPasses, true);
+  assert.equal(fromQuery("slices=6&passes=yes").allPasses, undefined);
+});

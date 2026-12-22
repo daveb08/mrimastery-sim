@@ -22,6 +22,7 @@ const KEYS = {
   ny: "matrix", fov: "fov", bw: "bw", sliceMm: "slice", gMax: "gmax", slew: "slew", from: "from",
   slices: "slices", gapPct: "gap", sliceOrder: "order", conc: "conc", sel: "sel", phantom: "phantom",
   dixAuto: "auto", TEop: "teop", TEip: "teip", b0Hz: "b0", // Dixon: auto=0 and the two times only when set by hand; b0 only when on
+  allPasses: "passes", // passes=all: Play carries on through every pass (absent: it stops at the end of the pass shown)
   field: "field", // only what the contrast simulator was set to, for a note: the explorer's tissue values are for 3 T
 };
 // Colin27 is the default and is left out of the address; the other two are named in it.
@@ -56,6 +57,7 @@ export function fromQuery(search) {
   if (q.has(KEYS.ny)) { const n = nearestMatrix(Number(q.get(KEYS.ny)) || 128); out.nx = out.ny = n; }
   if (["20", "40", "80"].includes(q.get(KEYS.gMax))) out.gMax = Number(q.get(KEYS.gMax));
   if (["70", "150", "200"].includes(q.get(KEYS.slew))) out.slew = Number(q.get(KEYS.slew));
+  if (q.get(KEYS.allPasses) === "all") out.allPasses = true;
   if (PHANTOMS.includes(q.get(KEYS.phantom))) out.phantom = q.get(KEYS.phantom);
   if (q.has(KEYS.from)) out.from = q.get(KEYS.from).slice(0, 40);
   if (/^\d{1,2}(\.\d{1,3})?T$/.test(q.get(KEYS.field) ?? "")) out.field = q.get(KEYS.field);
@@ -67,7 +69,7 @@ export function applies(key, s) {
   const inv = INVERSION_SEQS.includes(s.seq) ? s.inversion ?? "none" : "none";
   const multi = (s.slices ?? 1) > 1;
   if (key === "slices") return multi;
-  if (key === "gapPct" || key === "sliceOrder" || key === "sel" || key === "conc") return multi;
+  if (key === "gapPct" || key === "sliceOrder" || key === "sel" || key === "conc" || key === "allPasses") return multi;
   if (key === "invThick") return multi && inv === "IR";
   if (multi && (key === "TI1" || key === "TI2")) return false; // double inversion with several slices is not modelled yet
   if (key === "dixAuto" || key === "b0On") return s.seq === "DIXON";
@@ -87,6 +89,7 @@ export function toQuery(s) {
   for (const [key, name] of Object.entries(KEYS)) {
     if (s[key] === undefined || s[key] === null || !applies(key, s)) continue;
     if (key === "dixAuto") { if (s.dixAuto === false) q.set(name, "0"); continue; } // automatic is the default
+    if (key === "allPasses") { if (s.allPasses === true) q.set(name, "all"); continue; } // stopping is the default
     q.set(name, String(s[key]));
   }
   return q.toString();

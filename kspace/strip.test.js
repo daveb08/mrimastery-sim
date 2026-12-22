@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
 
 test("thumbRow maps central rows", () => {
   assert.equal(thumbMatrix(32), 32); assert.equal(thumbMatrix(256), 64);
@@ -71,4 +71,11 @@ test("playingSlice and sliceSpan follow the excitations, not other pulses", () =
   assert.deepEqual(sliceSpan(ex, 1), [20, 30]);
   assert.deepEqual(sliceSpan(ex, 2), [30, Infinity]);
   assert.equal(sliceSpan(ex, 7), null);
+});
+
+test("the first slice played in the next pass, or null after the last pass", () => {
+  const slices = [0, 1, 2, 3, 4, 5].map((index) => ({ index, pass: index % 2, acq: [0, 0, 2, 2, 1, 1][index] }));
+  assert.equal(nextPassSlice(slices, -1), 0);
+  assert.equal(nextPassSlice(slices, 0), 1);
+  assert.equal(nextPassSlice(slices, 1), null);
 });

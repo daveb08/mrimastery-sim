@@ -67,3 +67,10 @@ export function sliceSpan(excites, j) {
   if (i < 0) return null;
   return [i === 0 ? -Infinity : excites[i].t, i + 1 < excites.length ? excites[i + 1].t : Infinity];
 }
+
+// The first slice played in the pass after `pass` (full-stack index), or null after the last pass. slices: the
+// stack's [{ index, pass, acq }]; pass -1 gives the first slice of the first pass.
+export function nextPassSlice(slices, pass) {
+  const next = slices.filter((s) => s.pass === pass + 1).sort((a, b) => a.acq - b.acq)[0];
+  return next ? next.index : null;
+}
