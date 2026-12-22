@@ -593,6 +593,21 @@ const PAGES = [
       await new Promise((done) => { const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
       document.getElementById("play").click();
       return n >= 80 || n; })()`],
+    // pausing fast playback: no small k-space is left a TR behind (review finding)
+    ["url", "?seq=GRE&slices=12&tr=300&matrix=256"],
+    ["expect", "paused at 10 TRs per second: every small k-space holds all the rows of the TRs already played", `(async () => {
+      const sp = document.getElementById("speed"); sp.value = [...sp.options].find((o) => o.textContent.includes("10 TRs")).value; sp.dispatchEvent(new Event("change", { bubbles: true }));
+      const bad = [];
+      for (let k = 0; k < 4; k++) {
+        document.getElementById("play").click();
+        await new Promise((r) => setTimeout(r, 430));
+        document.getElementById("play").click();
+        await new Promise((r) => setTimeout(r, 700));
+        const tr = Number(document.getElementById("clock").innerText.match(/TR (\\d+)/)?.[1]);
+        const s = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.dataset.samples));
+        if (!(Math.min(...s) >= (tr - 1) * 256)) bad.push("TR " + tr + ": " + s.join(","));
+      }
+      return bad.length === 0 || bad.join(" | "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
     ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
