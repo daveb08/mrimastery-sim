@@ -361,7 +361,7 @@ const PAGES = [
       const cap = (j) => document.querySelector('#strip figure[data-j="' + j + '"] figcaption').innerText;
       const n = document.getElementById("passOrderNote");
       return (cap(0).includes("pass 1 · done") && !cap(1).includes("pass ") && n.checkVisibility()
-        && n.innerText === "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts. This page plays one pass at a time: pass 2, which holds the selected slice. Click a slice in another pass to play that pass.") || [cap(0), cap(1), n.innerText].join(" | "); })()`],
+        && n.innerText === "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts. This page plays one pass at a time: pass 2, which holds the selected slice. Click a slice in another pass to play that pass, or choose \\"continue to the next pass\\" beside Play.") || [cap(0), cap(1), n.innerText].join(" | "); })()`],
     ["url", "?seq=SE&slices=6&conc=2&sel=0"],
     ["expect", "slice in pass 1: pass 2 thumbnails say not started", `document.querySelector('#strip figure[data-j="1"] figcaption').innerText.includes("pass 2 · not started")
       || document.querySelector('#strip figure[data-j="1"] figcaption').innerText`],
@@ -385,7 +385,8 @@ const PAGES = [
     ["click", "play"], ["wait", 400], ["click", "play"],
     ["expect", "Play at the end of the last pass, continue chosen: starts again in pass 1", `document.getElementById("passNote").innerText.startsWith("Pass 1 of 2") || document.getElementById("passNote").innerText`],
     ["url", "?seq=SE&slices=6&conc=2&sel=0&matrix=32&passes=all"],
-    ["expect", "passes=all in the address: the control opens on continue", `document.getElementById("passEnd").value === "all" || document.getElementById("passEnd").value`],
+    ["expect", "passes=all in the address: the control opens on continue, and the strip note says Play carries on", `(document.getElementById("passEnd").value === "all"
+      && document.getElementById("passOrderNote").innerText === "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts. This page is showing pass 1; Play carries on through the remaining passes.") || document.getElementById("passOrderNote").innerText`],
     ["click", "fillAll"], ["click", "play"], ["wait", 400], ["click", "play"],
     ["expect", "Play at the end of pass 1, continue chosen: goes on to pass 2", `document.getElementById("passNote").innerText.startsWith("Pass 2 of 2") || document.getElementById("passNote").innerText`],
     ["url", "?seq=DIXON&slices=6&conc=2&sel=0&matrix=32&passes=all"],

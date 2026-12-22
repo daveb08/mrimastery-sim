@@ -793,7 +793,8 @@ function markStrip() {
   note.hidden = !scan.xt || scan.C <= 1;
   note.textContent = (scan.C === 2 ? "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts."
     : "On a scanner the passes run one after another: each is complete before the next starts.")
-    + ` This page plays one pass at a time: pass ${scan.pass + 1}, which holds the selected slice. Click a slice in another pass to play that pass.`;
+    + (state.allPasses ? ` This page is showing pass ${scan.pass + 1}; Play carries on through the remaining passes.`
+      : ` This page plays one pass at a time: pass ${scan.pass + 1}, which holds the selected slice. Click a slice in another pass to play that pass, or choose "continue to the next pass" beside Play.`);
   if (!scan.xt) return;
   $("stripLabelNote").textContent = strip.inverted
     ? "Labels give the slice number, its place in the acquisition order and the residual signal of the nulled tissue (CSF or fat), as a percentage of that tissue's full signal: the neighbours' inversions raise it."

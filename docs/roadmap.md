@@ -127,7 +127,8 @@ artifacts).
   `docs/superpowers/specs/2026-12-13-dixon-explorer-design.md`. On the same branch, also not merged: with several slices
   the explorer's strip shows a small live k-space for each slice (two for Dixon, at most 12 diagrams, the slices nearest
   the selected one), and the large k-space shows its path and dot only during its own slice's part of the TR:
-  `docs/superpowers/specs/2026-12-21-per-slice-kspace-design.md`. With stage 2, both pages take the echo times from the to-scale
+  `docs/superpowers/specs/2026-12-21-per-slice-kspace-design.md`. Also on that branch, not merged: with several
+  concatenations, Play can carry on through every pass (`docs/superpowers/specs/2026-12-22-play-through-passes-design.md`). With stage 2, both pages take the echo times from the to-scale
   two-echo builder (`dixonEcho` in `shared/sequence.js`, 1 ms excitation pulse): at 3 T the default pair is in-phase
   2.24 ms then opposed-phase 3.36 ms at about 1400 Hz/px, and the contrast page shows the builder's gradient-limit errors.
   Later refinement: the chemical-shift displacement of fat along the read-out direction (opposite in the two echoes,
