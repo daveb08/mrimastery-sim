@@ -45,6 +45,11 @@
   .alist { list-style: none; padding: 0; }
   .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
   .alist a { font-weight: 600; font-size: 1.05rem; }
+  .ask { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 10px 14px; margin: 22px 0 12px; }
+  .ask-h { font-weight: 700; font-size: 1.05rem; margin: 0 0 4px; }
+  .ask-btn { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 5px; background: #1456a8; color: #fff; font-weight: 600; text-decoration: none; }
+  .ask-btn:hover, .ask-btn:focus { background: #0f447f; }
+  @media print { .ask { display: none; } }
 </style>
 <link rel="stylesheet" href="../../shared/brand.css">
 <script src="../../shared/clarity.js" async></script>
@@ -114,7 +119,12 @@
   <p>The Fourier transform; strictly, the inverse Fourier transform. Exam questions often just say "Fourier transform", so recognize both.</p>
   <p><strong>Bonus: which part of k-space mainly controls image contrast, and which controls fine detail?</strong> The center controls contrast and overall signal; the periphery controls fine detail and sharpness.</p>
 
-  <div class="note">The simulators are a teaching model with simplified physics. Real scanners and vendors differ, so treat the numbers as illustrative. Found an error? Please tell me through the <a href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">contact form on davidbennettphd.com</a>.</div>
+  <aside class="ask" aria-label="Questions and corrections">
+    <p class="ask-h">Question about this article, or spotted an error?</p>
+    <p>Send it through the contact form on davidbennettphd.com and mention &ldquo;Fourier transform&rdquo; so I know which article you mean. Questions that would help other readers are added to the article.</p>
+    <a class="ask-btn" href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">Ask a question or report an error</a>
+  </aside>
+  <div class="note">The simulators are a teaching model with simplified physics. Real scanners and vendors differ, so treat the numbers as illustrative.</div>
 </main>
 <footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
