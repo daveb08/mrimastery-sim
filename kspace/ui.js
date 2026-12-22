@@ -6,7 +6,7 @@ import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from ".
 import { sampleSlice, composeSignal, labelSignals, toRgba, sampleB0, dixonLuts, dixonEchoImage } from "../contrast/image.js";
 import { kspaceOf, reconstruct, reconstructComplex, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { combineTwoPoint, fatShiftHz, dixonLimits, dixonBest, dixonTeRange, leak } from "../contrast/dixon.js";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
 import { TISSUE_T1, labelFactors } from "../shared/crosstalk.js";
 import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
@@ -601,6 +601,8 @@ function renderInfo() {
   const passes = (i.messages ?? []).map((m) => `<div class="info">${m}.</div>`).join("");
   $("passNote").textContent = scan.C > 1 ? `Pass ${scan.pass + 1} of ${scan.C} · slices played in the order ${[...i.slices].sort((a, b) => a.acq - b.acq).map((s) => s.index + 1).join(", ")} (neighbouring slices go to ${scan.C === 2 ? "the other pass" : "other passes"})` : "";
   $("passNote").hidden = scan.C <= 1;
+  $("passEndWrap").hidden = scan.C <= 1; // playing through the passes only means something when there are several
+  $("passEnd").value = state.allPasses ? "all" : "stop";
   renderDixNote();
   $("messages").innerHTML = note + from + passes + scan.errors.map((e) => `<div class="alert">${e}. The sequence is drawn at the nearest possible value.</div>`).join("");
 }
@@ -892,12 +894,13 @@ function imageRgba(rec, wl) {
 }
 
 // choose which slice's k-space and image are shown (no new sequence or cross-talk calculation)
-function selectSlice(j) {
+// keepPlaying: playback has reached the end of a pass and carries on in the pass that holds slice j
+function selectSlice(j, keepPlaying = false) {
   state.sel = clampSel(j, scan.N);
   history.replaceState(null, "", `?${toQuery(state)}`);
-  stop();
+  if (!keepPlaying) stop();
   if (scan.xt && scan.xt.slices[state.sel].pass !== scan.pass) { // another pass: its own sequence (cross-talk is cached)
-    buildScan(); play.shot = 0; play.t = 0; renderAll(); return;
+    buildScan(); play.shot = 0; play.t = 0; play.lastT = 0; renderAll(); return; // lastT: the rebuild is not playing time
   }
   loadKspace();
   renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); markStrip();
@@ -917,6 +920,9 @@ function playedMs(shot) {
     .reduce((sum, s) => sum + Math.min(s.t1, shot.activeEnd) - s.t0, 0) || shot.activeEnd;
 }
 
+// With "continue to the next pass" chosen: the first slice played in the pass after the one shown (null: stop here).
+const passAfter = () => (state.allPasses && scan.C > 1 && scan.xt ? nextPassSlice(scan.xt.slices, scan.pass) : null);
+
 function advance(dtSec) {
   const sp = $("speed").value, shot = shotNow();
   if (sp === "real") play.t += dtSec * 1000; // every millisecond, waits included
@@ -927,7 +933,12 @@ function advance(dtSec) {
   }
   if (play.t >= shot.seq.tr) {
     if (play.shot < scan.shots.length - 1) { play.shot++; play.t = 0; renderDiagram(); }
-    else { play.t = shot.seq.tr; play.playing = false; }
+    else {
+      play.t = shot.seq.tr;
+      const next = passAfter(); // playing through every pass: the next pass's first slice, as if it had been clicked
+      if (next !== null) selectSlice(next, true);
+      else play.playing = false;
+    }
   }
 }
 
@@ -958,9 +969,19 @@ $("seqHintOk").addEventListener("click", () => {
 
 $("play").addEventListener("click", () => {
   if (play.playing) { stop(); renderStatus(); return; }
-  if (play.shot >= scan.shots.length - 1 && play.t >= shotNow().seq.tr) { play.shot = 0; play.t = 0; renderDiagram(); }
+  if (play.shot >= scan.shots.length - 1 && play.t >= shotNow().seq.tr) {
+    // at the end: play this pass again, or with "continue" chosen go on to the next pass (after the last one, pass 1)
+    const next = state.allPasses && scan.C > 1 && scan.xt ? passAfter() ?? nextPassSlice(scan.xt.slices, -1) : null;
+    if (next !== null && scan.xt.slices[next].pass !== scan.pass) selectSlice(next);
+    else { play.shot = 0; play.t = 0; renderDiagram(); }
+  }
   play.playing = true; play.lastT = 0; updateSeqHint();
   requestAnimationFrame(tick);
+});
+$("passEnd").addEventListener("change", () => {
+  if ($("passEnd").value === "all") state.allPasses = true; else delete state.allPasses;
+  history.replaceState(null, "", `?${toQuery(state)}`);
+  markStrip();
 });
 $("reset").addEventListener("click", () => { stop(); play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true); });
 $("prevTr").addEventListener("click", () => { stop(); play.shot = Math.max(0, play.shot - 1); play.t = 0; renderDiagram(); renderFrame(true); });

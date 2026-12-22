@@ -217,6 +217,11 @@
           <option value="tr10">10 TRs per second</option>
           <option value="real">Real time</option>
         </select></label>
+        <label id="passEndWrap" style="font-size:.9rem;color:var(--muted)" hidden>At the end of a pass <select id="passEnd"
+          title="With several concatenations: stop when the pass shown is complete, or carry on with the next pass as a scanner does">
+          <option value="stop" selected>stop</option>
+          <option value="all">continue to the next pass</option>
+        </select></label>
         <!-- each slider on a row of its own and the read-outs on their own line, so changing text can never resize a
              slider under the mouse while it is dragged -->
         <div class="slider-row"><span class="slider-label">TR</span>

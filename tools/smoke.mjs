@@ -365,8 +365,44 @@ const PAGES = [
     ["url", "?seq=SE&slices=6&conc=2&sel=0"],
     ["expect", "slice in pass 1: pass 2 thumbnails say not started", `document.querySelector('#strip figure[data-j="1"] figcaption').innerText.includes("pass 2 · not started")
       || document.querySelector('#strip figure[data-j="1"] figcaption').innerText`],
+    // playing through every pass (an option beside Speed; the default stops at the end of the pass shown)
+    ["url", "?seq=SE&slices=6&conc=1"],
+    ["expect", "one concatenation: no end-of-pass control", `!document.getElementById("passEndWrap").checkVisibility()`],
+    ["url", "?seq=SE&slices=6&conc=2&sel=0&matrix=32"],
+    ["expect", "two concatenations: the end-of-pass control shows and is set to stop", `document.getElementById("passEndWrap").checkVisibility() && document.getElementById("passEnd").value === "stop"
+      && document.getElementById("passEndWrap").innerText.startsWith("At the end of a pass") || document.getElementById("passEndWrap").innerText`],
+    ["set", "speed", "tr10"], ["click", "play"], ["wait", 9000],
+    ["expect", "stop at the end of a pass: playback ends in pass 1 and pass 2 has not started", `(async () => {
+      const c0 = document.getElementById("clock").innerText; await new Promise((r) => setTimeout(r, 300));
+      const note = document.getElementById("passNote").innerText, cap = document.querySelector('#strip figure[data-j="1"] figcaption').innerText;
+      return (note.startsWith("Pass 1 of 2") && cap.includes("not started") && c0 === document.getElementById("clock").innerText && /TR 32/.test(c0)) || [note, cap, c0].join(" | "); })()`],
+    ["set", "passEnd", "all"], ["click", "play"], ["wait", 12000],
+    ["expect", "continue to the next pass: playback ends in pass 2 with every small k-space full and a pass-2 slice selected", `(async () => {
+      const c0 = document.getElementById("clock").innerText; await new Promise((r) => setTimeout(r, 700));
+      const note = document.getElementById("passNote").innerText, s = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.samples).join(",");
+      return (note.startsWith("Pass 2 of 2") && /passes=all/.test(location.search) && /sel=1(&|$)/.test(location.search) && s === "1024,1024,1024,1024,1024,1024"
+        && c0 === document.getElementById("clock").innerText) || [note, location.search, s, c0].join(" | "); })()`],
+    ["click", "play"], ["wait", 400], ["click", "play"],
+    ["expect", "Play at the end of the last pass, continue chosen: starts again in pass 1", `document.getElementById("passNote").innerText.startsWith("Pass 1 of 2") || document.getElementById("passNote").innerText`],
+    ["url", "?seq=SE&slices=6&conc=2&sel=0&matrix=32&passes=all"],
+    ["expect", "passes=all in the address: the control opens on continue", `document.getElementById("passEnd").value === "all" || document.getElementById("passEnd").value`],
+    ["click", "fillAll"], ["click", "play"], ["wait", 400], ["click", "play"],
+    ["expect", "Play at the end of pass 1, continue chosen: goes on to pass 2", `document.getElementById("passNote").innerText.startsWith("Pass 2 of 2") || document.getElementById("passNote").innerText`],
+    ["url", "?seq=DIXON&slices=6&conc=2&sel=0&matrix=32&passes=all"],
+    ["set", "speed", "tr10"], ["click", "play"], ["wait", 12000],
+    ["expect", "Dixon played through both passes: pass 2 shown, all twelve small k-spaces equally full", `(async () => {
+      await new Promise((r) => setTimeout(r, 700));
+      const note = document.getElementById("passNote").innerText, s = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.dataset.samples));
+      return (note.startsWith("Pass 2 of 2") && s.length === 12 && s[0] > 0 && s.every((v) => v === s[0])) || [note, s.join(",")].join(" | "); })()`],
+    ["url", "?seq=SE&slices=6&conc=2&sel=0&matrix=32&passes=all"],
+    ["set", "speed", "tr10"], ["click", "play"], ["wait", 1000],
+    ["expect", "a setting changed while playing through: no error, and the choice is kept", `(async () => {
+      const e = document.getElementById("k_TR"); e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 1500));
+      const w = document.getElementById("passEndWrap");
+      return !w.checkVisibility() || document.getElementById("passEnd").value === "all" || document.getElementById("passEnd").value; })()`],
     ["url", "?seq=SE&slices=5"],
-    ["expect", "one pass: no pass note", `!document.getElementById("passOrderNote").checkVisibility()`],
+    ["expect", "one pass: no pass note",`!document.getElementById("passOrderNote").checkVisibility()`],
     ["url", "?seq=SE&slices=8&conc=2&order=sequential&sel=0"],
     ["expect", "pass note lists slices in the order played: sequential", `document.getElementById("passNote").innerText === "Pass 1 of 2 · slices played in the order 1, 3, 5, 7 (neighbouring slices go to the other pass)" || document.getElementById("passNote").innerText`],
     ["url", "?seq=SE&slices=8&conc=2&order=interleaved&sel=0"],
