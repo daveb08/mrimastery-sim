@@ -57,8 +57,10 @@
   .transport .readouts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .9rem; color: var(--muted); }
   .transport .slider-row[hidden] { display: none; }
   #clock { font-variant-numeric: tabular-nums; }
-  #strip { display: flex; flex-wrap: wrap; gap: 8px; }
-  #strip figure { margin: 0; width: 112px; cursor: pointer; text-align: center; }
+  /* each figure is image, caption, then its small k-space(s); the rows are shared along a line of figures (subgrid), so
+     captions of different heights still leave the k-spaces level, and a slice without k-spaces leaves no hole above its caption */
+  #strip { display: grid; grid-template-columns: repeat(auto-fill, 112px); column-gap: 8px; }
+  #strip figure { display: grid; grid-template-rows: subgrid; grid-row: span 4; margin: 0 0 8px; width: 112px; cursor: pointer; text-align: center; }
   #strip canvas { display: block; width: 112px; height: 112px; background: #000; border-radius: 4px; image-rendering: pixelated; outline: 2px solid transparent; }
   #strip canvas.ktile { margin-top: 4px; image-rendering: auto; }
   #strip figure.now canvas { outline-color: #e8c468; } /* the slice being played */
@@ -255,6 +257,7 @@
     <div class="panel" id="stripPanel" style="margin-bottom:12px" hidden>
       <h2 style="margin:0 0 6px">Slices in spatial order (click one to select it)</h2>
       <p class="caption" id="passOrderNote" style="margin:0 0 6px" hidden></p>
+      <p class="caption" id="stripWindowNote" style="margin:0 0 6px" hidden></p>
       <div id="strip"></div>
       <p class="caption">Each thumbnail is built from the same TRs as the main image, with the signal change its neighbours' pulses cause. All use one window and level, so a dimmer slice has lost signal.
         <span id="stripLabelNote">Labels give the slice number, its place in the acquisition order and the white-matter signal change.</span>

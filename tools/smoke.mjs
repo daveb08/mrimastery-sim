@@ -564,19 +564,31 @@ const PAGES = [
     ["url", "?seq=GRE&slices=5"], ["wait", 1500],
     ["expect", "5 slices: each strip figure has its image and one small k-space, and no note about a window", `(() => {
       const v = [document.querySelectorAll("#strip canvas.thumb").length, document.querySelectorAll("#strip canvas.ktile").length, document.getElementById("stripKNote").innerText];
-      return (v[0] === 5 && v[1] === 5 && v[2].includes("small k-space") && !v[2].includes("nearest")) || v.join(" | "); })()`],
+      return (v[0] === 5 && v[1] === 5 && v[2].includes("small k-space") && !v[2].includes("nearest") && !document.getElementById("stripWindowNote").checkVisibility()) || v.join(" | "); })()`],
     ["url", "?seq=GRE&slices=32&sel=15"], ["wait", 3000],
     ["expect", "32 slices, slice 16 selected: 12 small k-spaces, on slices 10 to 21, and the note says so; selecting slice 32 moves them to slices 21 to 32", `(async () => {
       const js = () => [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(",");
-      const a = js(), note = document.getElementById("stripKNote").innerText;
+      const a = js(), wn = document.getElementById("stripWindowNote"), note = wn.checkVisibility() ? wn.innerText : "(hidden)";
       document.querySelector('#strip figure[data-j="31"]').click();
       await new Promise((r) => setTimeout(r, 1500));
       const b = js(), thumbs = document.querySelectorAll("#strip canvas.thumb").length;
-      return (a === "9,10,11,12,13,14,15,16,17,18,19,20" && b === "20,21,22,23,24,25,26,27,28,29,30,31" && thumbs === 32 && note.includes("Only the 12 slices nearest")) || [a, b, thumbs, note].join(" | "); })()`],
+      return (a === "9,10,11,12,13,14,15,16,17,18,19,20" && b === "20,21,22,23,24,25,26,27,28,29,30,31" && thumbs === 32 && note === "The page draws at most 12 small k-spaces, so they are shown for the selected slice and its 11 nearest neighbours. Click a slice to move them.") || [a, b, thumbs, note].join(" | "); })()`],
     ["url", "?seq=DIXON&slices=8&sel=5"], ["wait", 2500],
     ["expect", "Dixon, 8 slices, slice 6 selected: 12 small k-spaces on 6 slices (3 to 8), echo 1 above echo 2", `(() => {
       const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.closest("figure").dataset.j + ":" + c.dataset.echo).join(",");
-      return (t === "2:0,2:1,3:0,3:1,4:0,4:1,5:0,5:1,6:0,6:1,7:0,7:1" && document.getElementById("stripKNote").innerText.includes("Only the 6 slices nearest")) || t; })()`],
+      const wn = document.getElementById("stripWindowNote"), note = wn.checkVisibility() ? wn.innerText : "(hidden)";
+      return (t === "2:0,2:1,3:0,3:1,4:0,4:1,5:0,5:1,6:0,6:1,7:0,7:1" && !document.getElementById("stripKNote").innerText.includes("nearest")
+        && note === "Dixon fills two k-spaces per slice, and the page draws at most 12, so they are shown for the selected slice and its 5 nearest neighbours. Click a slice to move them.") || [t, note].join(" | "); })()`],
+    ["url", "?seq=DIXON&slices=12&conc=3&sel=5"], ["wait", 2500],
+    ["expect", "Dixon, 12 slices: every caption sits directly under its image, and the small k-spaces line up below the captions", `(() => {
+      const figs = [...document.querySelectorAll("#strip figure")], bad = [], rows = new Map();
+      for (const f of figs) {
+        const th = f.querySelector("canvas.thumb").getBoundingClientRect(), cap = f.querySelector("figcaption").getBoundingClientRect(), k = f.querySelector("canvas.ktile");
+        if (cap.top - th.bottom > 8 || cap.top < th.bottom) bad.push("caption S" + (Number(f.dataset.j) + 1) + " " + Math.round(cap.top - th.bottom));
+        if (k) { const kt = Math.round(k.getBoundingClientRect().top), key = Math.round(th.top); if (kt < cap.bottom - 1) bad.push("k-space above caption end S" + (Number(f.dataset.j) + 1));
+          if (rows.has(key) && rows.get(key) !== kt) bad.push("k-space tops differ in a row: " + rows.get(key) + " " + kt); rows.set(key, kt); }
+      }
+      return (figs.length === 12 && document.querySelectorAll("#strip canvas.ktile").length === 12 && bad.length === 0) || bad.join("; ") || "counts"; })()`],
     ["url", "?seq=GRE&slices=3&sel=0"], ["wait", 1500],
     ["set", "time", 999], ["wait", 800],
     ["expect", "3 slices, slice 1 shown, end of the first TR: one slice is marked as playing (not slice 1), the only dot is in its small k-space, and every small k-space holds the same one row as the large one", `(() => {

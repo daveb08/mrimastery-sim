@@ -735,8 +735,11 @@ function layoutTiles() {
   const [lo, hi] = kspaceWindow(N, state.sel, cap);
   $("stripKNote").textContent = (echoes === 2
     ? "The two small k-spaces under each image are that slice's own (echo 1 above echo 2): they fill, and show the path and the dot, only while that slice is being played (gold outline)."
-    : "The small k-space under each image is that slice's own: it fills, and shows the path and the dot, only while that slice is being played (gold outline).")
-    + (N > cap ? ` Only the ${cap} slices nearest the selected one have a k-space.` : "");
+    : "The small k-space under each image is that slice's own: it fills, and shows the path and the dot, only while that slice is being played (gold outline).");
+  // why some slices have none: said above the strip, where it is seen
+  $("stripWindowNote").hidden = N <= cap;
+  $("stripWindowNote").textContent = (echoes === 2 ? `Dixon fills two k-spaces per slice, and the page draws at most ${K_DIAGRAM_CAP}, so they are shown`
+    : `The page draws at most ${K_DIAGRAM_CAP} small k-spaces, so they are shown`) + ` for the selected slice and its ${cap - 1} nearest neighbours. Click a slice to move them.`;
   const have = $("strip").querySelector("canvas.ktile");
   if (lo === tiles.lo && hi === tiles.hi && have && $("strip").children[lo].querySelectorAll("canvas.ktile").length === echoes) return;
   tiles.lo = lo; tiles.hi = hi;
@@ -747,7 +750,7 @@ function layoutTiles() {
     for (let e = 0; e < want; e++) {
       const c = document.createElement("canvas");
       c.className = "ktile"; c.width = c.height = TILE_PX; c.dataset.echo = e;
-      fig.insertBefore(c, fig.querySelector("figcaption"));
+      fig.appendChild(c); // under the caption, so every caption sits directly under its image
     }
   }
   drawTiles(true);
