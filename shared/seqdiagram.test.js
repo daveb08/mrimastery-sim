@@ -151,6 +151,19 @@ test("with the ladder the Gpe label shows the scale as 'of ±peak'; without it, 
   assert.ok(!diagramSvg(se, { ladder: true, peaks, scale: "shared" }).includes("of ±"));
 });
 
+test("the 'of ±peak' line sits under this TR's Gpe value, not above the label where it read as part of the Gss value", () => {
+  const se = spinEcho({ ...P, TE: 30, TR: 1000 }, 0), opts = { ladder: true, peaks: { y: 30.66 }, rowHeight: 42 };
+  for (const fontScale of [1, 1.3]) {
+    const geom = diagramGeometry(se, { ...opts, fontScale });
+    const yOf = (svg, re) => Number(svg.match(re)[1]);
+    const scaleY = yOf(diagramSvg(se, { ...opts, fontScale }), /<text x="[\d.]+" y="([\d.]+)"[^>]*>of ±30\.7</);
+    const valueY = yOf(gpeValueSvg(se, geom, 0, fontScale), / y="([\d.]+)"/);
+    const nextLabelTop = geom.top + 3.5 * geom.rowH + 12 * fontScale * 0.35 - 12 * fontScale * 0.75; // top of the "Gfe" capitals
+    assert.ok(scaleY > valueY + 6, `below the value: ${scaleY} vs ${valueY}`);
+    assert.ok(scaleY < nextLabelTop, `clear of the next label: ${scaleY} vs ${nextLabelTop}`);
+  }
+});
+
 test("phaseEncodeAt follows the latest phase encode to start, and gpeValueSvg formats it with its sign", () => {
   const fse = fastSpinEcho({ ...P, ETL: 4 }, [0, 10, P.ny / 2, P.ny - 1]);
   const pes = fse.events.filter((e) => e.label === "phase encode");

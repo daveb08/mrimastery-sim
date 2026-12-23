@@ -155,8 +155,9 @@ export function diagramSvg(seq, opts = {}) {
     const y = rowMid(i);
     parts.push(`<text x="${left - 8}" y="${f(y + fs * 0.35)}" fill="${row.color}" font-size="${f(fs)}" text-anchor="end">${row.label}</text>`);
     if (!shared && rowPeak[row.key] && opts.ladder && row.key === "y") {
-      // with the ladder, the value under the label is this TR's (gpeValueSvg, drawn by the page); the scale goes above
-      parts.push(`<text x="${left - 8}" y="${f(y - fs * 0.75)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">of ±${rowPeak.y.toFixed(1)}</text>`);
+      // with the ladder, the value under the label is this TR's (gpeValueSvg, drawn by the page); the scale goes under
+      // that (above the label it read as part of the Gss value: "40.0 mT/m of ±30.7")
+      parts.push(`<text x="${left - 8}" y="${f(y + fs * 2.15)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">of ±${rowPeak.y.toFixed(1)}</text>`);
     } else if (!shared && rowPeak[row.key]) {
       parts.push(`<text x="${left - 8}" y="${f(y + fs * 1.35)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">${rowPeak[row.key].toFixed(1)} mT/m</text>`);
     }
