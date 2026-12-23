@@ -478,10 +478,10 @@ const PAGES = [
     ["url", "?seq=FSE&inv=IR&ti=2500&tr=9000&te=90&etl=16&slices=12&gap=20&invt=2&matrix=64"], ["wait", 3000],
     ["expect", "FLAIR stack: 12 thumbnails with a residual CSF caption, inversion thickness 2, slice labels on the inversions, no error", `(() => {
       const caps = [...document.querySelectorAll("#strip figcaption")].map((c) => c.innerText);
-      const pct = (j) => Number(caps[j].match(/CSF (\\d+) %/)?.[1]);
+      const pct = (j) => Number(caps[j].match(/CSF (\\d+) ?%/)?.[1]);
       window.__mid1 = pct(5);
       const svg = document.getElementById("diagram")?.innerHTML ?? document.body.innerHTML;
-      const bad = Object.entries({ thumbs: caps.length === 12, captions: caps.every((c) => /CSF \\d+ %/.test(c)), thickness: document.getElementById("k_invThick")?.checkVisibility() && document.getElementById("k_invThick").value === "2",
+      const bad = Object.entries({ thumbs: caps.length === 12, captions: caps.every((c) => /CSF \\d+ ?%/.test(c)), thickness: document.getElementById("k_invThick")?.checkVisibility() && document.getElementById("k_invThick").value === "2",
         ti: !!document.getElementById("k_TI")?.checkVisibility(), labels: svg.includes("180° inv") && (svg.split(">S1</text>").length - 1) >= 2,
         middleWorse: pct(5) > pct(0), labelNote: /residual signal of the nulled tissue/.test(document.getElementById("stripLabelNote").innerText) && !/white-matter/.test(document.getElementById("stripLabelNote").innerText), info: document.getElementById("info").innerText.includes("Residual CSF, this slice"),
         noAlert: !(${VISIBLE_ALERTS}) }).filter(([, ok]) => !ok).map(([k]) => k);
@@ -495,7 +495,7 @@ const PAGES = [
     ["set", "speed", "2"],
     ["set", "k_conc", 2], ["wait", 2500],
     ["expect", "FLAIR stack, 2 concatenations: the middle slice's residual CSF drops", `(() => {
-      const c = document.querySelector('#strip figure[data-j="5"] figcaption').innerText, v = Number(c.match(/CSF (\\d+) %/)?.[1]);
+      const c = document.querySelector('#strip figure[data-j="5"] figcaption').innerText, v = Number(c.match(/CSF (\\d+) ?%/)?.[1]);
       return v < window.__mid1 ? true : "was " + window.__mid1 + ", now " + c; })()`],
     ["url", "?seq=FSE&inv=DIR&tr=8000&slices=3"], ["wait", 1500],
     ["expect", "DIR with several slices: the note says it is off, captions show the WM change, no thickness control", `document.body.innerText.includes("Two inversions (DIR) are off with more than one slice")
@@ -589,6 +589,39 @@ const PAGES = [
           if (rows.has(key) && rows.get(key) !== kt) bad.push("k-space tops differ in a row: " + rows.get(key) + " " + kt); rows.set(key, kt); }
       }
       return (figs.length === 12 && document.querySelectorAll("#strip canvas.ktile").length === 12 && bad.length === 0) || bad.join("; ") || "counts"; })()`],
+    ["expect", "several passes: each caption is two lines, the place (S10 · P1 #4) then the signal change in one piece", `(() => {
+      const bad = [];
+      for (const f of document.querySelectorAll("#strip figure")) {
+        const w = f.querySelector(".cap-where"), v = f.querySelector(".cap-val"), n = "S" + (Number(f.dataset.j) + 1);
+        if (!w || !v) { bad.push(n + " has no parts"); continue; }
+        if (!/^WM [+−]?\\d+\\.\\d%$/.test(v.innerText)) bad.push(n + " value: " + v.innerText);
+        if (v.getClientRects().length !== 1 || w.getClientRects().length !== 1) bad.push(n + " wraps");
+        if (v.getBoundingClientRect().top < w.getBoundingClientRect().bottom - 1) bad.push(n + " value not on its own line");
+        if (/·\\s*$/.test(f.querySelector("figcaption").innerText.split("\\n")[0])) bad.push(n + " line 1 ends with a dot");
+      }
+      const s10 = document.querySelector('#strip figure[data-j="9"] .cap-where')?.innerText;
+      if (s10 !== "S10 · P1 #4") bad.push("S10 reads " + s10);
+      return bad.length === 0 || bad.join("; "); })()`],
+    ["url", "?seq=DIXON&slices=12&tr=200"], ["wait", 2500],
+    ["expect", "one pass, 12 slices: no caption breaks inside the signal change, none ends a line with a dot, and all captions have the same form", `(() => {
+      const check = () => { const bad = [], forms = new Set();
+        for (const f of document.querySelectorAll("#strip figure")) {
+          const w = f.querySelector(".cap-where"), v = f.querySelector(".cap-val"), n = "S" + (Number(f.dataset.j) + 1);
+          if (!w || !v) { bad.push(n + " has no parts"); continue; }
+          if (!/^WM [+−]?\\d+\\.\\d%$/.test(v.innerText)) bad.push(n + " value: " + v.innerText);
+          if (v.getClientRects().length !== 1 || w.getClientRects().length !== 1) bad.push(n + " wraps");
+          const lines = f.querySelector("figcaption").innerText.split("\\n");
+          if (lines.some((l) => /·\\s*$/.test(l) || /^\\s*%/.test(l))) bad.push(n + " lines: " + lines.join(" / "));
+          forms.add(v.getBoundingClientRect().top >= w.getBoundingClientRect().bottom - 1 ? "two" : "one");
+        }
+        if (forms.size !== 1) bad.push("mixed forms");
+        return { bad, form: [...forms][0] }; };
+      const a = check();
+      document.documentElement.style.setProperty("--ts", "1.3"); window.dispatchEvent(new Event("textsizechange"));
+      const b = check();
+      document.documentElement.style.setProperty("--ts", "1"); window.dispatchEvent(new Event("textsizechange"));
+      const c = check();
+      return (a.bad.length + b.bad.length + c.bad.length === 0 && b.form === "two" && c.form === a.form) || ["normal (" + a.form + "): " + a.bad.join("; "), "large (" + b.form + "): " + b.bad.join("; "), "back (" + c.form + "): " + c.bad.join("; ")].join(" | "); })()`],
     ["url", "?seq=GRE&slices=3&sel=0"], ["wait", 1500],
     ["set", "time", 999], ["wait", 800],
     ["expect", "3 slices, slice 1 shown, end of the first TR: one slice is marked as playing (not slice 1), the only dot is in its small k-space, and every small k-space holds the same one row as the large one", `(() => {

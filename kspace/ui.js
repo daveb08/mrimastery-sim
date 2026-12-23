@@ -98,7 +98,7 @@ function buildScan() {
 
 // one inversion per slice with several slices (FLAIR, STIR): the neighbours act through their inversions
 const invertedStack = (P) => P.inversion === "IR" && (P.slices ?? 1) > 1;
-const residualText = (r) => `${r.tissue === "CSF" ? "CSF" : "fat"} ${(r.value * 100).toFixed(0)} %`;
+const residualText = (r) => `${r.tissue === "CSF" ? "CSF" : "fat"} ${(r.value * 100).toFixed(0)}%`;
 
 // k-space of the noise-free phantom slice with this sequence's contrast
 // Generated is the default; BrainWeb replaces it once its data has loaded (choosePhantom). Every cache that depends on
@@ -805,18 +805,32 @@ function markStrip() {
   for (const fig of $("strip").children) {
     const j = Number(fig.dataset.j), sl = scan.xt.slices[j], d = (sl.factor.WM - 1) * 100;
     // one inversion per slice: how much of the nulled tissue this slice still shows; otherwise the signed WM change
-    const effect = strip.inverted ? residualText(sliceResidual(strip.p, sl)) : `WM ${Math.abs(d) < 0.05 ? "" : d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} %`;
+    const effect = strip.inverted ? residualText(sliceResidual(strip.p, sl)) : `WM ${Math.abs(d) < 0.05 ? "" : d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}%`;
     const where = scan.C > 1 ? `P${sl.pass + 1} #${sl.acq + 1}` : `#${sl.acq + 1}`;
     // a slice in another pass: passes run one after another, so an earlier one is finished and a later one not started
     const passState = scan.C > 1 && sl.pass !== scan.pass ? `pass ${sl.pass + 1} · ${sl.pass < scan.pass ? "done" : "not started"}` : "";
     const cap = fig.querySelector("figcaption");
-    cap.textContent = `S${j + 1} · ${where} · ${effect}`;
+    // three parts, so the signal change never breaks inside ("WM −2.3" then a lone "%"); fitCaptions picks one line or two
+    const part = (cls, text) => { const s = document.createElement("span"); s.className = cls; s.textContent = text; return s; };
+    cap.replaceChildren(part("cap-where", `S${j + 1} · ${where}`), part("cap-sep", " · "), part("cap-val", effect));
     if (passState) { const s = document.createElement("span"); s.className = "pass-state"; s.textContent = passState; cap.append(s); }
     fig.classList.toggle("sel", j === state.sel);
     fig.classList.toggle("other", sl.pass !== scan.pass); // in another pass: not played in the TRs shown
     fig.title = sl.pass === scan.pass ? "" : sl.pass < scan.pass ? `Pass ${sl.pass + 1}: acquired before this pass` : `Pass ${sl.pass + 1}: acquired after this pass`;
   }
+  fitCaptions();
   layoutTiles(); // the window follows the selected slice
+}
+
+// Captions are one line ("S9 · #5 · WM −1.9%") when every one of them fits, otherwise two lines for all of them: the place,
+// then the signal change. With several passes the place is longer ("S10 · P1 #4"), so it is always two lines.
+function fitCaptions() {
+  const el = $("strip");
+  el.classList.toggle("two-line", !!scan.xt && scan.C > 1);
+  if (el.classList.contains("two-line")) return;
+  const wraps = (cap) => { const w = cap.querySelector(".cap-where"), v = cap.querySelector(".cap-val");
+    return !!w && !!v && (w.getClientRects().length > 1 || v.getBoundingClientRect().top >= w.getBoundingClientRect().bottom - 1) && w.getClientRects().length > 0; };
+  el.classList.toggle("two-line", [...el.querySelectorAll("figcaption")].some(wraps));
 }
 
 // queue every thumbnail again when the acquired rows have changed (a TR boundary, Fill all, Reset)
@@ -997,7 +1011,7 @@ for (const el of document.querySelectorAll("input[name=view]")) el.addEventListe
 $("scale").addEventListener("change", () => { renderDiagram(); renderCursor(); });
 $("fixedWl").addEventListener("change", () => drawRecon(true));
 window.addEventListener("resize", () => { renderDiagram(); renderCursor(); });
-window.addEventListener("textsizechange", () => { renderDiagram(); renderFrame(true); });
+window.addEventListener("textsizechange", () => { renderDiagram(); renderFrame(true); fitCaptions(); });
 
 // ---- phantom choice: Generated, or BrainWeb when its data file is present ----
 let wantedPhantom = ""; // the newest choice; a slower, older load is ignored
