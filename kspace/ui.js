@@ -601,6 +601,9 @@ function renderInfo() {
   const passes = (i.messages ?? []).map((m) => `<div class="info">${m}.</div>`).join("");
   $("passNote").textContent = scan.C > 1 ? `Pass ${scan.pass + 1} of ${scan.C} · slices played in the order ${[...i.slices].sort((a, b) => a.acq - b.acq).map((s) => s.index + 1).join(", ")} (neighbouring slices go to ${scan.C === 2 ? "the other pass" : "other passes"})` : "";
   $("passNote").hidden = scan.C <= 1;
+  $("restartScan").hidden = scan.C <= 1; // with several passes Reset restarts the pass shown, Restart scan the whole scan
+  $("reset").textContent = scan.C > 1 ? "Reset pass" : "Reset";
+  $("reset").title = scan.C > 1 ? "Back to the first TR of the pass shown" : "";
   $("passEndWrap").hidden = scan.C <= 1; // playing through the passes only means something when there are several
   $("passEnd").value = state.allPasses ? "all" : "stop";
   renderDixNote();
@@ -1002,6 +1005,13 @@ $("passEnd").addEventListener("change", () => {
   markStrip();
 });
 $("reset").addEventListener("click", () => { stop(); play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true); });
+// the whole scan again: pass 1 from its first TR, on the first slice that pass plays (the large panels show the selected slice)
+$("restartScan").addEventListener("click", () => {
+  const first = scan.xt ? nextPassSlice(scan.xt.slices, -1) : null;
+  if (first === null) return;
+  selectSlice(first); // stops playback; rebuilds when the slice is in another pass
+  play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true);
+});
 $("prevTr").addEventListener("click", () => { stop(); play.shot = Math.max(0, play.shot - 1); play.t = 0; renderDiagram(); renderFrame(true); });
 $("trJump").addEventListener("input", () => { stop(); play.shot = Math.min(scan.shots.length - 1, Math.max(0, $("trJump").value - 1)); play.t = 0; renderDiagram(); renderFrame(true); });
 $("nextTr").addEventListener("click", () => { stop(); play.shot = Math.min(scan.shots.length - 1, play.shot + 1); play.t = 0; renderDiagram(); renderFrame(true); });

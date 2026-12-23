@@ -607,7 +607,19 @@ const PAGES = [
       const s10 = document.querySelector('#strip figure[data-j="9"] .cap-where')?.innerText;
       if (s10 !== "S10 · P1 #4") bad.push("S10 reads " + s10);
       return bad.length === 0 || bad.join("; "); })()`],
+    ["expect", "several passes: Reset is labelled Reset pass and a Restart scan button is shown", `(() => {
+      const r = document.getElementById("reset").innerText.trim(), b = document.getElementById("restartScan");
+      return (r === "Reset pass" && !!b?.checkVisibility() && b.innerText.trim() === "Restart scan" && document.getElementById("passNote").innerText.startsWith("Pass 3 of 3")) || r + " | " + (b ? b.innerText + " visible " + b.checkVisibility() : "no button") + " | " + document.getElementById("passNote").innerText; })()`],
+    ["click", "nextTr"], ["click", "nextTr"], ["click", "restartScan"], ["wait", 2500],
+    ["expect", "Restart scan from pass 3: pass 1, TR 1, slice 1 selected, passes 2 and 3 not started", `(() => {
+      const v = [document.getElementById("passNote").innerText.slice(0, 11), document.getElementById("clock").innerText.slice(0, 7), [...document.querySelectorAll("#strip figure.sel")].map((f) => f.dataset.j).join(","),
+        document.querySelector('#strip figure[data-j="1"] figcaption').innerText.includes("pass 2 · not started"), document.querySelector('#strip figure[data-j="2"] figcaption').innerText.includes("pass 3 · not started"),
+        new URLSearchParams(location.search).get("sel"), document.getElementById("play").innerText.includes("Play")];
+      return v.join("|") === "Pass 1 of 3|TR 1 of|0|true|true|0|true" || v.join("|"); })()`],
     ["url", "?seq=DIXON&slices=12&tr=200"], ["wait", 2500],
+    ["expect", "one pass: the button reads Reset and there is no Restart scan button", `(() => {
+      const r = document.getElementById("reset").innerText.trim(), b = document.getElementById("restartScan");
+      return (r === "Reset" && !!b && !b.checkVisibility()) || r + " | " + (b ? "visible " + b.checkVisibility() : "no button"); })()`],
     ["expect", "one pass, 12 slices: no caption breaks inside the signal change, none ends a line with a dot, and all captions have the same form", `(() => {
       const check = () => { const bad = [], forms = new Set();
         for (const f of document.querySelectorAll("#strip figure")) {
