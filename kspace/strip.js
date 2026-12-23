@@ -47,6 +47,18 @@ export function kspaceWindow(N, sel, cap) {
   return [lo, lo + cap];
 }
 
+// The slices that get a small k-space, in spatial order. slices: [{ index, pass }], sel: the selected slice.
+// All of them up to the cap. Above it: with one pass the selected slice's neighbours (kspaceWindow); with several
+// passes the slices of the selected slice's pass, the only ones that fill while it plays (the nearest cap of them).
+export function kspaceSlices(slices, sel, cap) {
+  const N = slices.length, all = (lo, hi) => Array.from({ length: hi - lo }, (_, i) => lo + i);
+  if (N <= cap) return all(0, N);
+  if (!slices.some((s) => s.pass > 0)) return all(...kspaceWindow(N, sel, cap));
+  const mates = slices.filter((s) => s.pass === slices[sel].pass).map((s) => s.index).sort((a, b) => a - b);
+  const [lo, hi] = kspaceWindow(mates.length, mates.indexOf(sel), cap);
+  return mates.slice(lo, hi);
+}
+
 // The excitations of a TR that name their slice, in time order: [{ t, slice }]. Inversions and refocusing pulses do
 // not count: a slice's turn starts at its excitation.
 export function excitesOf(events) {

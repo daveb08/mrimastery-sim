@@ -6,7 +6,7 @@ import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from ".
 import { sampleSlice, composeSignal, labelSignals, toRgba, sampleB0, dixonLuts, dixonEchoImage } from "../contrast/image.js";
 import { kspaceOf, reconstruct, reconstructComplex, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { combineTwoPoint, fatShiftHz, dixonLimits, dixonBest, dixonTeRange, leak } from "../contrast/dixon.js";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceSlices, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
 import { TISSUE_T1, labelFactors } from "../shared/crosstalk.js";
 import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
@@ -640,7 +640,7 @@ function renderFrame(forceRecon = false) {
   renderCursor(); drawKspaces(); drawRecon(forceRecon); renderStatus(); refreshStrip(); drawTiles(forceRecon);
 }
 function renderAll() {
-  tiles.lo = tiles.hi = 0; tiles.now = undefined; tiles.queue = []; // the strip is rebuilt below: its small k-spaces are the old scan's
+  tiles.set = []; tiles.now = undefined; tiles.queue = []; // the strip is rebuilt below: its small k-spaces are the old scan's
   renderInfo(); renderDiagram(); renderFrame(true); drawProfiles(); buildStrip();
 }
 // ---- slice-profile panel (only with more than one slice) ----
@@ -700,7 +700,7 @@ const stripCacheFor = (source, ph) => stripCaches[source] ??= createSampleCache(
   sampleSlice(ph, "axial", z, { nx: m, ny: m, fovRead: fov[0], fovPhase: fov[1], thicknessMm: th }));
 const K_SLICE_CAP = 12; // slices that get small k-spaces in the strip, at most (Dixon has two per slice, so up to 24 diagrams)
 // which slices have small k-spaces ([lo, hi)), those still to draw, the TR they were drawn for and the slice playing then
-const tiles = { lo: 0, hi: 0, queue: [], raf: 0, shot: -1, now: undefined };
+const tiles = { set: [], queue: [], raf: 0, shot: -1, now: undefined };
 const strip = { queue: [], key: null, K: [], mask: null, lut: null, wl: null, refP99: -1, drawn: new Set(), m: 0, raf: 0, cache: stripCacheFor("generated", phantom) };
 
 function buildStrip() {
@@ -724,7 +724,7 @@ function buildStrip() {
     fig.addEventListener("click", () => selectSlice(j));
     el.appendChild(fig);
   }
-  tiles.lo = tiles.hi = 0; tiles.now = undefined;
+  tiles.set = []; tiles.now = undefined;
   markStrip();
   refreshStrip(true);
 }
@@ -735,7 +735,7 @@ const TILE_PX = 224; // drawn at twice the 112 px they are shown at
 // Give the slices in the window their canvases and take them from the others; says what they are under the strip.
 function layoutTiles() {
   const N = scan.xt.slices.length, echoes = scan.KE ? 2 : 1, cap = K_SLICE_CAP;
-  const [lo, hi] = kspaceWindow(N, state.sel, cap);
+  const set = kspaceSlices(scan.xt.slices, state.sel, cap), byPass = N > cap && scan.C > 1;
   $("stripKNote").textContent = (echoes === 2
     ? "The two small k-spaces under each image are that slice's own (echo 1 above echo 2): they fill, and show the path and the dot, only while that slice is being played (gold outline)."
     : "The small k-space under each image is that slice's own: it fills, and shows the path and the dot, only while that slice is being played (gold outline).");
@@ -743,11 +743,15 @@ function layoutTiles() {
   $("stripWindowNote").hidden = N <= cap;
   $("stripWindowNote").textContent = (echoes === 2 ? `The page draws small k-spaces for at most ${cap} slices (${2 * cap} with Dixon's two echoes), so they are shown`
     : `The page draws at most ${cap} small k-spaces, so they are shown`) + ` for the selected slice and its ${cap - 1} nearest neighbours. Click a slice to move them.`;
+  // several passes: the slices of the pass shown, the only ones that fill while it plays
+  if (byPass) $("stripWindowNote").textContent = (echoes === 2 ? `The page draws small k-spaces for at most ${cap} slices (${2 * cap} with Dixon's two echoes).` : `The page draws at most ${cap} small k-spaces.`)
+    + ` With several passes they are shown for the slices of the pass being played (pass ${scan.pass + 1})`
+    + (scan.xt.slices.filter((s) => s.pass === scan.pass).length > cap ? `: the selected slice and its ${cap - 1} nearest slices in that pass.` : ".");
   const have = $("strip").querySelector("canvas.ktile");
-  if (lo === tiles.lo && hi === tiles.hi && have && $("strip").children[lo].querySelectorAll("canvas.ktile").length === echoes) return;
-  tiles.lo = lo; tiles.hi = hi;
+  if (set.join() === tiles.set.join() && have && $("strip").children[set[0]].querySelectorAll("canvas.ktile").length === echoes) return;
+  tiles.set = set;
   for (const fig of $("strip").children) {
-    const j = Number(fig.dataset.j), want = j >= lo && j < hi ? echoes : 0, got = fig.querySelectorAll("canvas.ktile");
+    const j = Number(fig.dataset.j), want = set.includes(j) ? echoes : 0, got = fig.querySelectorAll("canvas.ktile");
     if (got.length === want) continue;
     for (const c of got) c.remove();
     for (let e = 0; e < want; e++) {
@@ -777,10 +781,10 @@ function drawTiles(force = false) {
   if (!scan.xt || !$("strip").children.length) return;
   const now = playingSlice(excitesOf(shotNow().seq.events), play.t);
   if (now !== tiles.now || force) for (const fig of $("strip").children) fig.classList.toggle("now", Number(fig.dataset.j) === now);
-  const inWin = (j) => j !== undefined && j >= tiles.lo && j < tiles.hi;
+  const inWin = (j) => j !== undefined && tiles.set.includes(j);
   if (force || play.shot !== tiles.shot) {
     tiles.shot = play.shot;
-    tiles.queue = Array.from({ length: tiles.hi - tiles.lo }, (_, i) => tiles.lo + i).sort((a, b) => (b === state.sel) - (a === state.sel));
+    tiles.queue = [...tiles.set].sort((a, b) => (b === state.sel) - (a === state.sel));
   }
   for (const j of new Set([now, tiles.now])) if (inWin(j)) { renderTile(j); tiles.queue = tiles.queue.filter((k) => k !== j); }
   tiles.now = now;

@@ -565,14 +565,26 @@ const PAGES = [
     ["expect", "5 slices: each strip figure has its image and one small k-space, and no note about a window", `(() => {
       const v = [document.querySelectorAll("#strip canvas.thumb").length, document.querySelectorAll("#strip canvas.ktile").length, document.getElementById("stripKNote").innerText];
       return (v[0] === 5 && v[1] === 5 && v[2].includes("small k-space") && !v[2].includes("nearest") && !document.getElementById("stripWindowNote").checkVisibility()) || v.join(" | "); })()`],
-    ["url", "?seq=GRE&slices=32&sel=15"], ["wait", 3000],
-    ["expect", "32 slices, slice 16 selected: 12 small k-spaces, on slices 10 to 21, and the note says so; selecting slice 32 moves them to slices 21 to 32", `(async () => {
+    ["url", "?seq=GRE&slices=32&tr=400&sel=15"], ["wait", 3000],
+    ["expect", "32 slices in one pass, slice 16 selected: 12 small k-spaces, on slices 10 to 21, and the note says so; selecting slice 32 moves them to slices 21 to 32", `(async () => {
       const js = () => [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(",");
       const a = js(), wn = document.getElementById("stripWindowNote"), note = wn.checkVisibility() ? wn.innerText : "(hidden)";
       document.querySelector('#strip figure[data-j="31"]').click();
       await new Promise((r) => setTimeout(r, 1500));
       const b = js(), thumbs = document.querySelectorAll("#strip canvas.thumb").length;
       return (a === "9,10,11,12,13,14,15,16,17,18,19,20" && b === "20,21,22,23,24,25,26,27,28,29,30,31" && thumbs === 32 && note === "The page draws at most 12 small k-spaces, so they are shown for the selected slice and its 11 nearest neighbours. Click a slice to move them.") || [a, b, thumbs, note].join(" | "); })()`],
+    ["url", "?seq=GRE&slices=32&conc=7&sel=0"], ["wait", 3000],
+    ["expect", "32 slices in 7 passes: small k-spaces under the 5 slices of the pass shown, the note says so, and a slice of pass 2 moves them", `(async () => {
+      const js = () => [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(",");
+      const a = js(), note = document.getElementById("stripWindowNote").innerText;
+      document.querySelector('#strip figure[data-j="22"]').click();
+      await new Promise((r) => setTimeout(r, 2000));
+      const b = js(), note2 = document.getElementById("stripWindowNote").innerText;
+      return (a === "0,7,14,21,28" && b === "1,8,15,22,29" && note === "The page draws at most 12 small k-spaces. With several passes they are shown for the slices of the pass being played (pass 1)." && note2.endsWith("(pass 2).")) || [a, b, note, note2].join(" | "); })()`],
+    ["url", "?seq=GRE&slices=32&tr=200&conc=2&sel=31"], ["wait", 3000],
+    ["expect", "32 slices in 2 passes (16 each): 12 small k-spaces, on the selected slice and its nearest slices of the same pass", `(() => {
+      const a = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(","), note = document.getElementById("stripWindowNote").innerText;
+      return (a === "9,11,13,15,17,19,21,23,25,27,29,31" && note.endsWith("(pass 2): the selected slice and its 11 nearest slices in that pass.")) || a + " | " + note; })()`],
     ["url", "?seq=DIXON&slices=8&sel=5"], ["wait", 2500],
     ["expect", "Dixon, 8 slices: every slice has its two small k-spaces (16), echo 1 above echo 2, and no note about a window", `(() => {
       const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.closest("figure").dataset.j + ":" + c.dataset.echo).join(",");

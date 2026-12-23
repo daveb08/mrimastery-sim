@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, kspaceSlices, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
 
 test("thumbRow maps central rows", () => {
   assert.equal(thumbMatrix(32), 32); assert.equal(thumbMatrix(256), 64);
@@ -78,4 +78,16 @@ test("the first slice played in the next pass, or null after the last pass", () 
   assert.equal(nextPassSlice(slices, -1), 0);
   assert.equal(nextPassSlice(slices, 0), 1);
   assert.equal(nextPassSlice(slices, 1), null);
+});
+
+test("kspaceSlices: all slices up to the cap; above it the neighbours with one pass, the shown pass's slices with several", () => {
+  const stack = (N, C) => Array.from({ length: N }, (_, index) => ({ index, pass: index % C, acq: Math.floor(index / C) }));
+  assert.deepEqual(kspaceSlices(stack(5, 1), 2, 12), [0, 1, 2, 3, 4]);
+  assert.deepEqual(kspaceSlices(stack(12, 3), 5, 12), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); // fits: every pass keeps its k-spaces
+  assert.deepEqual(kspaceSlices(stack(32, 1), 16, 12), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  assert.deepEqual(kspaceSlices(stack(32, 7), 0, 12), [0, 7, 14, 21, 28]);
+  assert.deepEqual(kspaceSlices(stack(32, 7), 22, 12), [1, 8, 15, 22, 29]);
+  assert.deepEqual(kspaceSlices(stack(32, 2), 0, 12), [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22]); // 16 in the pass: 12 around the selected one
+  assert.deepEqual(kspaceSlices(stack(32, 2), 31, 12), [9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]);
+  for (let sel = 0; sel < 32; sel++) { const s = kspaceSlices(stack(32, 2), sel, 12); assert.ok(s.length === 12 && s.includes(sel) && s.every((j) => j % 2 === sel % 2)); }
 });
