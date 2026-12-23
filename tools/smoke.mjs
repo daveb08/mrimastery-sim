@@ -574,11 +574,16 @@ const PAGES = [
       const b = js(), thumbs = document.querySelectorAll("#strip canvas.thumb").length;
       return (a === "9,10,11,12,13,14,15,16,17,18,19,20" && b === "20,21,22,23,24,25,26,27,28,29,30,31" && thumbs === 32 && note === "The page draws at most 12 small k-spaces, so they are shown for the selected slice and its 11 nearest neighbours. Click a slice to move them.") || [a, b, thumbs, note].join(" | "); })()`],
     ["url", "?seq=DIXON&slices=8&sel=5"], ["wait", 2500],
-    ["expect", "Dixon, 8 slices, slice 6 selected: 12 small k-spaces on 6 slices (3 to 8), echo 1 above echo 2", `(() => {
+    ["expect", "Dixon, 8 slices: every slice has its two small k-spaces (16), echo 1 above echo 2, and no note about a window", `(() => {
       const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.closest("figure").dataset.j + ":" + c.dataset.echo).join(",");
       const wn = document.getElementById("stripWindowNote"), note = wn.checkVisibility() ? wn.innerText : "(hidden)";
-      return (t === "2:0,2:1,3:0,3:1,4:0,4:1,5:0,5:1,6:0,6:1,7:0,7:1" && !document.getElementById("stripKNote").innerText.includes("nearest")
-        && note === "Dixon fills two k-spaces per slice, and the page draws at most 12, so they are shown for the selected slice and its 5 nearest neighbours. Click a slice to move them.") || [t, note].join(" | "); })()`],
+      return (t === [0, 1, 2, 3, 4, 5, 6, 7].map((j) => j + ":0," + j + ":1").join(",") && note === "(hidden)") || [t, note].join(" | "); })()`],
+    ["url", "?seq=DIXON&slices=16&sel=15&tr=400"], ["wait", 3000],
+    ["expect", "Dixon, 16 slices, slice 16 selected: 24 small k-spaces on the 12 slices 5 to 16, and the note says so", `(() => {
+      const t = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.closest("figure").dataset.j + ":" + c.dataset.echo).join(",");
+      const wn = document.getElementById("stripWindowNote"), note = wn.checkVisibility() ? wn.innerText : "(hidden)";
+      return (t === [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((j) => j + ":0," + j + ":1").join(",")
+        && note === "The page draws small k-spaces for at most 12 slices (24 with Dixon's two echoes), so they are shown for the selected slice and its 11 nearest neighbours. Click a slice to move them.") || [t, note].join(" | "); })()`],
     ["url", "?seq=DIXON&slices=12&conc=3&sel=5"], ["wait", 2500],
     ["expect", "Dixon, 12 slices: every caption sits directly under its image, and the small k-spaces line up below the captions", `(() => {
       const figs = [...document.querySelectorAll("#strip figure")], bad = [], rows = new Map();
@@ -588,7 +593,7 @@ const PAGES = [
         if (k) { const kt = Math.round(k.getBoundingClientRect().top), key = Math.round(th.top); if (kt < cap.bottom - 1) bad.push("k-space above caption end S" + (Number(f.dataset.j) + 1));
           if (rows.has(key) && rows.get(key) !== kt) bad.push("k-space tops differ in a row: " + rows.get(key) + " " + kt); rows.set(key, kt); }
       }
-      return (figs.length === 12 && document.querySelectorAll("#strip canvas.ktile").length === 12 && bad.length === 0) || bad.join("; ") || "counts"; })()`],
+      return (figs.length === 12 && document.querySelectorAll("#strip canvas.ktile").length === 24 && bad.length === 0) || bad.join("; ") || "counts"; })()`],
     ["expect", "several passes: each caption is two lines, the place (S10 · P1 #4) then the signal change in one piece", `(() => {
       const bad = [];
       for (const f of document.querySelectorAll("#strip figure")) {

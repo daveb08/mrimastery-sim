@@ -695,7 +695,7 @@ $("profileTissue").addEventListener("change", drawProfiles);
 const stripCaches = {};
 const stripCacheFor = (source, ph) => stripCaches[source] ??= createSampleCache((z, th, fov, m) =>
   sampleSlice(ph, "axial", z, { nx: m, ny: m, fovRead: fov[0], fovPhase: fov[1], thicknessMm: th }));
-const K_DIAGRAM_CAP = 12; // small k-spaces in the strip, at most (Dixon has two per slice)
+const K_SLICE_CAP = 12; // slices that get small k-spaces in the strip, at most (Dixon has two per slice, so up to 24 diagrams)
 // which slices have small k-spaces ([lo, hi)), those still to draw, the TR they were drawn for and the slice playing then
 const tiles = { lo: 0, hi: 0, queue: [], raf: 0, shot: -1, now: undefined };
 const strip = { queue: [], key: null, K: [], mask: null, lut: null, wl: null, refP99: -1, drawn: new Set(), m: 0, raf: 0, cache: stripCacheFor("generated", phantom) };
@@ -731,15 +731,15 @@ const TILE_PX = 224; // drawn at twice the 112 px they are shown at
 
 // Give the slices in the window their canvases and take them from the others; says what they are under the strip.
 function layoutTiles() {
-  const N = scan.xt.slices.length, echoes = scan.KE ? 2 : 1, cap = Math.floor(K_DIAGRAM_CAP / echoes);
+  const N = scan.xt.slices.length, echoes = scan.KE ? 2 : 1, cap = K_SLICE_CAP;
   const [lo, hi] = kspaceWindow(N, state.sel, cap);
   $("stripKNote").textContent = (echoes === 2
     ? "The two small k-spaces under each image are that slice's own (echo 1 above echo 2): they fill, and show the path and the dot, only while that slice is being played (gold outline)."
     : "The small k-space under each image is that slice's own: it fills, and shows the path and the dot, only while that slice is being played (gold outline).");
   // why some slices have none: said above the strip, where it is seen
   $("stripWindowNote").hidden = N <= cap;
-  $("stripWindowNote").textContent = (echoes === 2 ? `Dixon fills two k-spaces per slice, and the page draws at most ${K_DIAGRAM_CAP}, so they are shown`
-    : `The page draws at most ${K_DIAGRAM_CAP} small k-spaces, so they are shown`) + ` for the selected slice and its ${cap - 1} nearest neighbours. Click a slice to move them.`;
+  $("stripWindowNote").textContent = (echoes === 2 ? `The page draws small k-spaces for at most ${cap} slices (${2 * cap} with Dixon's two echoes), so they are shown`
+    : `The page draws at most ${cap} small k-spaces, so they are shown`) + ` for the selected slice and its ${cap - 1} nearest neighbours. Click a slice to move them.`;
   const have = $("strip").querySelector("canvas.ktile");
   if (lo === tiles.lo && hi === tiles.hi && have && $("strip").children[lo].querySelectorAll("canvas.ktile").length === echoes) return;
   tiles.lo = lo; tiles.hi = hi;
