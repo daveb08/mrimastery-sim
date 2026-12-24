@@ -123,12 +123,16 @@ artifacts).
   (two-point Dixon on the contrast simulator, head phantom, a one-voxel fat-fraction plot, a simple B0 map) is built on
   branch `dixon` and merged 2026-12-13: `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`.
   Stage 2 (the k-space explorer plays the two echoes: two k-spaces, one image with In-phase / Opposed-phase / Water / Fat
-  buttons, B0 non-uniformity, 3 T only) is built on branch `dixon-explorer`, not merged:
-  `docs/superpowers/specs/2026-12-13-dixon-explorer-design.md`. On the same branch, also not merged: with several slices
-  the explorer's strip shows a small live k-space for each slice (two for Dixon, at most 12 diagrams, the slices nearest
-  the selected one), and the large k-space shows its path and dot only during its own slice's part of the TR:
-  `docs/superpowers/specs/2026-12-21-per-slice-kspace-design.md`. Also on that branch, not merged: with several
-  concatenations, Play can carry on through every pass (`docs/superpowers/specs/2026-12-22-play-through-passes-design.md`). With stage 2, both pages take the echo times from the to-scale
+  buttons, B0 non-uniformity, 3 T only) was built on branch `dixon-explorer`, **merged and published 2026-12-24**
+  (live at mriphysicsbench.com): `docs/superpowers/specs/2026-12-13-dixon-explorer-design.md`. Published with it:
+  with several slices the explorer's strip shows a small live k-space for each slice (two for Dixon; for at most 12
+  slices: the ones nearest the selected slice, or with several passes the slices of the pass shown), and the large
+  k-space shows its path and dot only during its own slice's part of the TR:
+  `docs/superpowers/specs/2026-12-21-per-slice-kspace-design.md`. With several concatenations, Play can carry on
+  through every pass (`docs/superpowers/specs/2026-12-22-play-through-passes-design.md`), Reset is labelled
+  "Reset pass" and a "Restart scan" button goes back to the first TR of pass 1. Each ADC box in the diagram shows its
+  own slice's echo on one scale for the TR, and the k-space path is drawn from the gradients' exact corner times, so
+  every turn of the EPI zigzag has the same shape. With stage 2, both pages take the echo times from the to-scale
   two-echo builder (`dixonEcho` in `shared/sequence.js`, 1 ms excitation pulse): at 3 T the default pair is in-phase
   2.24 ms then opposed-phase 3.36 ms at about 1400 Hz/px, and the contrast page shows the builder's gradient-limit errors.
   Later refinement: the chemical-shift displacement of fat along the read-out direction (opposite in the two echoes,

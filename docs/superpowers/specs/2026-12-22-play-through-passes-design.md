@@ -1,5 +1,8 @@
 # k-space explorer: play through every pass (short design)
 
+Status: built, merged and published 2026-12-24 (live at mriphysicsbench.com). Added afterwards: a "Restart scan"
+button (back to the first TR of pass 1), and Reset is labelled "Reset pass" when there are several passes.
+
 ## Why
 
 With several concatenations the page plays one pass, the one that holds the selected slice, and stops. A scanner

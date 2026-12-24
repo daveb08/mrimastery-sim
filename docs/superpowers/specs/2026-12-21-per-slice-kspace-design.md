@@ -1,5 +1,8 @@
 # A live k-space for each slice in the explorer's strip (short design)
 
+Status: built, merged and published 2026-12-24 (live at mriphysicsbench.com). Changed after this design: the limit is
+12 slices (so 24 diagrams for Dixon), and with several passes the small k-spaces go to the slices of the pass shown.
+
 ## Why
 
 With several slices, the k-space explorer shows one large k-space (two for Dixon) for the selected slice, but the blue

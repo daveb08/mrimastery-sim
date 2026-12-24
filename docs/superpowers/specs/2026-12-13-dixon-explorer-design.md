@@ -1,6 +1,6 @@
 # Two-point Dixon in the k-space explorer (Dixon stage 2): design
 
-Date: 2026-12-13. Status: waiting for the owner's approval. Nothing is built yet.
+Date: 2026-12-13. Status: built on branch `dixon-explorer`, merged and published 2026-12-24 (live at mriphysicsbench.com).
 
 Stage 1 (contrast simulator) was merged and published on 2026-12-13:
 `docs/superpowers/specs/2026-12-13-dixon-two-point-design.md`. After this stage: the digital liver phantom, then
