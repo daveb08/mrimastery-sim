@@ -1,5 +1,5 @@
 import { DEFAULTS, gradEnd } from "../shared/sequence.js";
-import { sampleTrajectory } from "../shared/ktraj.js";
+import { traceTrajectory } from "../shared/ktraj.js";
 import { diagramSvg, diagramGeometry, gpeValueSvg } from "../shared/seqdiagram.js";
 import { textScale, draw, layout, axisStyle, COLORS } from "../shared/plot.js";
 import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from "../contrast/physics.js";
@@ -190,14 +190,13 @@ function loadKspace() {
 const play = { shot: 0, t: 0, playing: false, lastT: 0 };
 const shotNow = () => scan.full(play.shot); // this TR with every slice block
 
-// The k-space path of a TR as points. With several slices in the TR, slice j gets its own points over its own part of
-// the TR (from its excitation to the next one): spread over the whole TR they are too far apart for EPI's turns.
-const PATH_POINTS = 2500;
+// The k-space path of a TR as points (the path's corners, see traceTrajectory). With several slices in the TR, slice j
+// gets the points of its own part of the TR (from its excitation to the next one), so each k-space draws only its own.
 function pathOf(shot, j) {
   const ex = excitesOf(shot.seq.events), span = j !== undefined && ex.length > 1 ? sliceSpan(ex, j) : null;
-  if (!span) return shot.path ??= sampleTrajectory(shot.seq, 0, shot.activeEnd, PATH_POINTS, shot.prep);
+  if (!span) return shot.path ??= traceTrajectory(shot.seq, 0, shot.activeEnd, shot.prep);
   shot.paths ??= new Map();
-  if (!shot.paths.has(j)) shot.paths.set(j, sampleTrajectory(shot.seq, Math.max(0, span[0]), Math.min(shot.activeEnd, span[1]), PATH_POINTS, shot.prep));
+  if (!shot.paths.has(j)) shot.paths.set(j, traceTrajectory(shot.seq, Math.max(0, span[0]), Math.min(shot.activeEnd, span[1]), shot.prep));
   return shot.paths.get(j);
 }
 
@@ -412,6 +411,14 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
     const jumped = i > 0 && jumps.some((tj) => path.t[i - 1] < tj && path.t[i] >= tj);
     if (!last || jumped) { if (last) dashed.push([last, [x, y]]); ctx.moveTo(x, y); } else ctx.lineTo(x, y);
     last = [x, y];
+  }
+  // the points are the path's corners, so the stretch from the last corner to now is drawn to the exact position
+  // (cv.dataset.tip: where the drawn path ends, for the page checks)
+  delete cv.dataset.tip;
+  if (last && mine(play.t) && play.t > 0 && play.t <= path.t[path.t.length - 1]) {
+    const k = shot.prep.kAt(play.t);
+    last = [X(k[0]), Y(k[1])]; ctx.lineTo(...last);
+    cv.dataset.tip = last.map((v) => v.toFixed(1)).join(",");
   }
   ctx.stroke();
   ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.2;

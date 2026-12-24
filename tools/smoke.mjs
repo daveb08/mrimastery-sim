@@ -597,6 +597,14 @@ const PAGES = [
         for (let y = 0; y < cv.height; y++) { const b = d[4 * y + 2] > 200 && d[4 * y + 1] > 170 && d[4 * y] < 190; if (b && !on) n++; on = b; } return n; };
       const one = sessionStorage.getItem("epiCross").split(",").map(Number), a = [runs(l + 3), runs(l + w / 2), runs(l + w - 3), Number(cv.dataset.samples)];
       return (Math.abs(a[0] - one[0]) <= 1 && Math.abs(a[1] - one[1]) <= 1 && Math.abs(a[2] - one[2]) <= 1 && a[3] === one[3]) || "one slice " + one.join("/") + ", 12 slices " + a.join("/"); })()`],
+    // the path's points are its corners (so every EPI turn has one shape); between corners the line is drawn up to "now"
+    ["url", "?seq=SE&matrix=32"], ["wait", 3000], ["set", "time", 42], ["wait", 800],
+    ["expect", "spin echo, halfway along the readout line: the drawn path reaches the dot (it does not wait at the line's start)", `(() => {
+      const cv = document.getElementById("kCanvas"), ctx = cv.getContext("2d"), [l, , w] = cv.dataset.grid.split(",").map(Number), tip = (cv.dataset.tip || "").split(",").map(Number);
+      if (tip.length !== 2) return "no tip";
+      const d = ctx.getImageData(Math.round(tip[0] - 12), Math.round(tip[1]) - 2, 1, 5).data; let on = false;
+      for (let i = 0; i < 5; i++) if (d[4 * i + 2] > 200 && d[4 * i + 1] > 170 && d[4 * i] < 190) on = true;
+      return (on && tip[0] > l + 0.2 * w && tip[0] < l + 0.8 * w) || "tip " + tip.join(",") + ", box from " + l + " width " + w + ", path beside the dot: " + on; })()`],
     // each ADC box shows its own slice's echo, all on one scale (was: the selected slice's echo in every box)
     ["url", "?seq=GRE&slices=32&conc=7&sel=0"], ["wait", 3000], ["set", "trJump", 65], ["wait", 2500],
     ["expect", "empty slice 1 selected, centre line: its ADC box is flat, the other four show echoes, slice 15's taller than slice 29's; selecting slice 8 changes none of them", `(async () => {

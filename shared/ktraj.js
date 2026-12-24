@@ -83,3 +83,27 @@ export function sampleTrajectory(seq, t0, t1, n = 2000, prepared = prepare(seq))
   }
   return { t, kx, ky, kz };
 }
+
+// The trajectory between t0 and t1 as the points a drawing needs, not at even time steps: every corner of every
+// gradient (k is a straight line while the gradients are constant), `perRamp` pieces on each stretch where a gradient
+// is ramping (k curves there), and a point just before and at each RF centre (k jumps there). Even time steps miss
+// short events: an EPI blip lasts ~0.05 ms, so 2500 steps gave each turn of the zigzag two arbitrary points.
+export function traceTrajectory(seq, t0, t1, prepared = prepare(seq), perRamp = 8) {
+  const EPS = 1e-9, marks = [t0, t1];
+  for (const e of seq.events) {
+    if (e.kind === "grad" && e.axis !== "z") marks.push(e.start, e.start + e.rise, e.start + e.rise + e.flat, e.start + e.rise + e.flat + e.fall);
+    else if (e.kind === "rf" && e.role !== "invert") marks.push(e.center - EPS, e.center);
+  }
+  const corners = marks.filter((v) => v >= t0 && v <= t1).sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > EPS / 2);
+  const times = [corners[0]];
+  for (let i = 1; i < corners.length; i++) {
+    const a = corners[i - 1], b = corners[i], ka = prepared.kAt(a), kb = prepared.kAt(b), km = prepared.kAt((a + b) / 2);
+    const scale = Math.abs(kb[0] - ka[0]) + Math.abs(kb[1] - ka[1]);
+    const curved = b - a > 2 * EPS && Math.abs(km[0] - (ka[0] + kb[0]) / 2) + Math.abs(km[1] - (ka[1] + kb[1]) / 2) > 1e-6 * scale;
+    if (curved) for (let s = 1; s < perRamp; s++) times.push(a + ((b - a) * s) / perRamp);
+    times.push(b);
+  }
+  const n = times.length, t = Float64Array.from(times), kx = new Float64Array(n), ky = new Float64Array(n), kz = new Float64Array(n);
+  for (let i = 0; i < n; i++) [kx[i], ky[i], kz[i]] = prepared.kAt(t[i]);
+  return { t, kx, ky, kz };
+}
