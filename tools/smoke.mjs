@@ -581,6 +581,17 @@ const PAGES = [
       await new Promise((r) => setTimeout(r, 2000));
       const b = js(), note2 = document.getElementById("stripWindowNote").innerText;
       return (a === "0,7,14,21,28" && b === "1,8,15,22,29" && note === "The page draws at most 12 small k-spaces. With several passes they are shown for the slices of the pass being played (pass 1)." && note2.endsWith("(pass 2).")) || [a, b, note, note2].join(" | "); })()`],
+    // each ADC box shows its own slice's echo, all on one scale (was: the selected slice's echo in every box)
+    ["url", "?seq=GRE&slices=32&conc=7&sel=0"], ["wait", 3000], ["set", "trJump", 65], ["wait", 2500],
+    ["expect", "empty slice 1 selected, centre line: its ADC box is flat, the other four show echoes, slice 15's taller than slice 29's; selecting slice 8 changes none of them", `(async () => {
+      const heights = () => (document.querySelector("#diagram path title")?.textContent === "Received signal magnitude" ? document.querySelector("#diagram path title").parentElement : [...document.querySelectorAll("#diagram path")].find((p) => p.querySelector("title")?.textContent === "Received signal magnitude"))
+        .getAttribute("d").split("M").filter(Boolean).map((s) => { const ys = s.split("L").map((pt) => Number(pt.split(",")[1])); return Math.max(...ys) - Math.min(...ys); });
+      const a = heights();
+      document.querySelector('#strip figure[data-j="7"]').click();
+      await new Promise((r) => setTimeout(r, 2500));
+      const b = heights(), r = (x) => x.map((v) => v.toFixed(1)).join(",");
+      // played in the order 1, 15, 29, 8, 22
+      return (a.length === 5 && a[0] < 0.5 && a.slice(1).every((h) => h > 3) && a[1] > 1.2 * a[2] && r(a) === r(b)) || r(a) + " | " + r(b); })()`],
     ["url", "?seq=GRE&slices=32&tr=200&conc=2&sel=31"], ["wait", 3000],
     ["expect", "32 slices in 2 passes (16 each): 12 small k-spaces, on the selected slice and its nearest slices of the same pass", `(() => {
       const a = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => Number(c.closest("figure").dataset.j)).join(","), note = document.getElementById("stripWindowNote").innerText;

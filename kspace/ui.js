@@ -115,7 +115,7 @@ function modelParams(P, seq) {
   if (name === "Dixon") Object.assign(p, { BW: P.bw, dixAuto: false, TEip: p.TE, TEop: seq.teOp ?? p.TE, fatSat: false });
   return { name, p };
 }
-function phantomKspace(P, seq, j = state.sel) {
+function phantomKspace(P, seq, j = state.sel, peek = false) {
   const z = scan.xt ? scan.xt.slices[j].zMm : 14;
   const { name, p } = modelParams(P, seq);
   // this slice's signals: scaled by its neighbours' pulses, or (one inversion per slice) shifted by their inversions
@@ -123,6 +123,7 @@ function phantomKspace(P, seq, j = state.sel) {
   const factors = scan.xt ? lut : null;
   const key = [phantomSource, name, p.TR.toFixed(1), p.TE.toFixed(2), p.FA, p.TI1.toFixed(1), p.TI2.toFixed(1), P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
   if (!kCache.has(key)) {
+    if (peek) return null;
     const sampled = sampleSlice(phantom, "axial", z, { nx: P.nx, ny: P.ny, fovRead: P.fovRead, fovPhase: P.fovPhase, thicknessMm: P.sliceMm });
     const v = composeSignal(sampled, lut);
     const K = kspaceOf(v, P.nx, P.ny);
@@ -140,13 +141,14 @@ const scanTimes = () => (state.seq === "DIXON" ? { tr: scan.tr, te: dixTe().ip, 
 
 // Two-point Dixon: the two echoes of the slice shown, each a complex image with its own k-space, and the B0 map.
 // Echo e (0 = first) is of kind scan.kinds[e], at the time actually played (scan.echoes[e]).
-function dixonKspaces(P, j = state.sel) {
+function dixonKspaces(P, j = state.sel, peek = false) {
   const z = scan.xt ? scan.xt.slices[j].zMm : 14;
   const te = dixTe(), { p } = modelParams(P, scanTimes());
   const factors = scan.xt ? labelFactors(scan.xt.slices[j].factor) : null;
   const b0Hz = P.b0On ? P.b0Hz : 0;
   const key = ["DIXON", phantomSource, p.TR.toFixed(1), te.op.toFixed(4), te.ip.toFixed(4), p.FA, b0Hz, P.nx, P.fovRead, P.sliceMm, z.toFixed(4), factors ? Array.from(factors, (f) => f.toFixed(6)).join(",") : "-"].join("|");
   if (!kCache.has(key)) {
+    if (peek) return null;
     const spec = { nx: P.nx, ny: P.ny, fovRead: P.fovRead, fovPhase: P.fovPhase, thicknessMm: P.sliceMm };
     const sampled = sampleSlice(phantom, "axial", z, spec), shape = sampleB0("axial", z, spec);
     const luts = dixonLuts(p), t = { shiftHz: fatShiftHz(DIXON_FIELD), b0Hz, sigma: 0, seed: 1 };
@@ -165,9 +167,11 @@ function dixonKspaces(P, j = state.sel) {
 }
 
 // Slice j's k-space at the full matrix, as a list: one, or for Dixon the two echoes in the order played.
-function sliceKspaces(j) {
-  if (state.seq === "DIXON") { const d = dixonKspaces(scan.P, j); return scan.kinds.map((kind) => d[kind]); }
-  return [phantomKspace(scan.P, { tr: scan.tr, te: scan.te, ti: scan.info.ti }, j)];
+// peek: only if it has been computed already (null otherwise), so a redraw never waits for it.
+function sliceKspaces(j, peek = false) {
+  if (state.seq === "DIXON") { const d = dixonKspaces(scan.P, j, peek); return d && scan.kinds.map((kind) => d[kind]); }
+  const K = phantomKspace(scan.P, { tr: scan.tr, te: scan.te, ti: scan.info.ti }, j, peek);
+  return K && [K];
 }
 
 // The k-space (Dixon: the two k-spaces) of the slice shown.
@@ -294,15 +298,38 @@ function diagramWindow() {
   return { window, note: `Showing ${window[0].toFixed(1)}–${window[1].toFixed(1)} ms around the ${row.length > 1 ? "echoes" : "echo"} of line ${c.row}${scan.xt ? ` of slice ${state.sel + 1}` : ""}.` };
 }
 
+// k-spaces the diagram's echoes still need: one slice per frame, then the diagram is drawn again
+const echoFill = { queue: [], raf: 0 };
+function echoFrame() {
+  echoFill.raf = 0;
+  const j = echoFill.queue.shift();
+  if (j === undefined || !scan.xt || j >= scan.xt.slices.length) return;
+  sliceKspaces(j);
+  if (echoFill.queue.length) echoFill.raf = requestAnimationFrame(echoFrame);
+  else renderDiagram();
+}
+
 function renderDiagram() {
   const shot = shotNow(), seq = shot.seq;
   const { window, note } = diagramWindow();
   $("viewNote").textContent = note;
-  // received signal: |S| at each sample, from the phantom's k-space (square root so weak echoes stay visible)
+  // received signal: |S| at each sample, from the k-space of the slice that ADC window belongs to (square root so weak
+  // echoes stay visible). One scale for the TR: the strongest slice played in it, so a slice with less tissue gives a
+  // smaller echo and a slice in air none. Slices not computed yet are drawn flat, computed in the background, then redrawn.
+  const mine = scan.KE ?? [scan.K], Kof = new Map(), missing = [];
+  for (const p of shot.samples) if (!Kof.has(p.slice)) {
+    const Ks = !scan.xt || p.slice === state.sel ? mine : sliceKspaces(p.slice, true);
+    if (!Ks) missing.push(p.slice);
+    Kof.set(p.slice, Ks);
+  }
+  let top = 0;
+  for (const Ks of Kof.values()) if (Ks) for (const K of Ks) top = Math.max(top, K.max);
   const signal = shot.samples.map((p) => {
-    const i = p.row * scan.nx + p.col, K = scan.KE ? scan.KE[p.echo] : scan.K, top = scan.KE ? Math.max(scan.KE[0].max, scan.KE[1].max) : K.max;
-    return { t: p.t, v: Math.sqrt(Math.hypot(K.re[i], K.im[i]) / (top || 1)) }; // max is 0 for a slice in air
+    const Ks = Kof.get(p.slice), K = Ks && Ks[p.echo], i = p.row * scan.nx + p.col;
+    return { t: p.t, v: K ? Math.sqrt(Math.hypot(K.re[i], K.im[i]) / (top || 1)) : 0 }; // top is 0 when every slice is in air
   });
+  echoFill.queue = missing;
+  if (missing.length && !echoFill.raf) echoFill.raf = requestAnimationFrame(echoFrame);
   const width = Math.max(700, $("diagram").clientWidth || 1000);
   const opts = { width, rowHeight: 42, window, fontScale: textScale(), scale: $("scale").value, signal, peaks: scan.peaks, ladder: true };
   $("diagram").innerHTML = diagramSvg(seq, opts);
