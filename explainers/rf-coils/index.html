@@ -45,8 +45,14 @@
   .alist { list-style: none; padding: 0; }
   .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
   .alist a { font-weight: 600; font-size: 1.05rem; }
+  .ask { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 10px 14px; margin: 22px 0 12px; }
+  .ask-h { font-weight: 700; font-size: 1.05rem; margin: 0 0 4px; }
+  .ask-btn { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 5px; background: #1456a8; color: #fff; font-weight: 600; text-decoration: none; }
+  .ask-btn:hover, .ask-btn:focus { background: #0f447f; }
+  @media print { .ask { display: none; } }
 </style>
 <link rel="stylesheet" href="../../shared/brand.css">
+<script src="../../shared/clarity.js" async></script>
 </head>
 <body>
 <header class="site-top"><div class="site-top-in">
@@ -103,7 +109,7 @@
   </table>
 
   <h2>A common misconception: &quot;the coil listens for radio waves&quot;</h2>
-  <p>Textbooks often say the patient &quot;emits a radio wave&quot; that the coil &quot;hears.&quot; It&#39;s an easy picture, but it isn&#39;t what happens. The signal is not a radio wave travelling through the air to an antenna. It is induced in the receive coil by the changing magnetic field of the precessing magnetization right next to it, the guitar-pickup picture above. The physicist David Hoult, one of the founders of modern MRI coil design, has written about this misunderstanding for decades. He showed that at clinical field strengths, radio waves make no significant contribution to the detected signal [1].</p>
+  <p>Textbooks often say the patient &quot;emits a radio wave&quot; that the coil &quot;hears.&quot; It&#39;s an easy picture, but it isn&#39;t what happens. The signal is not a radio wave traveling through the air to an antenna. It is induced in the receive coil by the changing magnetic field of the precessing magnetization right next to it, the guitar-pickup picture above. The physicist David Hoult, one of the founders of modern MRI coil design, has written about this misunderstanding for decades. He showed that at clinical field strengths, radio waves make no significant contribution to the detected signal [1].</p>
   <p>The frequency is in the radio band, which is why we call them RF coils. But the receive coil works by induction, not by tuning in to a broadcast.</p>
 
   <h2>Try it in the Coil simulator</h2>
@@ -146,9 +152,14 @@
     <li>Mittendorff L, Young A, Sim J. <a href="https://doi.org/10.1002/jmrs.546" target="_blank" rel="noopener">A narrative review of current and emerging MRI safety issues: what every MRI technologist (radiographer) needs to know</a>. Journal of Medical Radiation Sciences, 2022;69(2):250&ndash;260 (published online September 2021).</li>
   </ol>
 
-  <div class="note">The simulators are a teaching model with simplified physics. Real scanners and vendors differ, so treat the numbers as illustrative. This explainer is for education and does not replace your site&#39;s MR safety policies. Found an error? Please tell me through the <a href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">contact form on davidbennettphd.com</a>.</div>
+  <aside class="ask" aria-label="Questions and corrections">
+    <p class="ask-h">Question about this article, or spotted an error?</p>
+    <p>Send it through the contact form on davidbennettphd.com and mention &ldquo;RF coils&rdquo; so I know which article you mean. Questions that would help other readers are added to the article.</p>
+    <a class="ask-btn" href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">Ask a question or report an error</a>
+  </aside>
+  <div class="note">The simulators are teaching tools: the physics is real, the scanner is idealized. Real scanners and vendors differ, so treat the numbers as illustrative. This explainer is for education and does not replace your site&#39;s MR safety policies.</div>
 </main>
-<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted anonymously with Cloudflare Web Analytics; no cookies.</footer>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

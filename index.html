@@ -56,6 +56,7 @@
  }
 }
   </script>
+<script src="shared/clarity.js" async></script>
 </head>
 <body>
 <header class="site-top fixed"><div class="site-top-in">
@@ -121,7 +122,7 @@
           <div class="sfoot"><span class="klines">A simplified preview. The full simulator adds more sequences (including STIR, bSSFP and DWI), field strength, SNR and scan time, and pulse-sequence diagrams.</span><a class="pill line" href="contrast/">Open the Contrast Simulator</a></div>
         </div>
         <div class="slide" id="slide-kspace" role="tabpanel" aria-labelledby="tab-kspace" inert>
-          <p class="scap">The same brain slice: k-space fills one phase-encode line at a time, from the centre out, and the image is rebuilt from the lines taken so far.</p>
+          <p class="scap">The same brain slice: k-space fills one phase-encode line at a time, from the center out, and the image is rebuilt from the lines taken so far.</p>
           <div class="kpair">
             <figure><canvas id="kk" width="128" height="128" aria-label="K-space filling line by line"></canvas><figcaption>K-space</figcaption></figure>
             <figure><canvas id="ki" width="128" height="128" aria-label="Image from the lines so far"></canvas><figcaption id="kcap">Image so far</figcaption></figure>
@@ -154,7 +155,7 @@
 <section class="sec" id="modules"><div class="wrap">
   <div class="sec-head">
     <h2>The simulators</h2>
-    <p class="lede">Seven simulators, all free, all in the browser. Laptops and tablets give the best view. New here? Read the <a href="guide/">quick guide</a> (<a href="guide/MRI-Physics-Bench-Quick-Guide.pdf">PDF</a>). For the physics behind them, read the <a href="explainers/">explainers</a>.</p>
+    <p class="lede">Seven simulators, all free, all in the browser. Laptops and tablets give the best view. New here? Read the <a href="guide/">quick guide</a> (<a href="guide/MRI-Physics-Bench-Quick-Guide.pdf">PDF</a>). For the physics behind them, read the <a href="explainers/">explainers</a>: <a href="explainers/k-space/">what k-space is</a>, <a href="explainers/t1-vs-t2-flair/">T1 vs T2 and FLAIR</a>, <a href="explainers/rf-coils/">RF coils, transmit vs receive</a> and <a href="explainers/fourier-transform/">the Fourier transform</a>.</p>
   </div>
   <div class="grid">
     <div class="mcard"><a href="bloch/"><h3>Bloch Simulator</h3><p>Watch the magnetization vector respond to RF pulses, off-resonance, T1 and T2. Spin echo and inversion recovery in 3D.</p></a><button class="tb" type="button" data-stop="bloch">See it in the tour</button></div>
@@ -186,7 +187,7 @@
   <div class="cta"><a class="pill" href="#tour">Take the tour</a><a class="pill line" href="https://davidbennettphd.com" rel="author">About David Bennett, Ph.D.</a></div>
   <div class="foot">
     <span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator.</span>
-    <span>Visits are counted anonymously with Cloudflare Web Analytics; no cookies.</span>
+    <span>Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></span>
   </div>
 </div></footer>
 <script type="module" src="home/home.js"></script>
