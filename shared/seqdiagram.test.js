@@ -87,7 +87,7 @@ test("an inversion pulse is labelled as one, and a label at the very start of th
   const svg = diagramSvg(seq);
   const m = svg.match(/<text x="([\d.]+)"[^>]*>180° inv</);
   assert.ok(m, "inversion label missing");
-  assert.ok(Number(m[1]) - "180° inv".length * 12 * 0.27 >= 58 - 1e-6);
+  assert.ok(Number(m[1]) - "180° inv".length * 12 * 0.27 >= 67 - 1e-6);
   assert.ok(svg.includes("<title>inversion 180°"));
 });
 
@@ -189,18 +189,18 @@ test("inversion pulses of a multi-slice inversion-recovery sequence carry their 
   const { createHash } = await import("node:crypto");
   const rows = Array.from({ length: 8 }, (_, i) => 28 + i);
   const h = (seq) => createHash("sha256").update(diagramSvg(seq)).digest("hex").slice(0, 16);
-  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500 }, rows)), "eec83bfbaaf8c183"); // one slice, as on the contrast page
-  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 3000, slices: 3 }, rows)), "5f785939442aedd2"); // several slices, no inversion
+  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500 }, rows)), "07dd9a683d288532"); // one slice, as on the contrast page
+  assert.equal(h(BUILDERS.FSE({ ...P, ETL: 8, TR: 3000, slices: 3 }, rows)), "3f46173ea673a380"); // several slices, no inversion
   const svg = diagramSvg(BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500, slices: 3 }, rows));
   for (const s of ["S1", "S2", "S3"]) assert.equal(svg.split(`>${s}</text>`).length - 1, 2, `${s}: once at its inversion, once at its excitation`);
 });
 
 test("the left margin grows with the text size, so the row labels are not cut off", () => {
   const gre = gradientEcho({ ...P, TE: 5, TR: 50 }, 0);
-  assert.equal(diagramGeometry(gre, {}).left, 58);
-  assert.equal(diagramGeometry(gre, { fontScale: 1 }).left, 58);
+  assert.equal(diagramGeometry(gre, {}).left, 67);
+  assert.equal(diagramGeometry(gre, { fontScale: 1 }).left, 67);
   const big = diagramGeometry(gre, { fontScale: 1.3 });
-  assert.ok(big.left >= 8 + 1.3 * 47, `left ${big.left}`); // the widest label is about 47 units at scale 1, 8 from the plot
+  assert.ok(big.left >= 8 + 1.3 * 57, `left ${big.left}`); // the widest label is about 57 units at scale 1 in a wide font, 8 from the plot
   assert.equal(big.plotW, big.W - big.left - big.right);
   assert.match(diagramSvg(gre, { fontScale: 1.3 }), new RegExp(`<clipPath id="sdclip"><rect x="${big.left}"`));
 });

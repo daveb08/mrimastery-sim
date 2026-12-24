@@ -558,8 +558,16 @@ const PAGES = [
         document.documentElement.style.setProperty("--ts", s); window.dispatchEvent(new Event("textsizechange"));
         out.push(worst().toFixed(1));
       }
+      // and in a wide font (Linux's DejaVu Sans is about as wide as Verdana; the margin was first sized for Segoe UI only)
+      const wide = document.createElement("style"); wide.textContent = '#diagram text, #cursor text { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+      document.head.appendChild(wide);
+      for (const s of ["1", "1.3"]) {
+        document.documentElement.style.setProperty("--ts", s); window.dispatchEvent(new Event("textsizechange"));
+        out.push("wide " + worst().toFixed(1));
+      }
+      wide.remove();
       document.documentElement.style.setProperty("--ts", "1"); window.dispatchEvent(new Event("textsizechange"));
-      return out.every((x) => +x >= 2) || out.join(" "); })()`],
+      return out.every((x) => +x.replace("wide ", "") >= 2) || out.join(" / "); })()`],
     // ---- a small live k-space for each slice in the strip (at most 12 diagrams) ----
     ["url", "?seq=GRE&slices=5"], ["wait", 1500],
     ["expect", "5 slices: each strip figure has its image and one small k-space, and no note about a window", `(() => {

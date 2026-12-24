@@ -87,8 +87,9 @@ function niceStep(range, target) {
 // Geometry shared by the drawing and by overlays (a moving cursor): viewBox size, plot area, rows and the time axis.
 export function diagramGeometry(seq, opts = {}) {
   const W = opts.width ?? 1000, rowH = opts.rowHeight ?? 52;
-  // the left margin holds the row labels ("−30.7 mT/m" is about 48 units wide at scale 1), so it grows with the text
-  const left = Math.round(10 + 48 * (opts.fontScale ?? 1)), right = 14, top = 40, axisH = 30; // top: pulse labels, scale caption
+  // the left margin holds the row labels, so it grows with the text. "−30.7 mT/m" is about 48 units wide at scale 1
+  // in Segoe UI (Windows) but about 57 in a wide font such as DejaVu Sans (Linux), so the margin allows for the wide one
+  const left = Math.round(10 + 57 * (opts.fontScale ?? 1)), right = 14, top = 40, axisH = 30; // top: pulse labels, scale caption
   const plotW = W - left - right, H = top + ROWS.length * rowH + axisH;
   const [t0, t1] = opts.window ?? [0, seq.tr];
   const ax = timeAxis(seq, t0, t1);
