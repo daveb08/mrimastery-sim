@@ -190,9 +190,15 @@ function loadKspace() {
 const play = { shot: 0, t: 0, playing: false, lastT: 0 };
 const shotNow = () => scan.full(play.shot); // this TR with every slice block
 
-function pathOf(shot) {
-  if (!shot.path) shot.path = sampleTrajectory(shot.seq, 0, shot.activeEnd, 2500, shot.prep);
-  return shot.path;
+// The k-space path of a TR as points. With several slices in the TR, slice j gets its own points over its own part of
+// the TR (from its excitation to the next one): spread over the whole TR they are too far apart for EPI's turns.
+const PATH_POINTS = 2500;
+function pathOf(shot, j) {
+  const ex = excitesOf(shot.seq.events), span = j !== undefined && ex.length > 1 ? sliceSpan(ex, j) : null;
+  if (!span) return shot.path ??= sampleTrajectory(shot.seq, 0, shot.activeEnd, PATH_POINTS, shot.prep);
+  shot.paths ??= new Map();
+  if (!shot.paths.has(j)) shot.paths.set(j, sampleTrajectory(shot.seq, Math.max(0, span[0]), Math.min(shot.activeEnd, span[1]), PATH_POINTS, shot.prep));
+  return shot.paths.get(j);
 }
 
 // slice j's samples taken so far: the single-slice samples, offset to the slice's block in the current TR
@@ -360,9 +366,10 @@ function tilePicture(K) {
 }
 
 // `small`: a strip tile (no axis text, a smaller dot). Sets cv.dataset.dot while the dot is drawn.
-function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true, small = false) {
+// j: the slice this k-space belongs to (its own part of the path).
+function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true, small = false, j = state.sel) {
   const ctx = cv.getContext("2d"), S = cv.width;
-  const { nx, ny } = scan, shot = shotNow(), path = pathOf(shot);
+  const { nx, ny } = scan, shot = shotNow(), path = pathOf(shot, scan.xt ? j : undefined);
   // scale: the grid plus any excursion of this TR's path (prephasers reach a little past the edge)
   let ext = Math.max(nx, ny) / 2;
   for (let i = 0; i < path.t.length; i++) ext = Math.max(ext, Math.abs(path.kx[i] / scan.info.dkx), Math.abs(path.ky[i] / scan.info.dky));
@@ -380,6 +387,7 @@ function drawKspace(cv = $("kCanvas"), K = scan.K, m = mask(), mine = () => true
     img = toInferno(logs);
   }
   cv.dataset.samples = String(taken); // read by the page checks
+  cv.dataset.grid = [c - (nx / 2) * px, c - (ny / 2) * px, nx * px, ny * px].map((v) => v.toFixed(1)).join(","); // the sampled box: left, top, width, height
   const off = new OffscreenCanvas(nx, ny);
   off.getContext("2d").putImageData(new ImageData(img, nx, ny), 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -796,10 +804,10 @@ function renderTile(j) {
   // (the strip can be a step behind the scan while the settings change: never draw a slice or an echo that is not there)
   if (!scan.xt || j >= scan.xt.slices.length || cvs.length !== (scan.KE ? 2 : 1)) return;
   const shot = shotNow(), own = sliceMine(shot, j), Ks = sliceKspaces(j);
-  if (Ks.length === 1) { drawKspace(cvs[0], Ks[0], mask(0, j), own, true); return; }
+  if (Ks.length === 1) { drawKspace(cvs[0], Ks[0], mask(0, j), own, true, j); return; }
   const second = echoSplit(shot);
-  drawKspace(cvs[0], Ks[0], mask(0, j), (t) => own(t) && !second(t), true);
-  drawKspace(cvs[1], Ks[1], mask(1, j), (t) => own(t) && second(t), true);
+  drawKspace(cvs[0], Ks[0], mask(0, j), (t) => own(t) && !second(t), true, j);
+  drawKspace(cvs[1], Ks[1], mask(1, j), (t) => own(t) && second(t), true, j);
 }
 
 // Every frame: redraw the small k-spaces of the slice being played and of the one played just before (its dot goes),

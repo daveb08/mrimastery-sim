@@ -581,6 +581,22 @@ const PAGES = [
       await new Promise((r) => setTimeout(r, 2000));
       const b = js(), note2 = document.getElementById("stripWindowNote").innerText;
       return (a === "0,7,14,21,28" && b === "1,8,15,22,29" && note === "The page draws at most 12 small k-spaces. With several passes they are shown for the slices of the pass being played (pass 1)." && note2.endsWith("(pass 2).")) || [a, b, note, note2].join(" | "); })()`],
+    // the drawn path is as fine with many slices in the TR as with one (was: 2500 points over the whole TR, so EPI's turns were cut off)
+    ["url", "?seq=EPI&matrix=32&slices=1"], ["wait", 3000], ["set", "time", 1000], ["wait", 1000],
+    ["expect", "EPI, one slice: remember how often the drawn path crosses the left edge, the middle and the right edge of the sampled box", `(() => {
+      window.__cross = () => { const cv = document.getElementById("kCanvas"), [l, , w] = cv.dataset.grid.split(",").map(Number), ctx = cv.getContext("2d");
+        const runs = (x) => { const d = ctx.getImageData(Math.round(x), 0, 1, cv.height).data; let n = 0, on = false;
+          for (let y = 0; y < cv.height; y++) { const b = d[4 * y + 2] > 200 && d[4 * y + 1] > 170 && d[4 * y] < 190; if (b && !on) n++; on = b; } return n; };
+        return [runs(l + 3), runs(l + w / 2), runs(l + w - 3), Number(cv.dataset.samples)]; };
+      const a = window.__cross(); sessionStorage.setItem("epiCross", a.join(","));
+      return (a[0] >= 20 && a[1] >= 20 && a[2] >= 20 && a[3] > 500) || a.join("/"); })()`],
+    ["url", "?seq=EPI&matrix=32&slices=12&sel=0"], ["wait", 3500], ["set", "time", 1000], ["wait", 1200],
+    ["expect", "EPI, 12 slices in the TR: slice 1's drawn path crosses the box edges as often as with one slice, and as many samples are taken", `(() => {
+      const cv = document.getElementById("kCanvas"), [l, , w] = cv.dataset.grid.split(",").map(Number), ctx = cv.getContext("2d");
+      const runs = (x) => { const d = ctx.getImageData(Math.round(x), 0, 1, cv.height).data; let n = 0, on = false;
+        for (let y = 0; y < cv.height; y++) { const b = d[4 * y + 2] > 200 && d[4 * y + 1] > 170 && d[4 * y] < 190; if (b && !on) n++; on = b; } return n; };
+      const one = sessionStorage.getItem("epiCross").split(",").map(Number), a = [runs(l + 3), runs(l + w / 2), runs(l + w - 3), Number(cv.dataset.samples)];
+      return (Math.abs(a[0] - one[0]) <= 1 && Math.abs(a[1] - one[1]) <= 1 && Math.abs(a[2] - one[2]) <= 1 && a[3] === one[3]) || "one slice " + one.join("/") + ", 12 slices " + a.join("/"); })()`],
     // each ADC box shows its own slice's echo, all on one scale (was: the selected slice's echo in every box)
     ["url", "?seq=GRE&slices=32&conc=7&sel=0"], ["wait", 3000], ["set", "trJump", 65], ["wait", 2500],
     ["expect", "empty slice 1 selected, centre line: its ADC box is flat, the other four show echoes, slice 15's taller than slice 29's; selecting slice 8 changes none of them", `(async () => {
