@@ -195,3 +195,12 @@ artifacts).
   - **Data search, 2026-11-29:** the free liver MRI sets found so far either restrict modification or commercial use, or
     state no licence, so none is cleared for use. Nothing was downloaded. Never commit downloaded data without the owner
     confirming its licence (the BrainWeb rule).
+- **Colin27 phantom: stray material above the head** — found 2026-12-23, paused by the owner; nothing changed. Above about
+  100 mm (the scalp top) the label file `data/colin27/colin27_labels_0.5mm.u8.gz` holds a flat band of "muscle" and "fat"
+  labels almost as wide as the volume, up to the top of the file (112 mm). It is not anatomy (probably padding or a head
+  support that the atlas's classification labelled), and the simulator gives it signal: with 32 slices and 191 mm coverage,
+  slice 32 of the k-space explorer shows a horizontal streak with every sequence. Not yet looked at on the head phantom and
+  contrast pages, which use the same data. Options when it is picked up: (1) set everything outside the head above the
+  scalp top to air (read `data/colin27/LICENSE` first: is a modified copy allowed, and how must it be marked);
+  (2) keep slices from being placed above the head; (3) explain it in the anatomy note. Related: slices in air (the
+  bottom of a tall stack) are acquired but stay empty, and nothing on the page says "no tissue in this slice".
