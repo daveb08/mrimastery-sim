@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { speedCheck } from "../tools/speedcheck.js";
 import { buildShots, shotRows, stackCrossTalk, trReadout } from "./scan.js";
 import { excitesOf } from "./strip.js";
 import { crossTalk, TISSUE_T1 } from "../shared/crosstalk.js";
@@ -73,7 +74,7 @@ test("speed: GRE, matrix 128, 32 slices builds in under 60 ms (median of 5)", ()
     times.push(performance.now() - t0);
   }
   times.sort((a, b) => a - b);
-  assert.ok(times[2] < 60 * SLOW, `median ${times[2].toFixed(1)} ms`);
+  speedCheck("GRE, matrix 128, 32 slices: building the scan, median of 5", times[2], 60 * SLOW);
 });
 
 // ---- concatenations: the explorer plays the pass that holds the selected slice ----

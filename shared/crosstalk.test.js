@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { speedCheck } from "../tools/speedcheck.js";
 import { pulseProfile, crossTalk, labelFactors, TISSUE_T1 } from "./crosstalk.js";
 import { GAMMA_BAR, BUILDERS, gradArea, gradEnd, RF_SHAPE } from "./sequence.js";
 import { blochStep, envelope, scaleToFlip, HZ_PER_MT_M_MM } from "../bloch/bloch.js";
@@ -125,7 +126,7 @@ test("a 601-point profile computes in under 20 ms on a cold cache (median of 5)"
     times.push(performance.now() - t0);
   }
   times.sort((a, b) => a - b);
-  assert.ok(times[2] < 20 * SLOW, `median ${times[2].toFixed(1)} ms`);
+  speedCheck("601-point slice profile on a cold cache, median of 5", times[2], 20 * SLOW);
 });
 
 // ---- steady-state cross-talk factors ----
@@ -253,7 +254,7 @@ test("speed: FSE ETL 16, 32 slices, six tissues in under 50 ms (best of 5, warm 
     times.push(performance.now() - t0);
   }
   const best = Math.min(...times);
-  assert.ok(best < 50 * SLOW, `best ${best.toFixed(1)} ms`);
+  speedCheck("FSE ETL 16, 32 slices, six tissues: cross-talk, best of 5", best, 50 * SLOW);
 });
 
 test("speed: changing the gap reuses the cached profiles (FSE ETL 16, 32 slices, best of 5 under 50 ms)", () => {
@@ -267,7 +268,7 @@ test("speed: changing the gap reuses the cached profiles (FSE ETL 16, 32 slices,
     times.push(performance.now() - t0);
   }
   const best = Math.min(...times);
-  assert.ok(best < 50 * SLOW, `best ${best.toFixed(1)} ms`);
+  speedCheck("FSE ETL 16, 32 slices: cross-talk after a gap change, best of 5", best, 50 * SLOW);
 });
 
 // Brute-force reference: time-stepped Bloch over several TRs, independent of crossTalk's affine algebra.

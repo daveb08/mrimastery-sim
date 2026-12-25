@@ -1,6 +1,6 @@
 # Regression testing for every simulator: design
 
-Status: draft for the owner's approval, 2026-12-25. Nothing in this document is built yet.
+Status: approved by the owner 2026-12-25. Stage 0 built 2026-12-25 (local branch, not published); stages 1 to 4 not started.
 
 ## Why
 
@@ -60,10 +60,10 @@ photograph.
 
 ## Stage 0: make red mean a real fault (small, first)
 
-- The three speed checks (80 frames in 2 seconds; two slider redraws under 500 ms) and the cross-talk unit tests with
-  20 ms and 50 ms limits stop deciding pass or fail. They still run and print their measurement under a heading
-  "Speed (information only)". A flag `--speed` makes them count again, for a deliberate speed check on an idle computer.
-  *(My proposal, not yet the owner's decision.)*
+- The three speed checks in the page checks (80 frames in 2 seconds; two slider redraws under 500 ms) and the seven
+  speed limits in the unit tests (cross-talk, slice factors, building the scan) stop deciding pass or fail. They still run and print their measurement under a heading
+  "Speed (information only)". `node tools/smoke.mjs --speed` (page checks) or `SPEED=1` in the environment (unit tests) makes them count again, for
+  a deliberate speed check on an idle computer. Approved by the owner with the draft.
 
 ## Stage 1: feature inventory, k-space explorer
 

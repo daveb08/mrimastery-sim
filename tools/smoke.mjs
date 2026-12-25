@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync, readdirSync } from "node:fs";
 import { join, extname, resolve, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
+import { judgeSpeed, speedCounts } from "./speedcheck.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_ROOT = join(ROOT, "qc-out");
@@ -32,7 +33,9 @@ const VISIBLE_ALERTS = `[...document.querySelectorAll(".alert")].filter((e) => e
 // Steps: ["set", id, value] sets an input or select; ["cycle", id] steps a select through every option;
 // ["click", id]; ["wait", ms]; ["url", query] reloads the page with a query string; ["expect", label, js] fails if
 // the expression is not truthy; ["open", js] goes to the address the expression gives (a link on the page) and runs the
-// remaining steps there; ["nowebgl"] reloads the page with WebGL switched off, for the rest of that page's steps.
+// remaining steps there; ["speed", label, js] is a speed measurement: the expression gives { ok, detail }, the detail is
+// always printed, and a miss fails the run only with --speed (how fast a page runs depends on what else this computer
+// is doing); ["nowebgl"] reloads the page with WebGL switched off, for the rest of that page's steps.
 // Screenshots are taken of the page as first loaded, before any steps.
 // With WebGL off, each 3D panel shows the page's own note (not Plotly's banner) and the 2D plots still draw.
 const NO_WEBGL_OK = (ids) => `(() => {
@@ -731,10 +734,12 @@ const PAGES = [
       const b = read(), okB = b.filter(([other]) => other).length === 3 && b.every(([other, n, dot]) => (other ? n === full && dot === undefined : n < full));
       return (okA && okB) || full + " || " + a.join(" | ") + " || " + b.join(" | "); })()`],
     ["url", "?seq=GRE&slices=12&matrix=256"], ["click", "fillAll"], ["wait", 5000],
-    ["expect", "12 slices, matrix 256: all 12 small k-spaces are full, and a move of the time slider returns in under 500 ms", `(() => {
+    ["expect", "12 slices, matrix 256: all 12 small k-spaces are full", `(() => {
       const big = document.getElementById("kCanvas").dataset.samples, n = [...document.querySelectorAll("#strip canvas.ktile")].map((c) => c.dataset.samples);
+      return (n.length === 12 && n.every((x) => x === big)) || [big, n].join(" | "); })()`],
+    ["speed", "12 slices, matrix 256: a move of the time slider returns", `(() => {
       const el = document.getElementById("time"); el.value = 500; const t0 = performance.now(); el.dispatchEvent(new Event("input", { bubbles: true })); const dt = performance.now() - t0;
-      return (n.length === 12 && n.every((x) => x === big) && dt < 500) || [dt.toFixed(0), big, n].join(" | "); })()`],
+      return { ok: dt < 500, detail: dt.toFixed(0) + " ms, limit 500 ms" }; })()`],
     ["url", "?seq=GRE&slices=12"], ["click", "fillAll"], ["wait", 1500],
     ["set", "k_slices", 5], ["wait", 1500],
     ["expect", "12 slices filled, then 5 slices (review finding: this threw and left the old strip): 5 figures, 5 small k-spaces, the large k-space drawn", `(() => {
@@ -748,14 +753,14 @@ const PAGES = [
       for (let i = 0; i < d.length; i += 4) if (d[i] > 100 && Math.abs(d[i] - d[i + 2]) < 20) label++; // the grey "kx" axis label
       return (t === "01010101" && label > 5) || t + " " + label; })()`],
     ["url", "?seq=GRE&slices=12&matrix=256"], ["wait", 4000],
-    ["expect", "12 slices, matrix 256, played at 10 TRs per second: at least 80 frames in 2 seconds (review finding: about 60)", `(async () => {
+    ["speed", "12 slices, matrix 256, played at 10 TRs per second (review finding: about 60 frames)", `(async () => {
       const sp = document.getElementById("speed"); sp.value = [...sp.options].find((o) => o.textContent.includes("10 TRs")).value; sp.dispatchEvent(new Event("change", { bubbles: true }));
       document.getElementById("play").click();
       await new Promise((r) => setTimeout(r, 500));
       let n = 0; const t0 = performance.now();
       await new Promise((done) => { const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
       document.getElementById("play").click();
-      return n >= 80 || n; })()`],
+      return { ok: n >= 80, detail: n + " frames in 2 seconds, at least 80 expected" }; })()`],
     // pausing fast playback: no small k-space is left a TR behind (review finding)
     ["url", "?seq=GRE&slices=12&tr=300&matrix=256"],
     ["expect", "paused at 10 TRs per second: every small k-space holds all the rows of the TRs already played", `(async () => {
@@ -773,9 +778,9 @@ const PAGES = [
       return bad.length === 0 || bad.join(" | "); })()`],
     // the slice-select slider at the largest stack stays fast (finding: a rebuild took about a second at 32 slices)
     ["url", "?seq=GRE&slices=32&matrix=128"],
-    ["expect", "32 slices, matrix 128: a slider change redraws in under 500 ms", `(() => {
+    ["speed", "32 slices, matrix 128: a slider change redraws", `(() => {
       const e = document.getElementById("k_TE"), t0 = performance.now(); e.value = "6"; e.dispatchEvent(new Event("input", { bubbles: true }));
-      const ms = performance.now() - t0; return ms < 500 || "took " + ms.toFixed(0) + " ms"; })()`],
+      const ms = performance.now() - t0; return { ok: ms < 500, detail: ms.toFixed(0) + " ms, limit 500 ms" }; })()`],
   ] },
   { name: "bloch", path: "bloch/", steps: [
     ["cycle", "program"], ["set", "flip", 180], ["click", "play"], ["wait", 1500], ["click", "play"],
@@ -1032,7 +1037,7 @@ async function launch() {
 
 // ---- running one page --------------------------------------------------------------------------------------------
 async function runPage(cdp, base, page, outDir) {
-  const problems = [], warnings = [], urls = new Map();
+  const problems = [], warnings = [], speed = [], urls = new Map();
   // Visitor analytics (Cloudflare's beacon, Microsoft Clarity) is not part of the page and is blocked or unreachable on test machines.
   const external = (url) => /^https?:\/\/([^/]*\.)?(cloudflareinsights\.com|clarity\.ms)\//.test(url ?? "");
   const record = (m) => {
@@ -1120,7 +1125,13 @@ async function runPage(cdp, base, page, outDir) {
         const v = await evaluate(b);
         if (v !== true) problems.push(`check failed: ${a}${typeof v === "string" ? ` (${v})` : ""}`);
       }
-      if (kind !== "wait" && kind !== "expect") await sleep(250);
+      else if (kind === "speed") {
+        const v = await evaluate(b);
+        const { line, problem } = judgeSpeed(a, v?.ok === true, String(v?.detail ?? v), STRICT_SPEED);
+        speed.push(line);
+        if (problem) problems.push(problem);
+      }
+      if (kind !== "wait" && kind !== "expect" && kind !== "speed") await sleep(250);
     } catch (err) {
       problems.push(`step ${kind} ${a ?? ""}: ${err.message.split("\n")[0]}`);
     }
@@ -1128,7 +1139,7 @@ async function runPage(cdp, base, page, outDir) {
   if (noGl) await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: noGl });
   await sleep(400); // let late errors arrive
   active = false;
-  return { name: page.name, plots, problems: [...new Set(problems)], warnings };
+  return { name: page.name, plots, problems: [...new Set(problems)], warnings, speed };
 }
 
 // Plotly plots that have drawn, plus 2D canvases (the phantom) that are not blank.
@@ -1171,6 +1182,7 @@ async function compare(cdp, current, baseline, diffFile) {
 // ---- main --------------------------------------------------------------------------------------------------------
 const args = process.argv.slice(2);
 const saveBaseline = args.includes("--baseline");
+const STRICT_SPEED = speedCounts();
 const only = args.filter((a) => !a.startsWith("--"));
 const pages = only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES;
 if (only.length && pages.length !== only.length) {
@@ -1194,7 +1206,7 @@ try {
     process.stdout.write(`${page.name.padEnd(9)} `);
     let r;
     try { r = await runPage(cdp, base, page, outDir); }
-    catch (err) { r = { name: page.name, plots: 0, problems: [`page run failed: ${err.message}`], warnings: [] }; }
+    catch (err) { r = { name: page.name, plots: 0, problems: [`page run failed: ${err.message}`], warnings: [], speed: [] }; }
     r.diffs = {};
     if (existsSync(BASELINE) && !saveBaseline) {
       for (const view of ["desktop", "phone"]) {
@@ -1206,6 +1218,7 @@ try {
     console.log(`${r.problems.length ? "FAIL" : "pass"}  plots ${String(r.plots).padStart(2)}${diff ? `  changed vs baseline: ${diff}` : ""}`);
     for (const p of r.problems) console.log(`          - ${p}`);
     for (const w of r.warnings) console.log(`          ~ ${w}`);
+    for (const l of r.speed) console.log(`          ${STRICT_SPEED ? "speed" : "speed (information only)"}: ${l}`);
     results.push(r);
   }
 } finally {
@@ -1219,6 +1232,8 @@ const lines = [`# Smoke test ${stamp}`, "", `${results.length - failed.length} o
   ...results.map((r) => `| ${r.name} | ${r.problems.length ? "FAIL" : "pass"} | ${r.plots} | ${
     Object.entries(r.diffs).map(([v, d]) => `${v} ${d.pct.toFixed(1)}%`).join(", ") || "—"} | ${
     [...r.problems, ...r.warnings.map((w) => `(warning) ${w}`)].join("; ").replace(/\|/g, "/") || ""} |`)];
+const speedLines = results.flatMap((r) => r.speed.map((l) => `- ${r.name}: ${l}`));
+if (speedLines.length) lines.push("", STRICT_SPEED ? "## Speed (limits count in this run: --speed)" : "## Speed (information only)", "", ...speedLines);
 writeFileSync(join(outDir, "report.md"), lines.join("\n") + "\n");
 writeFileSync(join(outDir, "report.json"), JSON.stringify(results, null, 2));
 

@@ -16,14 +16,16 @@ node tools/smoke.mjs [page]                      # every page (or one) in headle
 node tools/smoke.mjs --baseline                  # run, then save the screenshots as the reference
 ```
 
-- Pass `--test-concurrency=1`: the cross-talk timing tests are noisy in parallel runs. On Node 24, pass a file or a
+- Pass `--test-concurrency=1`: the speed measurements are noisy in parallel runs. On Node 24, pass a file or a
   pattern, not a directory.
 - `tools/smoke.mjs` serves the repo root, allows HTTP 404s under `/data/brainweb/`, and each page entry is a list of steps
   (`click`, `url`, `expect`, ...). Backslashes inside the `expect` template strings must be doubled (`\\d`).
 - Edit regular expressions in `tools/smoke.mjs` with the editor, not through a shell heredoc: the shell tool halves the
   backslashes. Headless pages never have window focus, so a check that needs a focus event must dispatch it.
-- A smoke check that times a slider redraw (under 500 ms) can miss by a few ms on this machine; it fails on older
-  commits too, so it is the machine, not the change.
+- Speed measurements (7 in the unit tests through `speedCheck`, 3 `speed` steps in the k-space page checks) are printed
+  as "Speed (information only)" and do not fail a run, because they depend on what else this machine is doing. To make
+  the limits count on an idle machine: `node tools/smoke.mjs --speed`, or `SPEED=1` in the environment for the unit
+  tests. Helper: `tools/speedcheck.js`.
 - `/qc` (project skill in `.claude/skills/qc`) runs the tests and the smoke test. GitHub Actions runs both on every push but
   does not stop Pages from publishing.
 

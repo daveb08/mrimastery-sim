@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { speedCheck } from "../tools/speedcheck.js";
 import { defaultParams, SEQUENCES, computeModel, tissuesAt, csfNullTi } from "./physics.js";
 import { protocolMode, builderName, builderParams, protocolTiming, middleSliceFactors, PROTOCOL_DEFAULTS,
   middleSliceIrShift, irResidual, defaultInvThick } from "./protocol.js";
@@ -89,7 +90,7 @@ test("32 slices, ETL 32, 3x inversion: finite shifts, and a TI change recomputes
   const s = middleSliceIrShift(mk("FLAIR", { ...base, TI: 2550 }));
   const ms = performance.now() - t0;
   for (const v of Object.values(s)) assert.ok(Number.isFinite(v));
-  assert.ok(ms < 500 * SLOW, `${ms.toFixed(0)} ms`);
+  speedCheck("32 slices, ETL 32, 3x inversion: a TI change recomputes", ms, 500 * SLOW);
 });
 
 test("MPRAGE ignores slices", () => {
@@ -147,10 +148,10 @@ test("speed", () => {
     const p = mk("FSE", { ETL: 16, slices: 32, gapPct: 10 * i });
     const t0 = performance.now(); middleSliceFactors(p); best = Math.min(best, performance.now() - t0);
   }
-  assert.ok(best < lim, `best of 5: ${best} ms`);
+  speedCheck("FSE ETL 16, 32 slices: slice factors, best of 5", best, lim);
   const p = mk("FSE", { ETL: 16, slices: 32, gapPct: 0 });
   const t0 = performance.now(); middleSliceFactors(p);
-  assert.ok(performance.now() - t0 < 5 * SLOW);
+  speedCheck("FSE ETL 16, 32 slices: slice factors again (cached)", performance.now() - t0, 5 * SLOW);
 });
 
 test("EPI and DWI are timed at an EPI readout bandwidth", () => {
