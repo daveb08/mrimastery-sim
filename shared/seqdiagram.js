@@ -138,6 +138,11 @@ export function diagramSvg(seq, opts = {}) {
   // opts.readout: under Gfe show the readout gradient (the value the k-space page's information panel gives), not the
   // axis peak, which is usually the taller prephaser. Heights are still scaled to the peak.
   const readLobe = opts.readout && !shared ? grads.find((g) => g.axis === "x" && g.label === "readout") : null;
+  // opts.sliceSelect: under Gss show the gradient that plays during the (first) excitation pulse, not the axis peak,
+  // which is usually the rephaser, a refocusing pulse's gradient or a spoiler.
+  const excite = opts.sliceSelect && !shared ? seq.events.find((e) => e.kind === "rf" && e.role === "excite") : null;
+  const selLobe = excite ? grads.find((g) => g.axis === "z" && g.label === "slice select"
+    && excite.center >= g.start + g.rise - 1e-9 && excite.center <= g.start + g.rise + g.flat + 1e-9) : null;
   const rowMid = (i) => top + i * rowH + rowH / 2;
   const amp = (i, v) => rowMid(i) - (v / rowPeak[ROWS[i].key]) * (rowH * 0.42);
   const parts = [];
@@ -162,6 +167,8 @@ export function diagramSvg(seq, opts = {}) {
       // with the ladder, the value under the label is this TR's (gpeValueSvg, drawn by the page); the scale goes under
       // that (above the label it read as part of the Gss value: "40.0 mT/m of ±30.7")
       parts.push(`<text x="${left - 8}" y="${f(y + fs * 2.15)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">of ±${rowPeak.y.toFixed(1)}</text>`);
+    } else if (selLobe && row.key === "z") {
+      parts.push(`<text class="gss-select" x="${left - 8}" y="${f(y + fs * 1.35)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">${Math.abs(selLobe.amp).toFixed(1)} mT/m</text>`);
     } else if (readLobe && row.key === "x") {
       parts.push(`<text class="gfe-readout" x="${left - 8}" y="${f(y + fs * 1.35)}" fill="#888" font-size="${f(fs * 0.72)}" text-anchor="end">${Math.abs(readLobe.amp).toFixed(2)} mT/m</text>`);
     } else if (!shared && rowPeak[row.key]) {
@@ -253,8 +260,8 @@ export function diagramSvg(seq, opts = {}) {
   parts.push(`<text x="${W - right}" y="${f(H - 2)}" fill="#888" font-size="${f(fs * 0.85)}" text-anchor="end">time (ms)</text>`);
   parts.push(`<text x="${left}" y="${f(top - 24)}" fill="#888" font-size="${f(fs * 0.85)}">${shared
     ? `gradient heights to one scale: ${rowPeak.x.toFixed(1)} mT/m full height`
-    : readLobe ? "gradient heights scaled per axis (peak shown under each label; readout gradient under Gfe)"
-      : "gradient heights scaled per axis (peak shown under each label)"}</text>`);
+    : `gradient heights scaled per axis (peak shown under each label${selLobe || readLobe ? "; " : ""}${[selLobe && "slice-select gradient under Gss",
+      readLobe && "readout gradient under Gfe"].filter(Boolean).join(", ")})`}</text>`);
 
   if (opts.cursor !== undefined && opts.cursor >= t0 && opts.cursor <= t1) {
     const x = X(opts.cursor);

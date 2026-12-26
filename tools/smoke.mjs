@@ -164,13 +164,17 @@ const KSPACE_NUMBERS = [
   ["expect", "possible timing (spin echo, TE 8 ms): no red message, and TE as asked", `(() => { ${KS}
     want(alerts().length === 0, "red message: " + alerts().join("; ")); want(info()["TE"] === "8.00 ms", "TE " + info()["TE"]);
     return verdict(); })()`],
-  // the value under the diagram's Gfe label is the panel's readout gradient, not the taller prephaser's peak
-  ...["?seq=EPI&te=5", "?seq=SE&te=20&tr=10", "?seq=GRE", "?seq=FSE", "?seq=DIXON"].flatMap((query) => [
+  // the value under the diagram's Gfe label is the panel's readout gradient, not the taller prephaser's peak; under Gss, the
+  // slice-select gradient of the excitation: RF bandwidth (time-bandwidth product 4) / (gamma-bar x thickness)
+  ...[["?seq=EPI&te=5", 2], ["?seq=SE&te=20&tr=10", 2], ["?seq=GRE&slice=3", 2], ["?seq=FSE&inv=IR&slices=3", 2], ["?seq=DIXON", 1]].flatMap(([query, rfMs]) => [
     ["url", query],
-    ["expect", `the value under Gfe in the diagram is the panel's readout gradient (${query})`, `(() => { ${KS}
+    ["expect", `the value under Gfe in the diagram is the panel's readout gradient, and under Gss the slice-select gradient (${query})`, `(() => { ${KS}
       const g = [...document.querySelectorAll("#diagram .gfe-readout")].map((e) => e.textContent);
       want(g.length === 1 && g[0] === info()["Readout gradient"], "under Gfe: " + (g.join(", ") || "nothing") + "; panel: " + info()["Readout gradient"]);
-      want(document.getElementById("diagram").textContent.includes("readout gradient under Gfe"), "the caption does not say what the Gfe value is");
+      const s = [...document.querySelectorAll("#diagram .gss-select")].map((e) => e.textContent), mm = +document.getElementById("k_sliceMm").value;
+      const gss = (4 / ${rfMs} / (${GAMMA_HZ_PER_MT} / 1e6 * mm)).toFixed(1) + " mT/m";
+      want(s.length === 1 && s[0] === gss, "under Gss: " + (s.join(", ") || "nothing") + "; expected " + gss + " for a " + mm + " mm slice");
+      want(document.getElementById("diagram").textContent.includes("slice-select gradient under Gss, readout gradient under Gfe"), "the caption does not say what the Gss and Gfe values are");
       return verdict(); })()`],
   ]),
 

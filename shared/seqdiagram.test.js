@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { timeAxis, diagramSvg, diagramGeometry, phaseEncodeAt, gpeValueSvg } from "./seqdiagram.js";
-import { DEFAULTS, spinEcho, gradientEcho, fastSpinEcho, epi, gradEnd, BUILDERS } from "./sequence.js";
+import { DEFAULTS, spinEcho, gradientEcho, fastSpinEcho, epi, gradEnd, BUILDERS, GAMMA_BAR } from "./sequence.js";
 
 const P = { ...DEFAULTS, nx: 64, ny: 64 };
 
@@ -168,6 +168,29 @@ test("with opts.readout the value under Gfe is the readout gradient (two decimal
   }
   const se = spinEcho({ ...P, TE: 30, TR: 1000 }, 0);
   assert.equal(diagramSvg(se, { readout: true, scale: "shared" }), diagramSvg(se, { scale: "shared" })); // one scale: no values under labels
+});
+
+test("with opts.sliceSelect the value under Gss is the excitation's slice-select gradient, not the taller rephaser's or an inversion's", () => {
+  const under = (svg) => [...svg.matchAll(/fill="#888"[^>]*>([\d.]+) mT\/m</g)].map((m) => m[1]);
+  const rows = [...Array(64).keys()];
+  const seqs = [spinEcho({ ...P, TE: 30, TR: 1000 }, 0), gradientEcho({ ...P, TE: 10, TR: 100 }, 0), epi({ ...P, TE: 60, TR: 1000 }, rows),
+    BUILDERS.FSE({ ...P, ETL: 8, TR: 9000, inversion: "IR", TI: 2500, invThick: 0.25 }, rows.slice(0, 8)), BUILDERS.SE({ ...P, TR: 3000, slices: 3 }, 32)];
+  for (const seq of seqs) {
+    const want = 4 / P.rfExcite / (GAMMA_BAR * P.sliceMm); // RF bandwidth (time-bandwidth product 4) / (gamma-bar * thickness)
+    const peak = Math.max(...seq.events.filter((e) => e.kind === "grad" && e.axis === "z").map((g) => Math.abs(g.amp)));
+    assert.ok(peak > want + 0.1, "another lobe on the slice axis is taller");
+    const on = diagramSvg(seq, { sliceSelect: true }), off = diagramSvg(seq);
+    assert.match(on, new RegExp(`class="gss-select"[^>]*>${want.toFixed(1)} mT/m<`));
+    assert.ok(!under(on).includes(peak.toFixed(1)));
+    assert.ok(under(off).includes(peak.toFixed(1)) && !off.includes("gss-select")); // other callers unchanged
+    assert.ok(on.includes("slice-select gradient under Gss") && !off.includes("slice-select gradient under Gss"));
+    const paths = (svg) => svg.match(/<path d="[^"]+"/g).join();
+    assert.equal(paths(on), paths(off));
+  }
+  const se = seqs[0];
+  assert.equal(diagramSvg(se, { sliceSelect: true, scale: "shared" }), diagramSvg(se, { scale: "shared" }));
+  const both = diagramSvg(se, { sliceSelect: true, readout: true });
+  assert.ok(both.includes("gss-select") && both.includes("gfe-readout") && both.includes("slice-select gradient under Gss, readout gradient under Gfe"));
 });
 
 test("the 'of ±peak' line sits under this TR's Gpe value, not above the label where it read as part of the Gss value", () => {
