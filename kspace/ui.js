@@ -1,4 +1,4 @@
-import { DEFAULTS, gradEnd } from "../shared/sequence.js";
+import { DEFAULTS, gradEnd, msShown, errorNote } from "../shared/sequence.js";
 import { traceTrajectory } from "../shared/ktraj.js";
 import { diagramSvg, diagramGeometry, gpeValueSvg } from "../shared/seqdiagram.js";
 import { textScale, draw, layout, axisStyle, COLORS } from "../shared/plot.js";
@@ -595,7 +595,7 @@ function renderStatus() {
 function renderInfo() {
   const i = scan.info, scanSec = scan.scanMs / 1000; // TR x TRs x concatenations
   const items = [
-    ["TE", scan.te !== null ? `${scan.te.toFixed(2)} ms` : "—"], ["TR", `${scan.tr.toFixed(0)} ms`],
+    ["TE", scan.te !== null ? `${scan.te.toFixed(2)} ms` : "—"], ["TR", `${msShown(scan.tr)} ms`],
     ["Readout gradient", `${i.gRead.toFixed(2)} mT/m`], ["Sample spacing", `${(i.dwell * 1000).toFixed(1)} µs`],
     ["Readout duration", `${(i.dwell * i.nx).toFixed(2)} ms`],
   ];
@@ -649,7 +649,7 @@ function renderInfo() {
   $("passEndWrap").hidden = scan.C <= 1; // playing through the passes only means something when there are several
   $("passEnd").value = state.allPasses ? "all" : "stop";
   renderDixNote();
-  $("messages").innerHTML = note + from + passes + scan.errors.map((e) => `<div class="alert">${e}. The sequence is drawn at the nearest possible value.</div>`).join("");
+  $("messages").innerHTML = note + from + passes + scan.errors.map((e) => `<div class="alert">${e}. ${errorNote(e)}</div>`).join("");
 }
 
 // Dixon: why these echo times, what the two k-spaces are, and what B0 does to the result.

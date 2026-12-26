@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GAMMA_BAR, DEFAULTS, DEFAULT_LIMITS, gradArea, gradEnd, shortestTrap, spinEcho, gradientEcho, fastSpinEcho, epi, BUILDERS,
-  withInversion, slicePositions, acquisitionOrder, RF_SHAPE, concatenationSlices, sliceTiming, irSchedule, irSliceTiming,
+  withInversion, slicePositions, acquisitionOrder, RF_SHAPE, concatenationSlices, sliceTiming, irSchedule, irSliceTiming, msShown, errorNote,
 } from "./sequence.js";
 import { areaUpTo, prepare, adcSamples, adcTimes } from "./ktraj.js";
 import { createHash } from "node:crypto";
@@ -369,7 +369,7 @@ test("sliceTiming needs a known sequence", () => {
 // ---- multi-slice inversion recovery (docs/superpowers/specs/2026-12-03-multislice-ir-design.md) ----
 test("without an inversion every builder's output is what it was before multi-slice inversion recovery", () => {
   const was = { SE1: "637bbf2086ced08c", SE5: "e45fbdd347c80db5", GRE1: "6fca64865a9ea76b", GRE5: "5d524ec84243e31b",
-    FSE1: "a4a43dc304f8b9ba", FSE5: "36a8549d7fa2c78c", EPI1: "6e3eb872df937734", EPI5: "36e0295b696c648e" };
+    FSE1: "a4a43dc304f8b9ba", FSE5: "36a8549d7fa2c78c", EPI1: "ca4931e65da8c20e", EPI5: "9772a2653c08c476" }; // EPI: re-recorded 2026-12-26, only the wording of its "TE too short" message changed (two decimals)
   for (const [k, rows] of MS_CASES) for (const n of [1, 5]) {
     const h = createHash("sha256").update(JSON.stringify(BUILDERS[k]({ ...P, TR: 3000, slices: n }, rows))).digest("hex").slice(0, 16);
     assert.equal(h, was[`${k}${n}`], `${k} with ${n} slices`);
@@ -442,4 +442,34 @@ test("the k-space explorer with several slices plays one inversion per slice, an
   const inv = (st) => BUILDERS.FSE(explorerParams(st), rowsAll(8)).events.filter((e) => e.kind === "rf" && e.role === "invert").length;
   assert.equal(inv(s), 3);
   assert.equal(inv({ ...s, inversion: "DIR", TI1: 3400, TI2: 800 }), 0);
+});
+
+test("a time that is not whole is shown to 0.1 ms, rounded up so that the value shown can be played", () => {
+  assert.equal(msShown(500), "500");
+  assert.equal(msShown(23.04), "23.1");
+  assert.equal(msShown(23.1), "23.1");
+  assert.equal(msShown(22.999999999), "23");
+});
+
+test("TE too short: the message gives the minimum TE to two decimals, as the information panel does", () => {
+  for (const seq of [spinEcho({ ...P, TE: 2 }, 0), gradientEcho({ ...P, TE: 0.5 }, 0), epi({ ...P, bw: 1500, TE: 1 }, rowsAll(P.ny))]) {
+    const e = seq.errors.find((m) => m.startsWith("TE too short"));
+    assert.ok(e && e.endsWith(` ${seq.info.minTE.toFixed(2)} ms`), `${e} (minimum TE ${seq.info.minTE})`);
+  }
+});
+
+test("TR too short: the minimum TR in the message is the TR that is drawn", () => {
+  const rows = [32, 16, 48, 0];
+  const cases = [spinEcho({ ...P, TR: 1 }, 0), gradientEcho({ ...P, TR: 1 }, 0), fastSpinEcho({ ...P, ETL: 4, TR: 1 }, rows),
+    epi({ ...P, bw: 1500, TE: 30, TR: 1 }, rowsAll(P.ny)), BUILDERS.SE({ ...P, TE: 30, TR: 1000, inversion: "IR", TI: 2500 }, 0)];
+  for (const seq of cases) {
+    const e = seq.errors.find((m) => m.startsWith("TR too short"));
+    assert.ok(e && e.endsWith(` ${msShown(seq.tr)} ms`), `${e} (TR drawn ${seq.tr})`);
+  }
+});
+
+test("what the page adds to an error: a gradient above the limit is drawn as asked, other timing at the nearest possible value", () => {
+  const strong = gradientEcho({ ...P, fovRead: 100, bw: 2000, nx: 256 }, 0);
+  assert.equal(errorNote(strong.errors.find((e) => e.includes("exceeds"))), "The sequence is drawn with the gradient asked for, which this scanner could not play.");
+  assert.equal(errorNote(spinEcho({ ...P, TE: 2 }, 0).errors[0]), "The sequence is drawn at the nearest possible value.");
 });

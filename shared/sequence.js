@@ -5,6 +5,13 @@
 //   { kind: "adc",  tc, n, dwell, dir, row }  (k crosses kx = 0 at tc; sample i maps to grid column i, or n - 1 - i if dir < 0)
 // x is the frequency-encode (readout) axis, y phase encode, z slice select. k(t) is computed in shared/ktraj.js.
 
+// A time in ms as the pages show it: whole numbers as they are, others to 0.1 ms, rounded up so that the value shown
+// is one the sequence can play (a minimum TR of 23.04 ms reads "23.1").
+export const msShown = (ms) => { const up = Math.ceil(ms * 10 - 1e-6) / 10; return Number.isInteger(up) ? String(up) : up.toFixed(1); };
+// What a page says after one of the builders' errors: a gradient above the limit is still drawn as asked (so the
+// diagram shows what was requested); every other error moves a time to the nearest value that can be played.
+export const errorNote = (error) => (error.includes(" exceeds ") ? "The sequence is drawn with the gradient asked for, which this scanner could not play."
+  : "The sequence is drawn at the nearest possible value.");
 export const GAMMA_BAR = 0.042577478461; // proton gamma / 2 pi in 1 / (mm * mT/m * ms), i.e. 42.577 MHz/T
 export const DEFAULT_LIMITS = { gMax: 40, slew: 150 }; // mT/m and mT/m/ms (= T/m/s)
 const RF_TBW = 4; // time-bandwidth product of the sinc pulses
@@ -110,12 +117,12 @@ export function spinEcho(P0, row) {
   const secondHalf = ref.half + ro.half;
   const minTE = 2 * Math.max(firstHalf, secondHalf);
   let TE = P.TE;
-  if (TE < minTE - 1e-9) { errors.push(`TE too short: the minimum TE is ${minTE.toFixed(1)} ms`); TE = minTE; }
+  if (TE < minTE - 1e-9) { errors.push(`TE too short: the minimum TE is ${minTE.toFixed(2)} ms`); TE = minTE; }
   const t180 = ex.center + TE / 2, tEcho = ex.center + TE;
   const read = trap("x", tEcho - ro.half, ro.gRead, ro.flat, lim, "readout");
   const end = gradEnd(read);
   let TR = P.TR;
-  if (TR < end) { errors.push(`TR too short: the minimum TR is ${Math.ceil(end)} ms`); TR = end; }
+  if (TR < end) { errors.push(`TR too short: the minimum TR is ${msShown(end)} ms`); TR = end; }
   const events = [...ex.events, pre, pe, ...refocusBlock(P, t180).events, read,
     { kind: "adc", tc: tEcho, n: P.nx, dwell: ro.dwell, dir: 1, row }];
   return finish(events, TE, TR, errors, { ...ro, minTE, rows: [row] });
@@ -139,7 +146,7 @@ export function gradientEcho(P0, row) {
   const spoil = shortestTrap("z", gradEnd(read), 4 / (GAMMA_BAR * P.sliceMm), lim, "spoiler");
   const end = Math.max(gradEnd(rew), gradEnd(spoil));
   let TR = P.TR;
-  if (TR < end) { errors.push(`TR too short: the minimum TR is ${end.toFixed(1)} ms`); TR = end; }
+  if (TR < end) { errors.push(`TR too short: the minimum TR is ${msShown(end)} ms`); TR = end; }
   const events = [...ex.events, pre, pe, read, rew, spoil, { kind: "adc", tc: tEcho, n: P.nx, dwell: ro.dwell, dir: 1, row }];
   return finish(events, TE, TR, errors, { ...ro, minTE, rows: [row] });
 }
@@ -170,7 +177,7 @@ export function dixonEcho(P0, row) {
   const spoil = shortestTrap("z", gradEnd(read2), 4 / (GAMMA_BAR * P.sliceMm), lim, "spoiler");
   const end = Math.max(gradEnd(rew), gradEnd(spoil));
   let TR = P.TR;
-  if (TR < end) { errors.push(`TR too short: the minimum TR is ${end.toFixed(1)} ms`); TR = end; }
+  if (TR < end) { errors.push(`TR too short: the minimum TR is ${msShown(end)} ms`); TR = end; }
   const events = [...ex.events, pre, pe, read1, read2, rew, spoil,
     { kind: "adc", tc: t1, n: P.nx, dwell: ro.dwell, dir: 1, row, echo: 0 }, { kind: "adc", tc: t2, n: P.nx, dwell: ro.dwell, dir: -1, row, echo: 1 }];
   return finish(events, TE, TR, errors, { ...ro, minTE, minSpacing, echoes: [TE, TE2], rows: [row] });
@@ -202,7 +209,7 @@ export function fastSpinEcho(P0, rows) {
   const te = centre >= 0 ? esp * (centre + 1) : null; // effective TE: the echo that crosses ky = 0
   const end = Math.max(...events.filter((e) => e.kind === "grad").map(gradEnd));
   let TR = P.TR;
-  if (TR < end) { errors.push(`TR too short: the minimum TR for this echo train is ${Math.ceil(end)} ms`); TR = end; }
+  if (TR < end) { errors.push(`TR too short: the minimum TR for this echo train is ${msShown(end)} ms`); TR = end; }
   return finish(events, te, TR, errors, { ...ro, esp, rows: [...rows] });
 }
 
@@ -220,7 +227,7 @@ export function epi(P0, rows) {
   const centre = rows.indexOf(P.ny / 2);
   const minTE = trainStart + ro.half + Math.max(0, centre) * period - ex.center;
   let TE = P.TE;
-  if (TE < minTE - 1e-9) { errors.push(`TE too short: the minimum TE for this train is ${minTE.toFixed(1)} ms`); TE = minTE; }
+  if (TE < minTE - 1e-9) { errors.push(`TE too short: the minimum TE for this train is ${minTE.toFixed(2)} ms`); TE = minTE; }
   const t0 = trainStart + (TE - minTE); // a longer TE delays the whole train
   const events = [...ex.events, preX, preY];
   rows.forEach((row, m) => {
@@ -234,7 +241,7 @@ export function epi(P0, rows) {
   });
   const end = Math.max(...events.filter((e) => e.kind === "grad").map(gradEnd));
   let TR = P.TR;
-  if (TR < end) { errors.push(`TR too short: the minimum TR is ${Math.ceil(end)} ms`); TR = end; }
+  if (TR < end) { errors.push(`TR too short: the minimum TR is ${msShown(end)} ms`); TR = end; }
   return finish(events, TE, TR, errors, { ...ro, esp: period, minTE, rows: [...rows] });
 }
 
@@ -285,7 +292,7 @@ export function withInversion(build) {
     for (const e of img.events) events.push(e.kind === "adc" ? { ...e, tc: e.tc + offset } : e.kind === "rf" ? { ...e, center: e.center + offset } : { ...e, start: e.start + offset });
     const end = Math.max(...events.filter((e) => e.kind === "grad").map(gradEnd));
     let TR = P.TR;
-    if (TR < end) { errors.push(`TR too short: the minimum TR with the inversion${tis.length > 1 ? "s" : ""} is ${Math.ceil(end)} ms`); TR = end; }
+    if (TR < end) { errors.push(`TR too short: the minimum TR with the inversion${tis.length > 1 ? "s" : ""} is ${msShown(end)} ms`); TR = end; }
     return finish(events, img.te, TR, errors, { ...img.info, minTI, ti: tis });
   };
 }

@@ -105,16 +105,21 @@ const ksNull = (tr) => [
     want(num("Minimum TI") > 0 && num("Minimum TI") < 20, "minimum TI " + i["Minimum TI"]);
     return verdict(); })()`],
 ];
-// A setting that cannot be played: a red message that starts with the given text, and (for TE) the minimum drawn instead.
-const ksAlert = (query, text, teAtMinimum = false) => [
+// A setting that cannot be played: a red message that starts with the given text. With panel (a label of the information
+// panel), the value in the message must be the one the panel shows; the gradient message says the sequence is drawn as asked.
+const NEAREST = "The sequence is drawn at the nearest possible value.", AS_ASKED = "The sequence is drawn with the gradient asked for, which this scanner could not play.";
+const ksAlert = (query, text, { panel = null, note = NEAREST } = {}) => [
   ["url", query],
-  ["expect", `impossible timing (${query}): a red message "${text} ..."`, `(() => { ${KS}
+  ["expect", `impossible timing (${query}): a red message "${text} ..."${panel ? `, with the ${panel} the panel shows` : ""}`, `(() => { ${KS}
     const el = [...document.querySelectorAll("#messages .alert")].filter((e) => e.checkVisibility()), a = el.map((e) => e.innerText.trim());
-    want(a.some((t) => t.startsWith(${JSON.stringify(text)})), "messages shown: " + (a.join("; ") || "none"));
-    want(a.every((t) => t.endsWith(". The sequence is drawn at the nearest possible value.")), "a message does not say what is drawn: " + a.join("; "));
+    const m = a.find((t) => t.startsWith(${JSON.stringify(text)}));
+    want(m !== undefined, "messages shown: " + (a.join("; ") || "none"));
+    if (m !== undefined) want(${panel ? `m === ${JSON.stringify(text)} + info()[${JSON.stringify(panel)}] + ". " + ${JSON.stringify(note)}` : `m.endsWith(". " + ${JSON.stringify(note)})`},
+      "message: " + m${panel ? ` + " (panel: ${panel} " + info()[${JSON.stringify(panel)}] + ")"` : ""});
+    want(a.every((t) => t.endsWith(". ${NEAREST}") || t.endsWith(". ${AS_ASKED}")), "a message does not say what is drawn: " + a.join("; "));
     for (const e of el) { const c = getComputedStyle(e).borderTopColor.split("(")[1].split(",").map(parseFloat);
       want(c[0] > 200 && c[1] < 150 && c[2] < 150, "the message box is not red: " + getComputedStyle(e).borderTopColor); }
-    ${teAtMinimum ? `want(num("TE") === num("Minimum TE"), "TE drawn " + info()["TE"] + ", minimum TE " + info()["Minimum TE"]);` : ""}
+    ${panel === "Minimum TE" ? `want(num("TE") === num("Minimum TE"), "TE drawn " + info()["TE"] + ", minimum TE " + info()["Minimum TE"]);` : ""}
     return verdict(); })()`],
 ];
 
@@ -148,12 +153,13 @@ const KSPACE_NUMBERS = [
     return verdict(); })()`],
 
   // the red message for timing that cannot be played
-  ...ksAlert("?seq=SE&te=2", "TE too short: the minimum TE is ", true),
-  ...ksAlert("?seq=GRE&te=1", "TE too short: the minimum TE is ", true),
-  ...ksAlert("?seq=EPI&te=5", "TE too short: the minimum TE for this train is ", true),
-  ...ksAlert("?seq=SE&te=20&tr=10", "TR too short: the minimum TR is "),
+  ...ksAlert("?seq=SE&te=2", "TE too short: the minimum TE is ", { panel: "Minimum TE" }),
+  ...ksAlert("?seq=GRE&te=1", "TE too short: the minimum TE is ", { panel: "Minimum TE" }),
+  ...ksAlert("?seq=EPI&te=5", "TE too short: the minimum TE for this train is ", { panel: "Minimum TE" }),
+  ...ksAlert("?seq=SE&te=20&tr=10", "TR too short: the minimum TR is ", { panel: "TR" }),
+  ...ksAlert("?seq=GRE&te=5&tr=10&bw=100", "TR too short: the minimum TR is ", { panel: "TR" }),
   ...ksAlert("?seq=FSE&inv=DIR&tr=8000&ti1=300&ti2=2500", "TI1 must be at least "),
-  ...ksAlert("?seq=GRE&bw=3000&fov=120&matrix=256&gmax=20", "Readout gradient 150.3 mT/m exceeds the 20 mT/m limit"),
+  ...ksAlert("?seq=GRE&bw=3000&fov=120&matrix=256&gmax=20", "Readout gradient 150.3 mT/m exceeds the 20 mT/m limit", { note: AS_ASKED }),
   ["url", "?seq=SE&te=8"],
   ["expect", "possible timing (spin echo, TE 8 ms): no red message, and TE as asked", `(() => { ${KS}
     want(alerts().length === 0, "red message: " + alerts().join("; ")); want(info()["TE"] === "8.00 ms", "TE " + info()["TE"]);
@@ -244,6 +250,7 @@ const KSPACE_NUMBERS = [
 ];
 
 const PAGES = [
+  { name: "kn", path: "kspace/", steps: KSPACE_NUMBERS.slice(16, 32) },
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "every card links to a page that loads", `(async () => {
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin));
