@@ -336,7 +336,7 @@ function renderDiagram() {
   echoFill.queue = missing;
   if (missing.length && !echoFill.raf) echoFill.raf = requestAnimationFrame(echoFrame);
   const width = Math.max(700, $("diagram").clientWidth || 1000);
-  const opts = { width, rowHeight: 42, window, fontScale: textScale(), scale: $("scale").value, signal, peaks: scan.peaks, ladder: true };
+  const opts = { width, rowHeight: 42, window, fontScale: textScale(), scale: $("scale").value, signal, peaks: scan.peaks, ladder: true, readout: true };
   $("diagram").innerHTML = diagramSvg(seq, opts);
   geom = diagramGeometry(seq, opts);
   $("cursor").setAttribute("viewBox", `0 0 ${geom.W} ${geom.H}`);

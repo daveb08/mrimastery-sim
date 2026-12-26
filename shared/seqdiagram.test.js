@@ -151,6 +151,25 @@ test("with the ladder the Gpe label shows the scale as 'of ±peak'; without it, 
   assert.ok(!diagramSvg(se, { ladder: true, peaks, scale: "shared" }).includes("of ±"));
 });
 
+test("with opts.readout the value under Gfe is the readout gradient (two decimals), not the taller prephaser's peak", () => {
+  const under = (svg) => [...svg.matchAll(/fill="#888"[^>]*>([\d.]+) mT\/m</g)].map((m) => m[1]);
+  for (const seq of [spinEcho({ ...P, TE: 30, TR: 1000 }, 0), gradientEcho({ ...P, TE: 10, TR: 100 }, 0), epi({ ...P, TE: 60, TR: 1000 }, [...Array(64).keys()])]) {
+    const x = seq.events.filter((e) => e.kind === "grad" && e.axis === "x");
+    const read = Math.abs(x.find((g) => g.label === "readout").amp), peak = Math.max(...x.map((g) => Math.abs(g.amp)));
+    assert.ok(peak > read + 0.1, "the prephaser is the taller lobe");
+    const on = diagramSvg(seq, { readout: true }), off = diagramSvg(seq);
+    assert.ok(under(on).includes(read.toFixed(2)), `readout ${read.toFixed(2)} in ${under(on)}`);
+    assert.ok(!under(on).includes(peak.toFixed(1)));
+    assert.ok(under(off).includes(peak.toFixed(1)) && !under(off).includes(read.toFixed(2))); // other callers unchanged
+    assert.ok(on.includes("readout gradient under Gfe") && !off.includes("readout gradient under Gfe"));
+    // the lobes keep their heights: only the text differs
+    const paths = (svg) => svg.match(/<path d="[^"]+"/g).join();
+    assert.equal(paths(on), paths(off));
+  }
+  const se = spinEcho({ ...P, TE: 30, TR: 1000 }, 0);
+  assert.equal(diagramSvg(se, { readout: true, scale: "shared" }), diagramSvg(se, { scale: "shared" })); // one scale: no values under labels
+});
+
 test("the 'of ±peak' line sits under this TR's Gpe value, not above the label where it read as part of the Gss value", () => {
   const se = spinEcho({ ...P, TE: 30, TR: 1000 }, 0), opts = { ladder: true, peaks: { y: 30.66 }, rowHeight: 42 };
   for (const fontScale of [1, 1.3]) {

@@ -57,7 +57,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 | C1 | To-scale diagram of this TR | Every gradient, RF pulse and ADC window drawn, rows labelled | **Yes** (unit: seqdiagram) | |
 | C2 | Long waits compressed to a short break | Nothing that happens is compressed; busy stretches share one scale | **Yes** (unit: seqdiagram) | |
 | C3 | "Whole TR" / "Zoom to the centre echo" | Zoom fills the axis with the centre echo's window; labels outside it are not drawn | **Partly** (unit: the zoom maths. Not checked: the two buttons on the page) | |
-| C4 | Gradient heights: per axis / true relative strength | Per axis: each row's peak labelled. Shared: one scale | **Yes** (unit; page: "shared scale: ladder and live value kept") | |
+| C4 | Gradient heights: per axis / true relative strength | Per axis: each row's peak labelled, except Gfe, which shows the readout gradient the information panel gives (changed 2026-12-26: the peak there was the prephaser's, which read as a disagreement with the panel). Shared: one scale | **Yes** (unit; page: "shared scale: ladder and live value kept", and "the value under Gfe in the diagram is the panel's readout gradient" for five sequences) | |
 | C5 | Phase-encode ladder and live Gpe value | 9 outlines behind every phase encode; the value under the label is this TR's | **Yes** (unit; page: 3 checks) | |
 | C6 | Time cursor | A line at the current time, moving with playback and the time slider | **Partly** (unit: the cursor is drawn. Not checked: that it sits at the right time on the page) | |
 | C7 | Slice labels on RF pulses (several slices) | Each pulse carries its slice number and offset; inversions too | **Yes** (unit; page: FLAIR stack) | |

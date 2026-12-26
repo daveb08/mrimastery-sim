@@ -164,6 +164,15 @@ const KSPACE_NUMBERS = [
   ["expect", "possible timing (spin echo, TE 8 ms): no red message, and TE as asked", `(() => { ${KS}
     want(alerts().length === 0, "red message: " + alerts().join("; ")); want(info()["TE"] === "8.00 ms", "TE " + info()["TE"]);
     return verdict(); })()`],
+  // the value under the diagram's Gfe label is the panel's readout gradient, not the taller prephaser's peak
+  ...["?seq=EPI&te=5", "?seq=SE&te=20&tr=10", "?seq=GRE", "?seq=FSE", "?seq=DIXON"].flatMap((query) => [
+    ["url", query],
+    ["expect", `the value under Gfe in the diagram is the panel's readout gradient (${query})`, `(() => { ${KS}
+      const g = [...document.querySelectorAll("#diagram .gfe-readout")].map((e) => e.textContent);
+      want(g.length === 1 && g[0] === info()["Readout gradient"], "under Gfe: " + (g.join(", ") || "nothing") + "; panel: " + info()["Readout gradient"]);
+      want(document.getElementById("diagram").textContent.includes("readout gradient under Gfe"), "the caption does not say what the Gfe value is");
+      return verdict(); })()`],
+  ]),
 
   // the clock and the "what is happening now" line, read at every step of the time slider
   ["url", "?seq=SE&te=20&tr=100&bw=260&fov=240&matrix=128"],
