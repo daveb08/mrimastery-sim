@@ -32,7 +32,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 | A7 | Two inversions (DIR), one slice | Inversions TI1 and TI2 before the excitation | **Partly** (unit: timing. Not checked: anything on the page beyond loading) | |
 | A8 | Every sample lies on a k-space grid point | For every sequence, matrix and slice count | **Partly** (unit: EPI, and "every builder samples the single-slice k positions" at one setting. Not checked: other matrices, bandwidths, gradient limits). *Stage 2 rule 1 covers this.* | |
 | A9 | A full scan samples every row of every slice exactly once | No row missed or read twice | **Partly** (unit: Dixon only; page: "every small k-space is full" for GRE, FSE, some stacks. Not checked as a rule for SE, FSE with every ETL, EPI). *Stage 2 rule 2.* | |
-| A10 | Timing that cannot be played is reported | TE too short, TI too short, TR too short, read-out gradient too strong: a red message, and the sequence drawn at the nearest possible value | **Partly** (unit: the error is produced. Not checked: that the page shows the red message) | |
+| A10 | Timing that cannot be played is reported | TE too short, TI too short, TR too short, read-out gradient too strong: a red message, and the sequence drawn at the nearest possible value | **Yes** (unit: the error is produced; page: six impossible settings each show a red box with the message, and TE is drawn at the minimum TE. Not triggered: "TI too short", which the page's TI range cannot reach with one slice) | filled 2026-12-26 |
 | A11 | Gradient limits (max gradient 20/40/80, slew 70/150/200) | Shortest trapezoids respect the limits; minimum TE changes with them | **Partly** (unit: trapezoids respect limits. Not checked: the two controls on the page are never touched) | |
 
 ## B. Settings panel (right-hand side)
@@ -99,8 +99,8 @@ checked for all five sequences, for one and several slices, and for one and two 
 | F6 | Idle time skipped in playback, except in real time | The shaded breaks are jumped over | **No** | |
 | F7 | TR slider | Jumps to any TR; hidden with a one-TR scan; maximum is the number of TRs; read out to screen readers | **Yes** (page: 5 checks) | |
 | F8 | Time slider | Moves within the TR; never changes width while dragged | **Yes** (page) | |
-| F9 | Clock line: TR and line, t, k in Δk | Matches the current TR, time and position | **Partly** (page: TR and line. Not checked: the k value) | |
-| F10 | "What is happening now" line under the panels | Names the RF pulse, gradients on (with values) and the ADC line at this moment | **No** | |
+| F9 | Clock line: TR and line, t, k in Δk | Matches the current TR, time and position | **Yes** (page: t follows the slider; kx moves one Δk per sample, is zero one TE after the excitation and is reversed by the 180° pulse; ky is the line's) | filled 2026-12-26 |
+| F10 | "What is happening now" line under the panels | Names the RF pulse, gradients on (with values) and the ADC line at this moment | **Yes** (page, at every step of the time slider: spin echo, gradient echo, EPI, inversion with an echo train, three slices, Dixon) | filled 2026-12-26 |
 | F11 | "At the end of a pass": stop / continue | As the play-through-passes spec | **Yes** (page: 9 checks) | |
 | F12 | Hint pill "The pulse sequence is playing above" | Shows while playing with the diagram out of view; "Show it" scrolls up; "Got it" hides it for good | **No** | |
 
@@ -108,10 +108,10 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 | # | Feature | What "right" means | Checked? | Fill gap? |
 |---|---|---|---|---|
-| G1 | TE, TR, read-out gradient, sample spacing, read-out duration | Equal the sequence's own numbers | **No** on the page | |
-| G2 | Minimum TE, echo spacing, effective echo, TRs to fill k-space | As above | **No** on the page | |
-| G3 | Scan time | TR × TRs × concatenations, as minutes:seconds | **Partly** (unit: agrees with the contrast page; page: with 2 concatenations. Not checked: one pass) | |
-| G4 | Inversion: TI, CSF and fat null TI, WM null TI2, minimum TI | Null times from the 3 T tissue values at this TR | **No** on the page | |
+| G1 | TE, TR, read-out gradient, sample spacing, read-out duration | Equal the sequence's own numbers | **Yes** (page: worked out in the check from bandwidth, matrix and FOV, for two settings) | filled 2026-12-26 |
+| G2 | Minimum TE, echo spacing, effective echo, TRs to fill k-space | As above | **Yes** (page: TE = effective echo × echo spacing; TRs = lines / echo train; the centre line is read in the effective echo; a TE that is too short is drawn at the minimum TE. The minimum TE's own value is not worked out separately) | filled 2026-12-26 |
+| G3 | Scan time | TR × TRs × concatenations, as minutes:seconds | **Yes** (unit: agrees with the contrast page; page: with 2 concatenations, and one pass for four sequences) | filled 2026-12-26 |
+| G4 | Inversion: TI, CSF and fat null TI, WM null TI2, minimum TI | Null times from the 3 T tissue values at this TR | **Partly** (page: TI, TI1, TI2, the CSF and fat null TIs at two TRs and the WM null TI2, from the formulas. Not checked: the minimum TI's value) | filled 2026-12-26 |
 | G5 | Several slices: slices and max per TR, concatenations, spacing, coverage, RF offset, cross-talk change per tissue | As the multi-slice spec | **Partly** (page: cross-talk shown, max slices per TR. Not checked: spacing, coverage, RF offset values) | |
 | G6 | Dixon: both echo times, minimum echo spacing, fat–water shift, the Dixon note | As played | **Partly** (page: the two echo times; note absent for GRE. Not checked: the note's content) | |
 | G7 | Notes: opened from the contrast simulator, other field strength, approximations (bSSFP, MPRAGE, DWI), DIR off with several slices | The right note for the case | **Partly** (unit: the note text is chosen; page: DIR note. Not checked: the "opened from" note on the page) | |
@@ -159,7 +159,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 ## Count
 
-83 features. **Yes: 37. Partly: 31. No: 14.** (K4 is measured only.)
+83 features. **Yes: 43. Partly: 29. No: 10.** (K4 is measured only.) Before the gaps below were filled on 2026-12-26: Yes 37, Partly 31, No 14.
 
 ## The gaps I would fill first, most serious first
 
@@ -167,11 +167,32 @@ These are the ones where a fault would be wrong physics or a wrong picture on th
 
 1. **E1, A8, A9, D1, D2**: the finished image equals the phantom; samples on grid points; every row once; path and dot at
    k(t), for every sequence and a spread of settings. This is exactly stage 2 (the sweep), so they are best filled there.
-2. **G1, G2, G4**: the numbers in the information panel. A wrong number here teaches something false and nothing would
-   notice. One page check per sequence comparing the panel with the sequence's own values.
-3. **F10, F9**: the "what is happening now" line and the k read-out. Same reason.
-4. **A10**: the red message appears on the page when timing is impossible.
+2. **G1, G2, G4**: the numbers in the information panel. **Filled 2026-12-26** (the owner's choice, with 3 and 4).
+3. **F10, F9**: the "what is happening now" line and the k read-out. **Filled 2026-12-26.**
+4. **A10**: the red message appears on the page when timing is impossible. **Filled 2026-12-26.**
 5. **F5, F6**: playback speed is the speed named, and idle time is skipped except in real time.
 6. **E4, B8**: the Dixon buttons not yet pressed, and the automatic-times tick box.
 7. **B3, B5, B10, J1**: each slider moves its read-out, the scan and the address.
 8. **H9, H10, H11, F2, F12, C3, J3, K3**: smaller items.
+
+## Gaps filled on 2026-12-26 (G1, G2, G3, G4, F9, F10, A10)
+
+20 page checks, in `KSPACE_NUMBERS` in `tools/smoke.mjs`, run at the end of the k-space page's steps. The expected numbers
+are worked out in the check from the settings (bandwidth, matrix, FOV, TR, TE, TI, the 3 T T1 values), not read from
+the page's own code. Each check was shown to fail by breaking the page on purpose (four rounds: displayed numbers,
+labels, sequence timing, the message box), then the page was restored.
+
+Parts of these checks that were not shown to fail on their own: the read-out direction alternating in EPI, the size and
+sign of the Dixon read-out gradient, the refocusing pulse having the same RF offset as its slice's excitation, and the
+spacing of the refocusing pulses in the echo train.
+
+Faults and questions these checks turned up (reported to the owner, not fixed here):
+
+1. Spin echo and EPI: the red message rounds the minimum TE to one decimal ("the minimum TE is 7.0 ms") while the
+   information panel shows two (7.05 ms). Typing the 7.0 from the message gives the same message again.
+2. Spin echo with a TR that is too short: the panel shows "TR 23 ms" while the message says "the minimum TR is 24 ms"
+   (the TR drawn is between the two; one is rounded down, the other up).
+3. Read-out gradient above the limit: the message ends "The sequence is drawn at the nearest possible value", but the
+   sequence is drawn with the gradient asked for (150.31 mT/m against a 20 mT/m limit), not a nearer possible one.
+4. Question: with three slices the RF offsets are 3200, 5600 and 8000 Hz, so the stack is centred about 14 mm from the
+   magnet's centre, not on it. Intended (the phantom slice's position), or not?

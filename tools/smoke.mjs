@@ -45,6 +45,204 @@ const NO_WEBGL_OK = (ids) => `(() => {
   return document.querySelectorAll(".js-plotly-plot .main-svg").length > 0 || "no 2D plots drew";
 })()`;
 
+// ---- k-space explorer: the numbers and messages the page shows (feature list rows G1, G2, G3, G4, F9, F10, A10) ----
+// Helpers that run inside the page. info(): the information panel as { label: value }. at(v): moves the time slider to
+// step v (0 to 1000) and reads the clock and the "what is happening now" line. runs(): the stretches of a TR during
+// which that line holds a given text. crossing(): the moment kx passes zero (the echo), between two slider steps.
+const KS = `
+  const info = () => Object.fromEntries([...document.querySelectorAll("#info span")].map((s) => {
+    const b = s.querySelector("b").textContent; return [s.textContent.slice(0, s.textContent.length - b.length).trim(), b]; }));
+  const num = (label) => parseFloat(info()[label]);
+  const alerts = () => [...document.querySelectorAll("#messages .alert")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim());
+  const at = (v) => { const s = document.getElementById("time"); s.value = v; s.dispatchEvent(new Event("input"));
+    const c = document.getElementById("clock").innerText, note = document.getElementById("kNote").innerText;
+    const k = c.slice(c.indexOf("k = (") + 5, c.indexOf(") Δk")).split(", ").map(Number);
+    const g = note.includes("(Gx ") ? note.slice(note.indexOf("(Gx ") + 1, note.indexOf(" mT/m)")).split(", ").map((p) => parseFloat(p.slice(3))) : [0, 0, 0];
+    return { v, t: parseFloat(c.slice(c.indexOf("t = ") + 4)), k, g, note }; };
+  const timeline = () => { const out = []; for (let v = 0; v <= 1000; v++) out.push(at(v)); return out; };
+  const runs = (tl, keyOf) => { const out = []; let cur = null;
+    for (const p of tl) { const key = keyOf(p.note);
+      if (key !== null && cur && cur.key === key) cur.pts.push(p);
+      else { cur = key !== null ? { key, pts: [p] } : null; if (cur) out.push(cur); } }
+    for (const r of out) { r.t0 = r.pts[0].t; r.t1 = r.pts[r.pts.length - 1].t; r.mid = (r.t0 + r.t1) / 2; r.at = r.pts[Math.floor(r.pts.length / 2)]; }
+    return out; };
+  const starting = (text) => (n) => (n.startsWith(text) ? text : null);
+  const adcKey = (n) => (n.includes("ADC sampling line ") ? n.slice(n.indexOf("ADC sampling line ")) : null);
+  const crossing = (pts) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i];
+    if (a.k[0] === 0) return a.t;
+    if (a.k[0] * b.k[0] < 0) return a.t - a.k[0] / (b.k[0] - a.k[0]) * (b.t - a.t); } return NaN; };
+  const jump = (n) => { const j = document.getElementById("trJump"); j.value = n; j.dispatchEvent(new Event("input")); };
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  const bad = [];
+  const want = (ok, what) => { if (!ok) bad.push(what); };
+  const verdict = () => bad.length === 0 || bad.join(" | ");
+`;
+const GAMMA_HZ_PER_MT = 42577.478; // proton, Hz per mT (42.577 MHz/T), written out here so the check does not use the page's own constant
+
+// Information panel: read-out gradient, sample spacing and read-out duration worked out here from bandwidth, matrix and FOV.
+const ksInfo = ({ seq, te, tr, bw, fov, n, trs, time }) => [
+  ["url", `?seq=${seq}&te=${te}&tr=${tr}&bw=${bw}&fov=${fov}&matrix=${n}`],
+  ["expect", `information panel, ${seq} at ${bw} Hz/pixel, FOV ${fov} mm, matrix ${n}: TE, TR, read-out gradient, sample spacing, read-out duration, TRs and scan time`, `(() => { ${KS}
+    const i = info(), g = ${bw * n / (GAMMA_HZ_PER_MT * fov / 1000)}, dwell = ${1e6 / (bw * n)}, dur = ${1000 / bw};
+    want(i["TE"] === "${te.toFixed(2)} ms", "TE " + i["TE"]);
+    want(i["TR"] === "${tr} ms", "TR " + i["TR"]);
+    want(near(num("Readout gradient"), g, 0.006), "read-out gradient " + i["Readout gradient"] + ", expected " + g.toFixed(2));
+    want(near(num("Sample spacing"), dwell, 0.06), "sample spacing " + i["Sample spacing"] + ", expected " + dwell.toFixed(1));
+    want(near(num("Readout duration"), dur, 0.006), "read-out duration " + i["Readout duration"] + ", expected " + dur.toFixed(2));
+    want(i["TRs to fill k-space"] === "${trs}", "TRs to fill k-space " + i["TRs to fill k-space"] + ", expected ${trs}");
+    want(i["Scan time"] === "${time}", "scan time " + i["Scan time"] + ", expected ${time}");
+    want(alerts().length === 0, "red message: " + alerts().join("; "));
+    return verdict(); })()`],
+];
+// One inversion: the TIs that null CSF and fat at this TR, from TI = T1 ln(2 / (1 + exp(-TR / T1))) and the 3 T T1 values.
+const ksNull = (tr) => [
+  ["url", `?seq=FSE&inv=IR&ti=2500&tr=${tr}`],
+  ["expect", `information panel, one inversion at TR ${tr} ms: TI, and the TIs that null CSF (T1 4000 ms) and fat (T1 365 ms)`, `(() => { ${KS}
+    const i = info(), nul = (T1) => T1 * Math.log(2 / (1 + Math.exp(-${tr} / T1)));
+    want(i["TI"] === "2500 ms", "TI " + i["TI"]);
+    want(near(num("CSF null TI"), nul(4000), 0.51), "CSF null TI " + i["CSF null TI"] + ", expected " + nul(4000).toFixed(0));
+    want(near(num("Fat null TI"), nul(365), 0.51), "fat null TI " + i["Fat null TI"] + ", expected " + nul(365).toFixed(0));
+    want(num("Minimum TI") > 0 && num("Minimum TI") < 20, "minimum TI " + i["Minimum TI"]);
+    return verdict(); })()`],
+];
+// A setting that cannot be played: a red message that starts with the given text, and (for TE) the minimum drawn instead.
+const ksAlert = (query, text, teAtMinimum = false) => [
+  ["url", query],
+  ["expect", `impossible timing (${query}): a red message "${text} ..."`, `(() => { ${KS}
+    const el = [...document.querySelectorAll("#messages .alert")].filter((e) => e.checkVisibility()), a = el.map((e) => e.innerText.trim());
+    want(a.some((t) => t.startsWith(${JSON.stringify(text)})), "messages shown: " + (a.join("; ") || "none"));
+    want(a.every((t) => t.endsWith(". The sequence is drawn at the nearest possible value.")), "a message does not say what is drawn: " + a.join("; "));
+    for (const e of el) { const c = getComputedStyle(e).borderTopColor.split("(")[1].split(",").map(parseFloat);
+      want(c[0] > 200 && c[1] < 150 && c[2] < 150, "the message box is not red: " + getComputedStyle(e).borderTopColor); }
+    ${teAtMinimum ? `want(num("TE") === num("Minimum TE"), "TE drawn " + info()["TE"] + ", minimum TE " + info()["Minimum TE"]);` : ""}
+    return verdict(); })()`],
+];
+
+const KSPACE_NUMBERS = [
+  ...ksInfo({ seq: "GRE", te: 10, tr: 50, bw: 400, fov: 300, n: 64, trs: 64, time: "0:03" }),
+  ...ksInfo({ seq: "SE", te: 20, tr: 500, bw: 260, fov: 240, n: 128, trs: 128, time: "1:04" }),
+  ["url", "?seq=FSE&etl=16&matrix=64&tr=3000"],
+  ["expect", "information panel, fast spin echo: TE is the effective echo times the echo spacing, 64 lines in trains of 16 take 4 TRs", `(() => { ${KS}
+    const i = info(), eff = parseInt(i["Effective echo"]), esp = num("Echo spacing");
+    want(String(i["Effective echo"]).endsWith(" of 16") && eff >= 1 && eff <= 16, "effective echo " + i["Effective echo"]);
+    want(near(num("TE"), eff * esp, 0.005 * eff + 0.006), "TE " + i["TE"] + ", but echo " + eff + " x spacing " + i["Echo spacing"]);
+    want(esp > num("Readout duration"), "echo spacing " + i["Echo spacing"] + " is not longer than the read-out, " + i["Readout duration"]);
+    want(i["TRs to fill k-space"] === "4", "TRs to fill k-space " + i["TRs to fill k-space"] + ", expected 4");
+    want(i["Scan time"] === "0:12", "scan time " + i["Scan time"] + ", expected 0:12");
+    return verdict(); })()`],
+  ["url", "?seq=EPI&matrix=64&bw=1500&te=40&tr=3000"],
+  ["expect", "information panel, EPI: one TR, echo spacing longer than one read-out, minimum TE at least half the train", `(() => { ${KS}
+    const i = info(), esp = num("Echo spacing");
+    want(i["TE"] === "40.00 ms", "TE " + i["TE"]);
+    want(i["TRs to fill k-space"] === "1" && i["Scan time"] === "0:03", "TRs " + i["TRs to fill k-space"] + ", scan time " + i["Scan time"]);
+    want(near(num("Readout duration"), 1000 / 1500, 0.006), "read-out duration " + i["Readout duration"]);
+    want(esp > num("Readout duration") && esp < 3 * num("Readout duration"), "echo spacing " + i["Echo spacing"] + ", read-out " + i["Readout duration"]);
+    want(num("Minimum TE") >= 32 * esp - 0.2 && num("Minimum TE") <= 40, "minimum TE " + i["Minimum TE"] + ", 32 echoes x " + i["Echo spacing"]);
+    return verdict(); })()`],
+  ...ksNull(3000), ...ksNull(9000),
+  ["url", "?seq=FSE&inv=DIR&tr=8000&ti1=3400&ti2=800"],
+  ["expect", "information panel, two inversions: TI1, TI2 and the TI2 that nulls white matter (T1 832 ms)", `(() => { ${KS}
+    const i = info(), T1 = 832, ti2 = -T1 * Math.log((1 + 2 * Math.exp(-3400 / T1) - Math.exp(-8000 / T1)) / 2);
+    want(i["TI1"] === "3400 ms" && i["TI2"] === "800 ms", "TI1 " + i["TI1"] + ", TI2 " + i["TI2"]);
+    want(near(num("WM null TI2"), ti2, 1.5), "WM null TI2 " + i["WM null TI2"] + ", expected " + ti2.toFixed(0));
+    return verdict(); })()`],
+
+  // the red message for timing that cannot be played
+  ...ksAlert("?seq=SE&te=2", "TE too short: the minimum TE is ", true),
+  ...ksAlert("?seq=GRE&te=1", "TE too short: the minimum TE is ", true),
+  ...ksAlert("?seq=EPI&te=5", "TE too short: the minimum TE for this train is ", true),
+  ...ksAlert("?seq=SE&te=20&tr=10", "TR too short: the minimum TR is "),
+  ...ksAlert("?seq=FSE&inv=DIR&tr=8000&ti1=300&ti2=2500", "TI1 must be at least "),
+  ...ksAlert("?seq=GRE&bw=3000&fov=120&matrix=256&gmax=20", "Readout gradient 150.3 mT/m exceeds the 20 mT/m limit"),
+  ["url", "?seq=SE&te=8"],
+  ["expect", "possible timing (spin echo, TE 8 ms): no red message, and TE as asked", `(() => { ${KS}
+    want(alerts().length === 0, "red message: " + alerts().join("; ")); want(info()["TE"] === "8.00 ms", "TE " + info()["TE"]);
+    return verdict(); })()`],
+
+  // the clock and the "what is happening now" line, read at every step of the time slider
+  ["url", "?seq=SE&te=20&tr=100&bw=260&fov=240&matrix=128"],
+  ["expect", "spin echo, moment by moment: excitation, k reversed by the 180° pulse half a TE later, echo (kx = 0) one TE after the excitation, on the right line", `(() => { ${KS}
+    for (const [tr, line] of [[1, 0], [65, 64]]) {
+      jump(tr); const tl = timeline(), tag = "TR " + tr + ": ";
+      const ex = runs(tl, starting("RF excitation (90°): k is set to 0")), rf = runs(tl, starting("180° refocusing pulse: k jumps to −k")), adc = runs(tl, adcKey);
+      if (ex.length !== 1 || rf.length !== 1 || adc.length !== 1) { bad.push(tag + ex.length + " excitations, " + rf.length + " refocusing pulses, " + adc.length + " read-outs named"); continue; }
+      want(tl[500].t === 50, tag + "slider half way reads t = " + tl[500].t + " ms, expected 50");
+      want(ex[0].at.k[0] === 0 && ex[0].at.k[1] === 0, tag + "k during the excitation " + ex[0].at.k);
+      want(ex[0].at.g[0] === 0 && ex[0].at.g[1] === 0 && ex[0].at.g[2] > 0, tag + "gradients during the excitation " + ex[0].at.g);
+      const before = tl[rf[0].pts[0].v - 1].k, after = tl[rf[0].pts[rf[0].pts.length - 1].v + 1].k;
+      want(Math.abs(before[0]) > 60 && near(after[0], -before[0], 0.05) && near(after[1], -before[1], 0.05), tag + "k before the 180° pulse " + before + ", after " + after);
+      want(near(rf[0].mid - ex[0].mid, 10, 0.11), tag + "180° pulse " + (rf[0].mid - ex[0].mid).toFixed(2) + " ms after the excitation, expected 10");
+      want(near(crossing(adc[0].pts) - ex[0].mid, 20, 0.08), tag + "echo " + (crossing(adc[0].pts) - ex[0].mid).toFixed(2) + " ms after the excitation, expected TE 20");
+      want(adc[0].key === "ADC sampling line " + line, tag + adc[0].key);
+      want(near(adc[0].at.k[1], line - 64, 0.05), tag + "ky during the read-out " + adc[0].at.k[1] + ", expected " + (line - 64));
+      want(adc[0].at.note.includes("gradients on: readout (Gx ") && near(adc[0].at.g[0], num("Readout gradient"), 0.051), tag + "read-out line: " + adc[0].at.note + " (panel: " + info()["Readout gradient"] + ")");
+      const a = adc[0].pts[0], b = adc[0].pts[adc[0].pts.length - 1], rate = (b.k[0] - a.k[0]) / (b.t - a.t), expected = 1000 / num("Sample spacing");
+      want(near(rate / expected, 1, 0.015), tag + "kx moves " + rate.toFixed(2) + " Δk per ms, expected " + expected.toFixed(2) + " (one per sample)");
+      want(tl[600].note === "No gradients or RF at this moment.", tag + "at 60 ms: " + tl[600].note);
+    }
+    return verdict(); })()`],
+  ["url", "?seq=GRE&flip=25&te=5&tr=20"],
+  ["expect", "gradient echo, moment by moment: one excitation with the flip angle set, no 180° pulse, echo one TE after the excitation", `(() => { ${KS}
+    const tl = timeline(), ex = runs(tl, starting("RF excitation (25°): k is set to 0")), adc = runs(tl, adcKey);
+    want(ex.length === 1 && adc.length === 1, ex.length + " excitations of 25°, " + adc.length + " read-outs named");
+    want(!tl.some((p) => p.note.includes("180°")), "a 180° pulse is named");
+    if (!bad.length) want(near(crossing(adc[0].pts) - ex[0].mid, 5, 0.03), "echo " + (crossing(adc[0].pts) - ex[0].mid).toFixed(2) + " ms after the excitation, expected TE 5");
+    return verdict(); })()`],
+  ["url", "?seq=EPI&tr=100&matrix=32&te=40"],
+  ["expect", "EPI, moment by moment: lines 0 to 31 in order, ky one step up per line, read-out direction alternating, centre line at TE", `(() => { ${KS}
+    const tl = timeline(), ex = runs(tl, starting("RF excitation (90°)")), adc = runs(tl, adcKey);
+    want(ex.length === 1, ex.length + " excitations");
+    want(adc.map((r) => r.key).join() === Array.from({ length: 32 }, (_, n) => "ADC sampling line " + n).join(), "lines named: " + adc.map((r) => r.key.slice(18)).join(","));
+    if (!bad.length) {
+      adc.forEach((r, n) => { want(near(r.at.k[1], n - 16, 0.15), "line " + n + ": ky " + r.at.k[1]); want(r.at.g[0] * (n % 2 ? -1 : 1) > 0, "line " + n + ": Gx " + r.at.g[0]); });
+      want(near(crossing(adc[16].pts) - ex[0].mid, 40, 0.08), "centre line echo " + (crossing(adc[16].pts) - ex[0].mid).toFixed(2) + " ms after the excitation, expected TE 40");
+      want(near((adc[31].mid - adc[0].mid) / 31, num("Echo spacing"), 0.02), "lines " + ((adc[31].mid - adc[0].mid) / 31).toFixed(2) + " ms apart, panel: " + info()["Echo spacing"]);
+    }
+    return verdict(); })()`],
+  ["url", "?seq=FSE&inv=IR&ti=20&tr=200&etl=4&matrix=128"],
+  ["expect", "inversion and echo train, moment by moment: inversion one TI before the excitation, four echoes, the centre line in the effective echo at TE", `(() => { ${KS}
+    const tl = timeline(), inv = runs(tl, starting("180° inversion pulse: Mz is flipped to −Mz")), ex = runs(tl, starting("RF excitation (90°)"));
+    const rf = runs(tl, starting("180° refocusing pulse: k jumps to −k")), adc = runs(tl, adcKey);
+    want(inv.length === 1 && ex.length === 1 && rf.length === 4 && adc.length === 4, inv.length + " inversions, " + ex.length + " excitations, " + rf.length + " refocusing pulses, " + adc.length + " read-outs named");
+    if (!bad.length) {
+      want(inv[0].at.k[0] === 0 && inv[0].at.k[1] === 0, "k during the inversion " + inv[0].at.k);
+      want(near(ex[0].mid - inv[0].mid, 20, 0.25), "excitation " + (ex[0].mid - inv[0].mid).toFixed(2) + " ms after the inversion, expected TI 20");
+      const centre = adc.findIndex((r) => r.key === "ADC sampling line 64");
+      want(info()["Effective echo"] === (centre + 1) + " of 4", "the centre line is read in echo " + (centre + 1) + ", panel: effective echo " + info()["Effective echo"]);
+      if (centre >= 0) want(near(crossing(adc[centre].pts) - ex[0].mid, num("TE"), 0.15), "centre line echo " + (crossing(adc[centre].pts) - ex[0].mid).toFixed(2) + " ms after the excitation, panel TE " + info()["TE"]);
+      want(near((rf[3].mid - rf[0].mid) / 3, num("Echo spacing"), 0.1), "refocusing pulses " + ((rf[3].mid - rf[0].mid) / 3).toFixed(2) + " ms apart, panel: " + info()["Echo spacing"]);
+    }
+    return verdict(); })()`],
+  ["url", "?seq=SE&slices=3&tr=100&order=sequential&gap=20&slice=5"],
+  ["expect", "three slices, moment by moment: each slice named in turn with its own RF offset, the offsets one slice spacing apart", `(() => { ${KS}
+    const tl = timeline(), cut = (n) => (n.startsWith("RF excitation of slice ") ? n.slice(0, n.indexOf(")") + 1) : null);
+    const ex = runs(tl, cut), adc = runs(tl, adcKey), rf = runs(tl, (n) => (n.startsWith("180° refocusing pulse of slice ") ? n.slice(0, n.indexOf(")") + 1) : null));
+    const hz = (r) => parseFloat(r.key.slice(r.key.indexOf("(offset ") + 8));
+    want(ex.length === 3 && ex.every((r, j) => r.key.startsWith("RF excitation of slice " + (j + 1) + " (offset ")), "excitations named: " + ex.map((r) => r.key).join("; "));
+    want(adc.map((r) => r.key).join() === "ADC sampling line 0 of slice 1,ADC sampling line 0 of slice 2,ADC sampling line 0 of slice 3", "read-outs named: " + adc.map((r) => r.key).join("; "));
+    if (!bad.length) {
+      const step = ${GAMMA_HZ_PER_MT / 1000} * ex[0].at.g[2] * num("Slice spacing"); // Hz = gamma x gradient x distance
+      want(info()["Slice spacing"] === "6.0 mm", "slice spacing " + info()["Slice spacing"]);
+      want(near(hz(ex[1]) - hz(ex[0]), step, 20) && near(hz(ex[2]) - hz(ex[1]), step, 20), "offsets " + ex.map(hz).join(", ") + " Hz, expected steps of " + step.toFixed(0));
+      want(rf.length === 3 && rf.every((r, j) => hz(r) === hz(ex[j])), "refocusing offsets " + rf.map(hz).join(", ") + ", excitation offsets " + ex.map(hz).join(", "));
+    }
+    return verdict(); })()`],
+  ["url", "?seq=DIXON&tr=20"],
+  ["expect", "Dixon, moment by moment: two echoes of the same line read in opposite directions, at the in-phase and opposed-phase times of fat at 3 T", `(() => { ${KS}
+    const tl = timeline(), i = info(), ex = runs(tl, starting("RF excitation (")), adc = runs(tl, adcKey);
+    const ip = num("TE in-phase"), op = num("TE opposed-phase"), cycle = 1000 / (3.5e-6 * ${GAMMA_HZ_PER_MT} * 3000); // ms per turn of fat against water
+    const first = ip < op ? "in-phase" : "opposed-phase", second = ip < op ? "opposed-phase" : "in-phase";
+    want(i["Fat–water shift (3 T)"] === "447 Hz", "fat-water shift " + i["Fat–water shift (3 T)"]);
+    want(near(ip / cycle, Math.round(ip / cycle), 0.01) && near(op / cycle - 0.5, Math.round(op / cycle - 0.5), 0.01), "TE in-phase " + ip + ", opposed-phase " + op + ", one turn " + cycle.toFixed(3) + " ms");
+    want(ex.length === 1 && adc.map((r) => r.key).join(" / ") === "ADC sampling line 0 (echo 1, " + first + ", read left to right) / ADC sampling line 0 (echo 2, " + second + ", read right to left)", "read-outs named: " + adc.map((r) => r.key).join(" / "));
+    if (!bad.length) {
+      want(adc[0].at.g[0] > 0 && near(adc[1].at.g[0], -adc[0].at.g[0], 0.051) && near(adc[0].at.g[0], num("Readout gradient"), 0.051), "Gx " + adc[0].at.g[0] + " then " + adc[1].at.g[0] + ", panel " + i["Readout gradient"]);
+      const t = adc.map((r) => crossing(r.pts) - ex[0].mid);
+      want(near(t[0], Math.min(ip, op), 0.03) && near(t[1], Math.max(ip, op), 0.03), "echoes " + t.map((x) => x.toFixed(2)).join(" and ") + " ms after the excitation, panel " + Math.min(ip, op) + " and " + Math.max(ip, op));
+    }
+    return verdict(); })()`],
+];
+
 const PAGES = [
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "every card links to a page that loads", `(async () => {
@@ -781,6 +979,7 @@ const PAGES = [
     ["speed", "32 slices, matrix 128: a slider change redraws", `(() => {
       const e = document.getElementById("k_TE"), t0 = performance.now(); e.value = "6"; e.dispatchEvent(new Event("input", { bubbles: true }));
       const ms = performance.now() - t0; return { ok: ms < 500, detail: ms.toFixed(0) + " ms, limit 500 ms" }; })()`],
+    ...KSPACE_NUMBERS,
   ] },
   { name: "bloch", path: "bloch/", steps: [
     ["cycle", "program"], ["set", "flip", 180], ["click", "play"], ["wait", 1500], ["click", "play"],
