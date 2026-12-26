@@ -1,0 +1,177 @@
+# K-space explorer: feature list and what checks each feature
+
+Stage 1 of `docs/superpowers/specs/2026-12-25-regression-testing-design.md`. Made 2026-12-25 from the page
+(`kspace/index.html`), its controls and drawing code (`kspace/ui.js`), its settings (`kspace/settings.js`), the k-space
+specs in `docs/superpowers/specs/`, the 16 + 27 + 8 unit tests beside the k-space code, the unit tests of
+`shared/sequence.js`, `shared/ktraj.js` and `shared/seqdiagram.js`, and the 95 k-space steps in `tools/smoke.mjs`
+(92 page checks and 3 speed measurements).
+
+**For the owner to review:** (1) is any feature missing from this list? (2) is any "what right means" wrong?
+(3) which of the gaps should get a check? Put a mark in the last column, or tell me the numbers.
+
+How to read the "Checked?" column:
+
+- **Yes**: a check would go red if this feature broke.
+- **Partly**: something is checked, and the cell says what is not.
+- **No**: nothing looks at it. The page is only known to load without an error.
+
+"Unit" means a unit test (numbers only, no browser). "Page" means a page check in `tools/smoke.mjs` (real browser).
+Every address listed in the page checks is also loaded with a watch for page errors, so "no error on loading" is
+checked for all five sequences, for one and several slices, and for one and two inversions.
+
+## A. Sequences and their physics
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| A1 | Spin echo | Echo of the centre line exactly at TE; the 180° sends k to −k; phase encode before the 180° has the opposite sign | **Yes** (unit: sequence) | |
+| A2 | Gradient echo | Echo at TE; read-out prephaser has half the read-out area | **Yes** (unit: sequence) | |
+| A3 | Fast spin echo | Echoes evenly spaced, 180°s midway, effective TE is the echo that crosses ky = 0 | **Yes** (unit: sequence) | |
+| A4 | EPI | Each blip moves ky by exactly one line; read-outs alternate; reversed lines still land on the grid | **Yes** (unit: sequence) | |
+| A5 | Two-point Dixon | Every TR reads its row twice; each echo fills every cell once; automatic echo times are the 3 T ones | **Yes** (unit: scan, settings; page: "echo times 2.24 then 3.36 ms") | |
+| A6 | One inversion (FLAIR, STIR), one slice | Inversion exactly TI before the excitation; samples unchanged by it | **Yes** (unit: sequence) | |
+| A7 | Two inversions (DIR), one slice | Inversions TI1 and TI2 before the excitation | **Partly** (unit: timing. Not checked: anything on the page beyond loading) | |
+| A8 | Every sample lies on a k-space grid point | For every sequence, matrix and slice count | **Partly** (unit: EPI, and "every builder samples the single-slice k positions" at one setting. Not checked: other matrices, bandwidths, gradient limits). *Stage 2 rule 1 covers this.* | |
+| A9 | A full scan samples every row of every slice exactly once | No row missed or read twice | **Partly** (unit: Dixon only; page: "every small k-space is full" for GRE, FSE, some stacks. Not checked as a rule for SE, FSE with every ETL, EPI). *Stage 2 rule 2.* | |
+| A10 | Timing that cannot be played is reported | TE too short, TI too short, TR too short, read-out gradient too strong: a red message, and the sequence drawn at the nearest possible value | **Partly** (unit: the error is produced. Not checked: that the page shows the red message) | |
+| A11 | Gradient limits (max gradient 20/40/80, slew 70/150/200) | Shortest trapezoids respect the limits; minimum TE changes with them | **Partly** (unit: trapezoids respect limits. Not checked: the two controls on the page are never touched) | |
+
+## B. Settings panel (right-hand side)
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| B1 | Sequence menu | Changing it rebuilds the page for that sequence with its defaults | **Partly** (page: gradient echo → Dixon once. Not checked: the other changes by menu; the checks open sequences by address) | |
+| B2 | Only the settings that apply are shown | Flip only for GRE and Dixon; ETL only for FSE; TI only with one inversion; gap, order, concatenations only with several slices; and so on | **Partly** (unit: `applies` for the address; page: slices 1 ↔ 5 shows and hides gap, order, inversion. Not checked on the page: flip, ETL, TI, TI1/TI2 showing and hiding) | |
+| B3 | TE, TR, flip, ETL sliders | Moving one changes the sequence, the diagram and the image | **No** on the page (TE is moved once, only to time it). Unit tests cover the numbers | |
+| B4 | Matrix menu (32, 64, 128, 256) | k-space grid, number of TRs and image size follow | **Partly** (page: opened by address at 32, 64, 128, 256. Not checked: the menu itself, and that the number of TRs equals the matrix) | |
+| B5 | FOV, bandwidth, slice thickness sliders | Read-out gradient, sample spacing, minimum TE and slice gradient follow | **No** on the page. Unit: indirectly, through the builders | |
+| B6 | Inversion menu, TI, TI1, TI2, inversion thickness | As A6, A7; thickness divides the inversion's slice gradient | **Partly** (unit: yes; page: thickness shown as 2 for a FLAIR stack, DIR note. Not checked: moving TI on the page) | |
+| B7 | Slices, gap, slice order, concatenations | Slice positions, order within a pass, passes | **Yes** (unit: sequence, scan; page: many) | |
+| B8 | Dixon: "Set echo times automatically", the two TE sliders | Unticked: sliders are enabled and start at the automatic times on the 0.01 ms grid; ticked: disabled and showing the automatic times | **Partly** (unit: hand times on the grid; Not checked: the tick box and the sliders on the page) | |
+| B9 | Dixon: "B0 non-uniformity" and peak off-resonance | Off: uniform field, no B0 map button. On: water lands in the fat image above the sinus; the B0 map button appears | **Yes** (page: peak 300 Hz and 0 Hz) | |
+| B10 | Slider read-outs | The number beside each slider follows the slider; Dixon times with 2 decimals | **No** | |
+
+## C. Pulse-sequence diagram
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| C1 | To-scale diagram of this TR | Every gradient, RF pulse and ADC window drawn, rows labelled | **Yes** (unit: seqdiagram) | |
+| C2 | Long waits compressed to a short break | Nothing that happens is compressed; busy stretches share one scale | **Yes** (unit: seqdiagram) | |
+| C3 | "Whole TR" / "Zoom to the centre echo" | Zoom fills the axis with the centre echo's window; labels outside it are not drawn | **Partly** (unit: the zoom maths. Not checked: the two buttons on the page) | |
+| C4 | Gradient heights: per axis / true relative strength | Per axis: each row's peak labelled. Shared: one scale | **Yes** (unit; page: "shared scale: ladder and live value kept") | |
+| C5 | Phase-encode ladder and live Gpe value | 9 outlines behind every phase encode; the value under the label is this TR's | **Yes** (unit; page: 3 checks) | |
+| C6 | Time cursor | A line at the current time, moving with playback and the time slider | **Partly** (unit: the cursor is drawn. Not checked: that it sits at the right time on the page) | |
+| C7 | Slice labels on RF pulses (several slices) | Each pulse carries its slice number and offset; inversions too | **Yes** (unit; page: FLAIR stack) | |
+| C8 | Echo drawn in each ADC box, per slice | The echo's height is that slice's signal; flat for an empty slice | **Yes** (page: "empty slice 1 selected…") | |
+| C9 | Row labels not cut off | At every text size, on Windows and Linux fonts | **Yes** (unit; page: normal and largest size, wide font) | |
+| C10 | Diagram on a phone | Keeps a readable width and scrolls sideways on its own; the page does not | **Partly** (page: a warning, not a failure, if the page scrolls sideways) | |
+
+## D. K-space panel (large)
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| D1 | Path of this TR (blue line) | Follows k(t) exactly, straight where the gradient is flat, smooth on ramps | **Partly** (unit: EPI within 5 % of a grid step, equal turns, point before each 180°; page: EPI edge crossings, spin echo reaches the dot. Not checked: FSE's jumps, GRE and Dixon path shape). *Stage 2 rule 3.* | |
+| D2 | Dot at the current position | On the path's end, at k(t) | **Partly** (page: spin echo mid read-out; Dixon dot in the right panel. Not checked: that the dot's position equals k(t) for other sequences) | |
+| D3 | Samples fill in during the ADC | A sample appears only once the ADC has passed it; rows match the TRs played | **Yes** (page: "holds the same one row as the large one", "all the rows of the TRs already played") | |
+| D4 | Axis labels (kx, "ky ↓") and orientation | ky increases downward; the first EPI line is at the top | **Partly** (page: the grey kx label is present. Not checked: orientation) | |
+| D5 | Dixon: second panel for echo 2 | Each echo's samples and its own part of the path in its own panel | **Yes** (page: 3 checks) | |
+| D6 | Several slices: the large panel shows only the selected slice's part | Path and dot only during the selected slice's part of the TR | **Yes** (page) | |
+| D7 | Headings name the slice shown | "· slice 3 of 5"; nothing with one slice | **Yes** (page) | |
+
+## E. Image panel
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| E1 | Image from the samples so far | The inverse FFT of the filled part of k-space | **Partly** (page: filled / black / darker. Not checked: that the finished image equals the phantom slice with this contrast). *Stage 2 rule 5.* | |
+| E2 | Image contrast follows the sequence and its settings | Same contrast model as the contrast simulator | **Partly** (unit: FLAIR middle slice equals the contrast page's. Not checked: SE, GRE, FSE, EPI against the contrast page) | |
+| E3 | "Keep brightness fixed" tick box | Unticked: re-fitted each frame. Ticked: the finished image's scale. Finished image identical either way | **Yes** (page: 2 checks) | |
+| E4 | Dixon image buttons: in-phase, opposed-phase, water, fat, B0 map | The chosen image is shown; each button carries a small picture | **Partly** (page: fat button; B0 button appears. Not checked: in-phase, opposed-phase, water and B0 map when pressed) | |
+| E5 | Slice in air | Black image, no "NaN" anywhere | **Yes** (page) | |
+
+## F. Playback controls
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| F1 | Play / Pause | Time advances; button text changes; stops at the end of the scan | **Partly** (page: plays through TRs and passes. Not checked: the button text, pausing mid-TR and resuming) | |
+| F2 | ◀ TR and TR ▶ | Previous / next TR at time 0; disabled at the ends | **Partly** (page: TR ▶ is used. Not checked: ◀ TR, and the disabled state) | |
+| F3 | Fill all | Jumps to the end of the last TR: k-space full | **Yes** (page) | |
+| F4 | Reset / Reset pass, Restart scan | Back to TR 1; with several passes the names and behaviour change | **Yes** (page) | |
+| F5 | Speed menu: 0.5, 2, 10 ms per second; 1 and 10 TRs per second; real time | Playback runs at the chosen rate | **Partly** (page: 1 and 10 TRs per second are used. Not checked: any rate is actually the rate named; 0.5, 10 ms per second and real time never chosen) | |
+| F6 | Idle time skipped in playback, except in real time | The shaded breaks are jumped over | **No** | |
+| F7 | TR slider | Jumps to any TR; hidden with a one-TR scan; maximum is the number of TRs; read out to screen readers | **Yes** (page: 5 checks) | |
+| F8 | Time slider | Moves within the TR; never changes width while dragged | **Yes** (page) | |
+| F9 | Clock line: TR and line, t, k in Δk | Matches the current TR, time and position | **Partly** (page: TR and line. Not checked: the k value) | |
+| F10 | "What is happening now" line under the panels | Names the RF pulse, gradients on (with values) and the ADC line at this moment | **No** | |
+| F11 | "At the end of a pass": stop / continue | As the play-through-passes spec | **Yes** (page: 9 checks) | |
+| F12 | Hint pill "The pulse sequence is playing above" | Shows while playing with the diagram out of view; "Show it" scrolls up; "Got it" hides it for good | **No** | |
+
+## G. Information panel and messages
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| G1 | TE, TR, read-out gradient, sample spacing, read-out duration | Equal the sequence's own numbers | **No** on the page | |
+| G2 | Minimum TE, echo spacing, effective echo, TRs to fill k-space | As above | **No** on the page | |
+| G3 | Scan time | TR × TRs × concatenations, as minutes:seconds | **Partly** (unit: agrees with the contrast page; page: with 2 concatenations. Not checked: one pass) | |
+| G4 | Inversion: TI, CSF and fat null TI, WM null TI2, minimum TI | Null times from the 3 T tissue values at this TR | **No** on the page | |
+| G5 | Several slices: slices and max per TR, concatenations, spacing, coverage, RF offset, cross-talk change per tissue | As the multi-slice spec | **Partly** (page: cross-talk shown, max slices per TR. Not checked: spacing, coverage, RF offset values) | |
+| G6 | Dixon: both echo times, minimum echo spacing, fat–water shift, the Dixon note | As played | **Partly** (page: the two echo times; note absent for GRE. Not checked: the note's content) | |
+| G7 | Notes: opened from the contrast simulator, other field strength, approximations (bSSFP, MPRAGE, DWI), DIR off with several slices | The right note for the case | **Partly** (unit: the note text is chosen; page: DIR note. Not checked: the "opened from" note on the page) | |
+
+## H. Several slices: strip, small k-spaces, profiles
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| H1 | Strip of thumbnails in spatial order | One per slice, built from the same TRs as the main image | **Yes** (page) | |
+| H2 | Captions: slice, place in the order, pass, signal change or residual | One or two lines, never broken inside a value | **Yes** (page: 4 checks) | |
+| H3 | Click a thumbnail to select the slice | Headings, panels and the pass shown follow | **Yes** (page) | |
+| H4 | Small k-space under each slice (two for Dixon), at most 12 slices | Own samples, own path and dot; window around the selected slice or the pass shown | **Yes** (unit: strip; page: about 15 checks) | |
+| H5 | Slice being played is outlined | Follows the excitations, not the inversions | **Yes** (unit; page) | |
+| H6 | Passes: dimmed slices, "done" / "not started", pass note with the order played | As the specs | **Yes** (page) | |
+| H7 | Cross-talk: signal change per slice | From the Bloch slice profiles; brute-force reference agrees | **Yes** (unit: crosstalk) | |
+| H8 | Slice-profile plot | Gold profiles, blue Mz, dashed refocusing profiles, room for negative Mz, four legend entries | **Yes** (page: 3 checks) | |
+| H9 | Tissue menu on the profile plot | Mz curve for white matter, grey matter, CSF or fat | **No** | |
+| H10 | Click a profile curve to select that slice | As H3 | **No** | |
+| H11 | One window and level across thumbnails | A dimmer slice has lost signal | **No** | |
+
+## I. Phantom
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| I1 | Colin27 by default, with its credit and citations | Shown when its data loads | **Yes** (page) | |
+| I2 | Generated phantom | Drawn until Colin27 loads, and on choosing it; credit hidden | **Partly** (page: only when BrainWeb data is present, so skipped on GitHub) | |
+| I3 | BrainWeb, only when its data file is present | Offered, drawn, credited; silently the default without the file | **Yes** (page; the with-data half runs only on this computer) | |
+
+## J. Address and links
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| J1 | Every setting is kept in the page address | A copied address reopens the same scan; bad values are ignored or clamped | **Partly** (unit: round trip of the settings. Not checked: that the page writes the address when a control moves) | |
+| J2 | "Open in k-space explorer" from the contrast simulator | Sequence, timing, slices, concatenations, phantom, Dixon times carried over | **Yes** (unit: 12 tests) | |
+| J3 | Links in the header, "Background" and "Related" | Each link opens an existing page | **No** | |
+
+## K. Whole page
+
+| # | Feature | What "right" means | Checked? | Fill gap? |
+|---|---|---|---|---|
+| K1 | Text size control | Diagram, captions and panels redraw at the new size | **Partly** (page: diagram labels, two sizes. Not checked: strip captions at the largest size) | |
+| K2 | Phone width | One column, nothing overlapping, no sideways scroll | **Partly** (page: screenshot taken, warning only) | |
+| K3 | Window resize | Diagram and cursor redraw to fit | **No** | |
+| K4 | Speed of redraws | Sliders and playback stay responsive with 12 to 32 slices | Measured, information only (stage 0) | |
+
+## Count
+
+83 features. **Yes: 37. Partly: 31. No: 14.** (K4 is measured only.)
+
+## The gaps I would fill first, most serious first
+
+These are the ones where a fault would be wrong physics or a wrong picture on the live site, not a cosmetic slip.
+
+1. **E1, A8, A9, D1, D2**: the finished image equals the phantom; samples on grid points; every row once; path and dot at
+   k(t), for every sequence and a spread of settings. This is exactly stage 2 (the sweep), so they are best filled there.
+2. **G1, G2, G4**: the numbers in the information panel. A wrong number here teaches something false and nothing would
+   notice. One page check per sequence comparing the panel with the sequence's own values.
+3. **F10, F9**: the "what is happening now" line and the k read-out. Same reason.
+4. **A10**: the red message appears on the page when timing is impossible.
+5. **F5, F6**: playback speed is the speed named, and idle time is skipped except in real time.
+6. **E4, B8**: the Dixon buttons not yet pressed, and the automatic-times tick box.
+7. **B3, B5, B10, J1**: each slider moves its read-out, the scan and the address.
+8. **H9, H10, H11, F2, F12, C3, J3, K3**: smaller items.
