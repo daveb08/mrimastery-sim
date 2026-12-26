@@ -260,8 +260,8 @@ export function diagramSvg(seq, opts = {}) {
   parts.push(`<text x="${W - right}" y="${f(H - 2)}" fill="#888" font-size="${f(fs * 0.85)}" text-anchor="end">time (ms)</text>`);
   parts.push(`<text x="${left}" y="${f(top - 24)}" fill="#888" font-size="${f(fs * 0.85)}">${shared
     ? `gradient heights to one scale: ${rowPeak.x.toFixed(1)} mT/m full height`
-    : `gradient heights scaled per axis (peak shown under each label${selLobe || readLobe ? "; " : ""}${[selLobe && "slice-select gradient under Gss",
-      readLobe && "readout gradient under Gfe"].filter(Boolean).join(", ")})`}</text>`);
+    : selLobe || readLobe ? `gradient heights scaled per axis (under Gss: ${selLobe ? "slice-select gradient" : "peak"}; under Gpe: peak; under Gfe: ${readLobe ? "readout gradient" : "peak"})`
+      : "gradient heights scaled per axis (peak shown under each label)"}</text>`);
 
   if (opts.cursor !== undefined && opts.cursor >= t0 && opts.cursor <= t1) {
     const x = X(opts.cursor);

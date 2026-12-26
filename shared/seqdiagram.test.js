@@ -161,7 +161,7 @@ test("with opts.readout the value under Gfe is the readout gradient (two decimal
     assert.ok(under(on).includes(read.toFixed(2)), `readout ${read.toFixed(2)} in ${under(on)}`);
     assert.ok(!under(on).includes(peak.toFixed(1)));
     assert.ok(under(off).includes(peak.toFixed(1)) && !under(off).includes(read.toFixed(2))); // other callers unchanged
-    assert.ok(on.includes("readout gradient under Gfe") && !off.includes("readout gradient under Gfe"));
+    assert.ok(on.includes("under Gfe: readout gradient") && !off.includes("under Gfe: readout gradient"));
     // the lobes keep their heights: only the text differs
     const paths = (svg) => svg.match(/<path d="[^"]+"/g).join();
     assert.equal(paths(on), paths(off));
@@ -183,14 +183,14 @@ test("with opts.sliceSelect the value under Gss is the excitation's slice-select
     assert.match(on, new RegExp(`class="gss-select"[^>]*>${want.toFixed(1)} mT/m<`));
     assert.ok(!under(on).includes(peak.toFixed(1)));
     assert.ok(under(off).includes(peak.toFixed(1)) && !off.includes("gss-select")); // other callers unchanged
-    assert.ok(on.includes("slice-select gradient under Gss") && !off.includes("slice-select gradient under Gss"));
+    assert.ok(on.includes("under Gss: slice-select gradient; under Gpe: peak; under Gfe: peak)") && !off.includes("under Gss: slice-select gradient"));
     const paths = (svg) => svg.match(/<path d="[^"]+"/g).join();
     assert.equal(paths(on), paths(off));
   }
   const se = seqs[0];
   assert.equal(diagramSvg(se, { sliceSelect: true, scale: "shared" }), diagramSvg(se, { scale: "shared" }));
   const both = diagramSvg(se, { sliceSelect: true, readout: true });
-  assert.ok(both.includes("gss-select") && both.includes("gfe-readout") && both.includes("slice-select gradient under Gss, readout gradient under Gfe"));
+  assert.ok(both.includes("gss-select") && both.includes("gfe-readout") && both.includes("(under Gss: slice-select gradient; under Gpe: peak; under Gfe: readout gradient)") && !both.includes("peak shown under each label"));
 });
 
 test("the 'of ±peak' line sits under this TR's Gpe value, not above the label where it read as part of the Gss value", () => {

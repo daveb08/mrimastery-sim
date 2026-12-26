@@ -174,7 +174,7 @@ const KSPACE_NUMBERS = [
       const s = [...document.querySelectorAll("#diagram .gss-select")].map((e) => e.textContent), mm = +document.getElementById("k_sliceMm").value;
       const gss = (4 / ${rfMs} / (${GAMMA_HZ_PER_MT} / 1e6 * mm)).toFixed(1) + " mT/m";
       want(s.length === 1 && s[0] === gss, "under Gss: " + (s.join(", ") || "nothing") + "; expected " + gss + " for a " + mm + " mm slice");
-      want(document.getElementById("diagram").textContent.includes("slice-select gradient under Gss, readout gradient under Gfe"), "the caption does not say what the Gss and Gfe values are");
+      want(document.getElementById("diagram").textContent.includes("(under Gss: slice-select gradient; under Gpe: peak; under Gfe: readout gradient)"), "the caption does not say what the values under Gss, Gpe and Gfe are");
       return verdict(); })()`],
   ]),
 
