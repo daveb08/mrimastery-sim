@@ -46,7 +46,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 | B5 | FOV, bandwidth, slice thickness sliders | Read-out gradient, sample spacing, minimum TE and slice gradient follow | **No** on the page. Unit: indirectly, through the builders | |
 | B6 | Inversion menu, TI, TI1, TI2, inversion thickness | As A6, A7; thickness divides the inversion's slice gradient | **Partly** (unit: yes; page: thickness shown as 2 for a FLAIR stack, DIR note. Not checked: moving TI on the page) | |
 | B7 | Slices, gap, slice order, concatenations | Slice positions, order within a pass, passes | **Yes** (unit: sequence, scan; page: many) | |
-| B8 | Dixon: "Set echo times automatically", the two TE sliders | Unticked: sliders are enabled and start at the automatic times on the 0.01 ms grid; ticked: disabled and showing the automatic times | **Partly** (unit: hand times on the grid; Not checked: the tick box and the sliders on the page) | |
+| B8 | Dixon: "Set echo times automatically", the two TE sliders | Unticked: sliders are enabled and start at the automatic times on the 0.01 ms grid; ticked: disabled and showing the automatic times | **Yes** (unit: hand times on the grid; page: ticked, unticked, a slider moved, ticked again, with the panel and the address each time) | filled 2026-12-26 |
 | B9 | Dixon: "B0 non-uniformity" and peak off-resonance | Off: uniform field, no B0 map button. On: water lands in the fat image above the sinus; the B0 map button appears | **Yes** (page: peak 300 Hz and 0 Hz) | |
 | B10 | Slider read-outs | The number beside each slider follows the slider; Dixon times with 2 decimals | **No** | |
 
@@ -84,7 +84,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 | E1 | Image from the samples so far | The inverse FFT of the filled part of k-space | **Partly** (page: filled / black / darker. Not checked: that the finished image equals the phantom slice with this contrast). *Stage 2 rule 5.* | |
 | E2 | Image contrast follows the sequence and its settings | Same contrast model as the contrast simulator | **Partly** (unit: FLAIR middle slice equals the contrast page's. Not checked: SE, GRE, FSE, EPI against the contrast page) | |
 | E3 | "Keep brightness fixed" tick box | Unticked: re-fitted each frame. Ticked: the finished image's scale. Finished image identical either way | **Yes** (page: 2 checks) | |
-| E4 | Dixon image buttons: in-phase, opposed-phase, water, fat, B0 map | The chosen image is shown; each button carries a small picture | **Partly** (page: fat button; B0 button appears. Not checked: in-phase, opposed-phase, water and B0 map when pressed) | |
+| E4 | Dixon image buttons: in-phase, opposed-phase, water, fat, B0 map | The chosen image is shown; each button carries a small picture | **Yes** (page: each of the five buttons pressed: its own picture in the large panel, its mark, its heading; neither water nor fat brighter than both echoes) | filled 2026-12-26 |
 | E5 | Slice in air | Black image, no "NaN" anywhere | **Yes** (page) | |
 
 ## F. Playback controls
@@ -95,8 +95,8 @@ checked for all five sequences, for one and several slices, and for one and two 
 | F2 | ◀ TR and TR ▶ | Previous / next TR at time 0; disabled at the ends | **Partly** (page: TR ▶ is used. Not checked: ◀ TR, and the disabled state) | |
 | F3 | Fill all | Jumps to the end of the last TR: k-space full | **Yes** (page) | |
 | F4 | Reset / Reset pass, Restart scan | Back to TR 1; with several passes the names and behaviour change | **Yes** (page) | |
-| F5 | Speed menu: 0.5, 2, 10 ms per second; 1 and 10 TRs per second; real time | Playback runs at the chosen rate | **Partly** (page: 1 and 10 TRs per second are used. Not checked: any rate is actually the rate named; 0.5, 10 ms per second and real time never chosen) | |
-| F6 | Idle time skipped in playback, except in real time | The shaded breaks are jumped over | **No** | |
+| F5 | Speed menu: 0.5, 2, 10 ms per second; 1 and 10 TRs per second; real time | Playback runs at the chosen rate | **Yes** (page: all six speeds measured against the clock; the lower limits are loose because a busy computer drops frames) | filled 2026-12-26 |
+| F6 | Idle time skipped in playback, except in real time | The shaded breaks are jumped over | **Yes** (page: at three speeds the clock is never seen in idle time; in real time it is) | filled 2026-12-26 |
 | F7 | TR slider | Jumps to any TR; hidden with a one-TR scan; maximum is the number of TRs; read out to screen readers | **Yes** (page: 5 checks) | |
 | F8 | Time slider | Moves within the TR; never changes width while dragged | **Yes** (page) | |
 | F9 | Clock line: TR and line, t, k in Δk | Matches the current TR, time and position | **Yes** (page: t follows the slider; kx moves one Δk per sample, is zero one TE after the excitation and is reversed by the 180° pulse; ky is the line's) | filled 2026-12-26 |
@@ -159,7 +159,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 ## Count
 
-83 features. **Yes: 43. Partly: 29. No: 10.** (K4 is measured only.) Before the gaps below were filled on 2026-12-26: Yes 37, Partly 31, No 14.
+83 features. **Yes: 47. Partly: 26. No: 9.** (K4 is measured only.) Before the gaps below were filled on 2026-12-26: Yes 37, Partly 31, No 14.
 
 ## The gaps I would fill first, most serious first
 
@@ -170,14 +170,14 @@ These are the ones where a fault would be wrong physics or a wrong picture on th
 2. **G1, G2, G4**: the numbers in the information panel. **Filled 2026-12-26** (the owner's choice, with 3 and 4).
 3. **F10, F9**: the "what is happening now" line and the k read-out. **Filled 2026-12-26.**
 4. **A10**: the red message appears on the page when timing is impossible. **Filled 2026-12-26.**
-5. **F5, F6**: playback speed is the speed named, and idle time is skipped except in real time.
-6. **E4, B8**: the Dixon buttons not yet pressed, and the automatic-times tick box.
+5. **F5, F6**: playback speed is the speed named, and idle time is skipped except in real time. **Filled 2026-12-26.**
+6. **E4, B8**: the Dixon buttons not yet pressed, and the automatic-times tick box. **Filled 2026-12-26.**
 7. **B3, B5, B10, J1**: each slider moves its read-out, the scan and the address.
 8. **H9, H10, H11, F2, F12, C3, J3, K3**: smaller items.
 
 ## Gaps filled on 2026-12-26 (G1, G2, G3, G4, F9, F10, A10)
 
-20 page checks, in `KSPACE_NUMBERS` in `tools/smoke.mjs`, run at the end of the k-space page's steps. The expected numbers
+21 page checks, in `KSPACE_NUMBERS` in `tools/smoke.mjs`, run at the end of the k-space page's steps. The expected numbers
 are worked out in the check from the settings (bandwidth, matrix, FOV, TR, TE, TI, the 3 T T1 values), not read from
 the page's own code. Each check was shown to fail by breaking the page on purpose (four rounds: displayed numbers,
 labels, sequence timing, the message box), then the page was restored.
@@ -186,7 +186,8 @@ Parts of these checks that were not shown to fail on their own: the read-out dir
 sign of the Dixon read-out gradient, the refocusing pulse having the same RF offset as its slice's excitation, and the
 spacing of the refocusing pulses in the echo train.
 
-Faults and questions these checks turned up (reported to the owner, not fixed here):
+Faults and questions these checks turned up. Faults 1 to 3 were fixed on 2026-12-26 at the owner's request (commit
+"timing messages agree with the information panel"); the checks now require the message and the panel to agree:
 
 1. Spin echo and EPI: the red message rounds the minimum TE to one decimal ("the minimum TE is 7.0 ms") while the
    information panel shows two (7.05 ms). Typing the 7.0 from the message gives the same message again.
@@ -195,4 +196,13 @@ Faults and questions these checks turned up (reported to the owner, not fixed he
 3. Read-out gradient above the limit: the message ends "The sequence is drawn at the nearest possible value", but the
    sequence is drawn with the gradient asked for (150.31 mT/m against a 20 mT/m limit), not a nearer possible one.
 4. Question: with three slices the RF offsets are 3200, 5600 and 8000 Hz, so the stack is centred about 14 mm from the
-   magnet's centre, not on it. Intended (the phantom slice's position), or not?
+   magnet's centre, not on it. Answer: this is the page's own choice (`stackCenterMm`, 14 mm above the atlas origin, the
+   slice the one-slice view shows), not a property of the phantom images. Left as it is.
+
+## Gaps filled on 2026-12-26 (F5, F6, E4, B8)
+
+11 page checks, in `KSPACE_PLAY` and `KSPACE_DIXON` in `tools/smoke.mjs`. Each was shown to fail by breaking the page on
+purpose (three rounds). Not shown to fail on its own: the rule "water is never brighter than both echoes" (the same
+rule for fat was). The playback checks compare the page with the clock on the wall: a busy computer can only make
+playback look slower, so each takes the best of three tries and the lower limits are loose (for example 15 to 21 TRs
+for "10 TRs per second" over 2 s).

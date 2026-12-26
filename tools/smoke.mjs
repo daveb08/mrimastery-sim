@@ -249,8 +249,121 @@ const KSPACE_NUMBERS = [
     return verdict(); })()`],
 ];
 
+// ---- k-space explorer: playback speed and idle time (feature list rows F5, F6) ----
+// watch(ms): the clock read at every animation frame for that long, as [{ tr, t }]. speed(v): picks a speed.
+// These measure what the page does against the clock on the wall, so a busy computer can only make playback look
+// slower, never faster: the lower limits are loose, the upper limits are tight.
+const KP = `
+  const watch = (ms) => new Promise((done) => { const seen = [], t0 = performance.now();
+    const f = () => { const c = document.getElementById("clock").innerText;
+      seen.push({ tr: parseInt(c.slice(3)), t: parseFloat(c.slice(c.indexOf("t = ") + 4)) });
+      if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(seen); };
+    requestAnimationFrame(f); });
+  const speed = (v) => { const e = document.getElementById("speed"); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); };
+  const press = (id) => document.getElementById(id).click();
+`;
+// "N ms per second": started inside a 20 ms read-out (no break to skip), the clock must advance N ms for each second.
+const ksRate = (value, perSec, seconds) => [
+  ["url", "?seq=GRE&bw=50&te=30&tr=100"],
+  ["expect", `playback at "${perSec} ms per second" advances ${perSec} ms of the sequence each second`, `(async () => { ${KS} ${KP}
+    let rate = 0;
+    for (let attempt = 0; attempt < 3; attempt++) { // a busy computer drops frames: take the best of three
+      speed("${value}"); const from = at(220).t; press("play"); const t0 = performance.now(), seen = await watch(${seconds * 1000}); press("play");
+      rate = Math.max(rate, (seen[seen.length - 1].t - from) / ((performance.now() - t0) / 1000));
+      want(seen.every((p) => p.tr === 1), "left the first TR");
+      if (rate >= ${0.85 * perSec}) break;
+    }
+    want(rate >= ${0.85 * perSec} && rate <= ${1.08 * perSec}, rate.toFixed(2) + " ms per second");
+    want(document.getElementById("play").textContent.includes("Play"), "the second press did not pause");
+    return verdict(); })()`],
+];
+// "N TRs per second" and real time: which TR is reached after some seconds, and whether the clock was ever seen in
+// the idle part of a TR (spin echo, TE 100, TR 500: nothing happens from about 3 to 49 ms, 53 to 98.6 ms and after 103.5 ms).
+const ksTrRate = (value, name, seconds, lo, hi, idle) => [
+  ["url", "?seq=SE&te=100&tr=500"],
+  ["expect", `playback at "${name}": TR ${lo} to ${hi} is reached after ${seconds} s, and idle time is ${idle ? "played" : "skipped"}`, `(async () => { ${KS} ${KP}
+    let seen = [], last = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      press("reset"); speed("${value}"); press("play"); seen = await watch(${seconds * 1000}); press("play");
+      last = seen[seen.length - 1].tr; if (last >= ${lo}) break;
+    }
+    want(last >= ${lo} && last <= ${hi}, "reached TR " + last);
+    const inBreak = seen.filter((p) => (p.t > 8 && p.t < 44) || (p.t > 58 && p.t < 94)).length, after = seen.filter((p) => p.t > 110 && p.t < 499).length;
+    ${idle ? `want(inBreak > 0 && after > 0, "idle moments seen: " + inBreak + " in the breaks, " + after + " after the read-out, of " + seen.length + " frames");`
+      : `want(inBreak === 0 && after === 0, "the clock was seen in idle time: " + inBreak + " frames in the breaks, " + after + " after the read-out");
+    want(seen.some((p) => p.t > 0 && p.t < 3) && seen.some((p) => p.t > 49 && p.t < 53), "the excitation or the 180° pulse was not shown");`}
+    return verdict(); })()`],
+];
+const KSPACE_PLAY = [
+  ...ksRate("0.5", 0.5, 2), ...ksRate("2", 2, 1.5), ...ksRate("10", 10, 1),
+  ...ksTrRate("tr1", "1 TR per second", 4, 4, 5, false),
+  ...ksTrRate("tr10", "10 TRs per second", 2, 15, 21, false),
+  ...ksTrRate("2", "2 ms per second", 3, 1, 1, false),
+  ...ksTrRate("real", "Real time", 2, 4, 5, true),
+];
+
+// ---- k-space explorer: Dixon image buttons and automatic echo times (feature list rows E4, B8) ----
+const KD = `
+  const px = (cv) => cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+  const small = (kind) => document.querySelector("#dix_" + kind + " canvas");
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const meanAbs = (f) => { let s = 0, n = 0; const ip = px(small("ip")), op = px(small("op")), w = px(small("water")), fa = px(small("fat"));
+    for (let i = 0; i < ip.length; i += 4) { s += f(ip[i], op[i], w[i], fa[i]); n++; } return s / n; };
+  const tick = (id, on) => { const e = document.getElementById(id); e.checked = on; e.dispatchEvent(new Event("change", { bubbles: true })); };
+  const slide = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+  const query = () => new URLSearchParams(location.search);
+`;
+const KSPACE_DIXON = [
+  ["url", "?seq=DIXON"], ["click", "fillAll"], ["wait", 800],
+  ["expect", "Dixon: each image button shows its own image, marks itself and names it in the heading", `(() => { ${KS} ${KD}
+    const names = { ip: "In-phase", op: "Opposed-phase", water: "Water", fat: "Fat" }, main = document.getElementById("rCanvas");
+    for (const kind of Object.keys(names)) {
+      document.getElementById("dix_" + kind).click();
+      const pressed = Object.keys(names).filter((k) => document.getElementById("dix_" + k).getAttribute("aria-pressed") === "true").join();
+      want(pressed === kind, kind + ": buttons marked " + pressed);
+      want(document.getElementById("rTitle").textContent === names[kind] + " image (samples so far)", kind + ": heading " + document.getElementById("rTitle").textContent);
+      want(main.width > 1 && same(px(main), px(small(kind))), kind + ": the large image is not the button's picture");
+      for (const other of Object.keys(names)) if (other !== kind) want(!same(px(main), px(small(other))), kind + ": the large image equals the " + other + " picture");
+    }
+    return verdict(); })()`],
+  ["expect", "Dixon: the four images fit together (on the shared grey scale, neither water nor fat is brighter than the brighter of the two echoes)", `(() => { ${KS} ${KD}
+    // water = |in-phase + opposed-phase| / 2 and fat = |in-phase − opposed-phase| / 2, so each is at most the larger echo
+    const sum = meanAbs((ip, op, w) => (w > Math.max(ip, op) + 1 ? 1 : 0)), diff = meanAbs((ip, op, w, f) => (f > Math.max(ip, op) + 1 ? 1 : 0));
+    const bright = meanAbs((ip) => ip), fat = meanAbs((ip, op, w, f) => f), water = meanAbs((ip, op, w) => w);
+    want(bright > 5 && fat > 0.5 && water > fat, "mean grey: in-phase " + bright.toFixed(1) + ", water " + water.toFixed(1) + ", fat " + fat.toFixed(1));
+    want(sum < 0.002, "water is brighter than both echoes in " + (100 * sum).toFixed(2) + " % of the pixels");
+    want(diff < 0.002, "fat is brighter than both echoes in " + (100 * diff).toFixed(2) + " % of the pixels");
+    return verdict(); })()`],
+  ["url", "?seq=DIXON&b0=300"], ["click", "fillAll"], ["wait", 800],
+  ["expect", "Dixon with B0 non-uniformity: the B0 map button shows the map, with its own heading", `(() => { ${KS} ${KD}
+    document.getElementById("dix_b0").click();
+    const main = document.getElementById("rCanvas"), d = px(main); let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); }
+    want(document.getElementById("dixonBar").dataset.view === "b0" && document.getElementById("dix_b0").getAttribute("aria-pressed") === "true", "view " + document.getElementById("dixonBar").dataset.view);
+    want(document.getElementById("rTitle").textContent === "B0 map assumed (not measured)", "heading " + document.getElementById("rTitle").textContent);
+    want(same(d, px(small("b0"))) && !same(d, px(small("water"))), "the large image is not the B0 button's picture");
+    want(hi - lo > 60, "the map is flat: grey " + lo + " to " + hi);
+    return verdict(); })()`],
+  ["url", "?seq=DIXON"],
+  ["expect", "Dixon echo times: automatic by default (sliders disabled, showing the times played); by hand they start there, can be moved, and go into the address; ticking again restores them", `(() => { ${KS} ${KD}
+    const op = () => document.getElementById("k_TEop"), ip = () => document.getElementById("k_TEip"), shown = (k) => document.getElementById("k_" + k + "V").textContent;
+    const auto = { ip: info()["TE in-phase"], op: info()["TE opposed-phase"] };
+    want(document.getElementById("k_dixAuto").checked && op().disabled && ip().disabled, "automatic: tick " + document.getElementById("k_dixAuto").checked + ", sliders disabled " + op().disabled + " " + ip().disabled);
+    want(shown("TEip") + " ms" === auto.ip && shown("TEop") + " ms" === auto.op, "automatic: sliders read " + shown("TEip") + " and " + shown("TEop") + ", panel " + auto.ip + " and " + auto.op);
+    want(!query().has("auto") && !query().has("teip"), "automatic: address " + location.search);
+    tick("k_dixAuto", false);
+    want(!op().disabled && !ip().disabled, "by hand: sliders still disabled");
+    want(info()["TE in-phase"] === auto.ip && info()["TE opposed-phase"] === auto.op && shown("TEip") + " ms" === auto.ip, "by hand, before moving: panel " + info()["TE in-phase"] + " and " + info()["TE opposed-phase"]);
+    want(query().get("auto") === "0" && query().get("teip") === String(parseFloat(auto.ip)) && query().get("teop") === String(parseFloat(auto.op)), "by hand: address " + location.search);
+    slide("k_TEip", 6.71);
+    want(info()["TE in-phase"] === "6.71 ms" && shown("TEip") === "6.71" && query().get("teip") === "6.71", "in-phase moved to 6.71: panel " + info()["TE in-phase"] + ", slider " + shown("TEip") + ", address " + location.search);
+    want(info()["TE opposed-phase"] === auto.op && alerts().length === 0, "in-phase moved to 6.71: opposed-phase " + info()["TE opposed-phase"] + ", messages " + alerts().join("; "));
+    tick("k_dixAuto", true);
+    want(op().disabled && ip().disabled && info()["TE in-phase"] === auto.ip && shown("TEip") + " ms" === auto.ip && !query().has("auto") && !query().has("teip"),
+      "automatic again: panel " + info()["TE in-phase"] + ", slider " + shown("TEip") + ", address " + location.search);
+    return verdict(); })()`],
+];
+
 const PAGES = [
-  { name: "kn", path: "kspace/", steps: KSPACE_NUMBERS.slice(16, 32) },
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "every card links to a page that loads", `(async () => {
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin));
@@ -986,7 +1099,7 @@ const PAGES = [
     ["speed", "32 slices, matrix 128: a slider change redraws", `(() => {
       const e = document.getElementById("k_TE"), t0 = performance.now(); e.value = "6"; e.dispatchEvent(new Event("input", { bubbles: true }));
       const ms = performance.now() - t0; return { ok: ms < 500, detail: ms.toFixed(0) + " ms, limit 500 ms" }; })()`],
-    ...KSPACE_NUMBERS,
+    ...KSPACE_NUMBERS, ...KSPACE_PLAY, ...KSPACE_DIXON,
   ] },
   { name: "bloch", path: "bloch/", steps: [
     ["cycle", "program"], ["set", "flip", 180], ["click", "play"], ["wait", 1500], ["click", "play"],
