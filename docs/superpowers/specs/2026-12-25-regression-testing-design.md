@@ -1,6 +1,6 @@
 # Regression testing for every simulator: design
 
-Status: approved by the owner 2026-12-25. Stage 0 built 2026-12-25 (local branch, not published). Stage 1: the k-space feature list is written (`docs/testing/kspace-features.md`) and the gaps the owner chose first (information panel, clock and "what is happening now" line, red timing messages, then playback speed and the Dixon controls) were filled 2026-12-26; gaps 7 and 8 of the list are open, and gap 1 is left to stage 2. Stages 2 to 4 not started.
+Status: approved by the owner 2026-12-25. Stage 0 built 2026-12-25 (local branch, not published). Stage 1: the k-space feature list is written (`docs/testing/kspace-features.md`) and the gaps the owner chose first (information panel, clock and "what is happening now" line, red timing messages, then playback speed and the Dixon controls) were filled 2026-12-26; gaps 7 and 8 (sliders, the page address and the smaller items) were filled 2026-12-27; gap 1 is left to stage 2. Stages 2 to 4 not started.
 
 ## Why
 

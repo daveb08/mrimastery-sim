@@ -376,6 +376,303 @@ const KSPACE_DIXON = [
     return verdict(); })()`],
 ];
 
+// ---- k-space explorer: sliders, their read-outs and the page address (feature list rows B3, B5, B10, J1) ----
+const KC = `
+  const el = (id) => document.getElementById(id);
+  const slide = (id, v) => { const e = el(id); if (!e) throw new Error("no control #" + id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+  const pick = (id, v) => { const e = el(id); if (!e) throw new Error("no control #" + id); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); };
+  const tickBox = (id, on) => { const e = el(id); if (!e) throw new Error("no control #" + id); e.checked = on; e.dispatchEvent(new Event("change", { bubbles: true })); };
+  const query = () => new URLSearchParams(location.search);
+  const diagram = () => el("diagram").innerHTML;
+  const pixels = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  const differ = (a, b) => { if (a.length !== b.length) return 255; let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]); return s / (a.length / 4); };
+  const meanGrey = (c) => { const d = pixels(c); let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const clockTr = () => parseInt(el("clock").innerText.slice(3));
+  const clockT = () => { const c = el("clock").innerText; return parseFloat(c.slice(c.indexOf("t = ") + 4)); };
+`;
+// One slider moved: its read-out, the address, the panel and the diagram follow, and the finished image is a different one.
+const ksSlider = (query, key, param, value, name, extra, image = true) => [
+  ["url", query], ["click", "fillAll"], ["wait", 1200],
+  ["expect", `the ${name} slider (${query}, moved to ${value}): its read-out, the page address, the panel, the diagram${image ? " and the image" : ""} follow`, `(async () => { ${KS} ${KC}
+    const before = { svg: diagram(), img: pixels(el("rCanvas")) };
+    slide("k_${key}", ${value});
+    want(el("k_${key}V").textContent === "${value}", "the number beside the slider: " + el("k_${key}V").textContent);
+    want(query().get("${param}") === "${value}", "page address: ${param}=" + query().get("${param}"));
+    want(diagram() !== before.svg, "the diagram did not change");
+    const i = info(); ${extra}
+    el("fillAll").click(); await sleep(1500);
+    const d = differ(pixels(el("rCanvas")), before.img);
+    ${image ? `want(d > 3, "the finished image changed by only " + d.toFixed(2) + " grey levels on average");` : ""}
+    return verdict(); })()`],
+];
+const KSPACE_SLIDERS = [
+  ...ksSlider("?seq=SE&te=20&tr=500", "TE", "te", 100, "TE", `want(i["TE"] === "100.00 ms", "panel TE " + i["TE"]);`),
+  ...ksSlider("?seq=SE&te=20&tr=500", "TR", "tr", 2000, "TR", `want(i["TR"] === "2000 ms", "panel TR " + i["TR"]); want(i["Scan time"] === "4:16", "scan time " + i["Scan time"] + ", expected 4:16 (128 TRs of 2 s)");`),
+  ...ksSlider("?seq=GRE&te=5&tr=100&flip=20", "flip", "flip", 70, "flip angle", `want(el("diagram").textContent.includes("70°") && !el("diagram").textContent.includes("20°"), "the diagram's pulse is not labelled 70°");`),
+  ...ksSlider("?seq=FSE&te=80&tr=3000&etl=8", "ETL", "etl", 4, "echo train length", `want(i["TRs to fill k-space"] === "32", "TRs to fill k-space " + i["TRs to fill k-space"] + ", expected 32 (128 lines, 4 per TR)");
+    want(el("diagram").querySelectorAll("title").length < new DOMParser().parseFromString(before.svg, "text/html").querySelectorAll("title").length, "the diagram has no fewer gradient lobes with 4 echoes than with 8");`, false),
+
+  // FOV, bandwidth and slice thickness: every number worked out here from the sliders' values
+  ["url", "?seq=SE&te=30&tr=500&bw=260"],
+  ["expect", "the FOV, bandwidth and slice sliders: read-out gradient, sample spacing, read-out duration, minimum TE and the slice-select gradient follow, in the panel and under Gfe and Gss", `(() => { ${KS} ${KC}
+    const G = ${GAMMA_HZ_PER_MT};
+    const check = (tag) => { const fov = +el("k_fov").value, bw = +el("k_bw").value, mm = +el("k_sliceMm").value, n = +el("k_matrix").value, i = info();
+      want(near(num("Readout gradient"), bw * n / (G * fov / 1000), 0.006), tag + ": read-out gradient " + i["Readout gradient"] + ", expected " + (bw * n / (G * fov / 1000)).toFixed(2));
+      want(near(num("Sample spacing"), 1e6 / (bw * n), 0.06), tag + ": sample spacing " + i["Sample spacing"] + ", expected " + (1e6 / (bw * n)).toFixed(1));
+      want(near(num("Readout duration"), 1000 / bw, 0.006), tag + ": read-out duration " + i["Readout duration"] + ", expected " + (1000 / bw).toFixed(2));
+      const gfe = el("diagram").querySelector(".gfe-readout")?.textContent, gss = el("diagram").querySelector(".gss-select")?.textContent;
+      want(gfe === i["Readout gradient"], tag + ": under Gfe " + gfe + ", panel " + i["Readout gradient"]);
+      want(gss === (4 / 2 / (G / 1e6 * mm)).toFixed(1) + " mT/m", tag + ": under Gss " + gss + ", expected " + (4 / 2 / (G / 1e6 * mm)).toFixed(1) + " mT/m");
+      return { g: num("Readout gradient"), minTE: num("Minimum TE"), gss: parseFloat(gss) }; };
+    const a = check("at the start");
+    slide("k_fov", 300); want(query().get("fov") === "300", "page address: fov=" + query().get("fov"));
+    const b = check("FOV 300 mm"); want(b.g < a.g, "a wider FOV did not lower the read-out gradient");
+    slide("k_bw", 100); want(query().get("bw") === "100", "page address: bw=" + query().get("bw"));
+    const c = check("100 Hz/pixel"); want(c.g < b.g && c.minTE > b.minTE + 5, "a lower bandwidth: gradient " + b.g + " to " + c.g + ", minimum TE " + b.minTE + " to " + c.minTE + " (a 10 ms read-out needs a much longer minimum TE)");
+    slide("k_sliceMm", 2.5); want(query().get("slice") === "2.5", "page address: slice=" + query().get("slice"));
+    const d = check("slice 2.5 mm"); want(d.gss > 1.9 * c.gss && d.g === c.g, "half the thickness: slice-select gradient " + c.gss + " to " + d.gss + ", read-out gradient " + c.g + " to " + d.g);
+    return verdict(); })()`],
+];
+
+// Every slider the page shows for a sequence is moved in turn: the number beside it and the page address follow.
+const KS_PARAM = { TE: "te", TR: "tr", flip: "flip", ETL: "etl", TI: "ti", TI1: "ti1", TI2: "ti2", invThick: "invt", fov: "fov", bw: "bw", sliceMm: "slice",
+  slices: "slices", gapPct: "gap", TEop: "teop", TEip: "teip", b0Hz: "b0" };
+const ksSweep = (query, keys) => [
+  ["url", query],
+  ["expect", `every slider shown (${query}): the number beside it and the page address follow it (${keys.join(", ")})`, `(() => { ${KS} ${KC}
+    const PARAM = ${JSON.stringify(KS_PARAM)}, moved = [];
+    for (const id of [...document.querySelectorAll("#controls input[type=range]")].map((e) => e.id)) {
+      const e = el(id), key = id.slice(2);
+      if (e.disabled || !e.checkVisibility()) continue;
+      const lo = +e.min, hi = +e.max, st = +e.step, cur = +e.value;
+      let v = lo + Math.round((hi - lo) * 0.6 / st) * st;
+      if (Math.abs(v - cur) < st / 2) v = lo + Math.round((hi - lo) * 0.3 / st) * st;
+      if (key === "slices") v = cur === 3 ? 2 : 3; // a few slices, so the rest of the sweep stays quick
+      slide(id, v); moved.push(key);
+      const shown = el(id + "V").textContent, now = +el(id).value, two = key === "TEop" || key === "TEip";
+      want(Math.abs(now - v) < st / 2 && now !== cur, key + " slider did not move to " + v + " (at " + now + ")");
+      want(+shown === now && (!two || shown === now.toFixed(2)), "beside the " + key + " slider: " + shown + ", slider at " + now);
+      want(query().has(PARAM[key]) && +query().get(PARAM[key]) === now, "page address: " + PARAM[key] + "=" + query().get(PARAM[key]) + ", " + key + " slider at " + now);
+    }
+    want(moved.join(", ") === ${JSON.stringify(keys.join(", "))}, "sliders moved: " + moved.join(", "));
+    return verdict(); })()`],
+];
+const KSPACE_ADDRESS = [
+  ...ksSweep("?seq=SE&inv=IR&slices=3", ["TE", "TR", "TI", "invThick", "fov", "bw", "sliceMm", "slices", "gapPct"]),
+  ...ksSweep("?seq=FSE&inv=DIR", ["TE", "TR", "ETL", "TI1", "TI2", "fov", "bw", "sliceMm", "slices", "gapPct"]),
+  ...ksSweep("?seq=GRE", ["TE", "TR", "flip", "fov", "bw", "sliceMm", "slices", "gapPct"]),
+  ...ksSweep("?seq=EPI", ["TE", "TR", "fov", "bw", "sliceMm", "slices", "gapPct"]),
+  ...ksSweep("?seq=DIXON&auto=0&b0=150", ["TR", "flip", "TEop", "TEip", "b0Hz", "fov", "bw", "sliceMm", "slices", "gapPct"]),
+
+  // menus, tick boxes and the selected slice, then the address that results is opened again
+  ["url", "?seq=SE&slices=6"],
+  ["expect", "menus, the pass setting and a click on a slice are each written to the page address", `(async () => { ${KS} ${KC}
+    const q = (k) => query().get(k), say = (k, v) => want(q(k) === v, "page address: " + k + "=" + q(k) + ", expected " + v);
+    pick("k_matrix", 64); say("matrix", "64");
+    pick("k_gMax", 80); say("gmax", "80");
+    pick("k_slew", 200); say("slew", "200");
+    pick("k_sliceOrder", "interleaved"); say("order", "interleaved");
+    pick("k_conc", 2); say("conc", "2");
+    want(!el("passEndWrap").hidden, "with two passes the 'At the end of a pass' menu is not shown");
+    pick("passEnd", "all"); say("passes", "all");
+    pick("k_inversion", "IR"); say("inv", "IR");
+    document.querySelector('#strip figure[data-j="4"]').click(); say("sel", "4");
+    want(document.querySelector("#strip figure.sel")?.dataset.j === "4", "slice 5 is not marked as selected in the strip");
+    if (!el("phantomSrc").hidden) { pick("phantomSrc", "generated"); await sleep(600); say("phantom", "generated"); }
+    await sleep(1200);
+    const controls = Object.fromEntries([...document.querySelectorAll("#controls input, #controls select, #passEnd, #phantomSrc")].map((e) => [e.id, e.type === "checkbox" ? e.checked : e.value]));
+    sessionStorage.setItem("kx.check", JSON.stringify({ search: location.search, info: info(), controls }));
+    return verdict(); })()`],
+  ["open", "location.href"], ["wait", 1200],
+  ["expect", "that address, opened again, gives the same settings and the same information panel", `(() => { ${KS} ${KC}
+    const was = JSON.parse(sessionStorage.getItem("kx.check") ?? "null"); sessionStorage.removeItem("kx.check");
+    if (!was) return "nothing was saved by the step before";
+    want(location.search === was.search && was.search.length > 60, "address now " + location.search + ", was " + was.search);
+    const controls = Object.fromEntries([...document.querySelectorAll("#controls input, #controls select, #passEnd, #phantomSrc")].map((e) => [e.id, e.type === "checkbox" ? e.checked : e.value]));
+    for (const id of new Set([...Object.keys(was.controls), ...Object.keys(controls)])) want(String(controls[id]) === String(was.controls[id]), id + " is " + controls[id] + ", was " + was.controls[id]);
+    const i = info();
+    for (const k of new Set([...Object.keys(was.info), ...Object.keys(i)])) want(i[k] === was.info[k], "panel " + k + ": " + i[k] + ", was " + was.info[k]);
+    want(Object.keys(i).length >= 8, "the panel has only " + Object.keys(i).length + " lines");
+    want(document.querySelector("#strip figure.sel")?.dataset.j === "4", "slice 5 is not the selected one");
+    return verdict(); })()`],
+  ["url", "?seq=DIXON"],
+  ["expect", "Dixon tick boxes and the sequence menu are written to the page address", `(() => { ${KS} ${KC}
+    const q = (k) => query().get(k);
+    want(!query().has("b0") && !query().has("auto"), "address before any change: " + location.search);
+    tickBox("k_b0On", true); want(q("b0") === "150", "B0 non-uniformity ticked: b0=" + q("b0"));
+    tickBox("k_dixAuto", false); want(q("auto") === "0" && query().has("teop") && query().has("teip"), "automatic times unticked: " + location.search);
+    pick("k_seq", "EPI"); want(q("seq") === "EPI" && !query().has("teop") && !query().has("b0") && !query().has("flip") && q("matrix") === "64", "after choosing EPI: " + location.search);
+    return verdict(); })()`],
+  ["url", "?seq=XYZ&te=9999&tr=1&matrix=100&fov=5&bw=1e9&slice=abc&slices=0&gmax=55&slew=1&order=up&inv=TRIPLE&sel=77&conc=-3"],
+  ["expect", "an address with values that are out of range or not allowed: the page opens with each one ignored or brought into range", `(() => { ${KS} ${KC}
+    const v = (id) => el(id)?.value;
+    want(v("k_seq") === "SE", "sequence " + v("k_seq"));
+    want(v("k_TE") === "200" && v("k_TR") === "10", "TE " + v("k_TE") + " (limit 200), TR " + v("k_TR") + " (limit 10)");
+    want(v("k_matrix") === "128", "matrix " + v("k_matrix") + " (nearest to 100 is 128)");
+    want(v("k_fov") === "120" && v("k_bw") === "3000", "FOV " + v("k_fov") + " (limit 120), bandwidth " + v("k_bw") + " (limit 3000)");
+    want(v("k_sliceMm") === "5" && v("k_slices") === "1", "slice " + v("k_sliceMm") + " (default 5), slices " + v("k_slices") + " (limit 1)");
+    want(v("k_gMax") === "40" && v("k_slew") === "150" && v("k_inversion") === "none", "max gradient " + v("k_gMax") + ", slew " + v("k_slew") + ", inversion " + v("k_inversion"));
+    want(info()["TE"] === "200.00 ms", "panel TE " + info()["TE"] + " (the limit is 200 ms)");
+    want(near(num("Readout gradient"), 3000 * 128 / (${GAMMA_HZ_PER_MT} * 0.12), 0.006), "read-out gradient " + info()["Readout gradient"] + ", expected that of 3000 Hz/pixel, matrix 128, FOV 120 mm");
+    want(Object.keys(info()).length >= 6 && el("diagram").querySelector("svg"), "the panel or the diagram did not draw");
+    return verdict(); })()`],
+];
+
+const KFIT = `
+  const fit = () => { const svg = el("diagram").querySelector("svg"), W = svg.viewBox.baseVal.width, cw = el("diagram").clientWidth;
+    const ticks = [...svg.querySelectorAll('text[text-anchor="middle"]')].filter((t) => String(parseInt(t.textContent)) === t.textContent && +t.textContent > 0 && +t.textContent < 100);
+    const tick = ticks[ticks.length - 1]; at(+tick.textContent * 10); // TR 100 ms: the time slider's 0 to 1000 is 0 to 100 ms
+    const line = el("cursor").querySelector("line");
+    want(W === Math.max(700, cw), "the diagram is drawn " + W + " wide in a box " + cw + " wide");
+    want(Math.abs(svg.getBoundingClientRect().width - cw) < 1.5, "the diagram is shown " + svg.getBoundingClientRect().width.toFixed(0) + " px wide in a box " + cw + " px wide");
+    want(el("cursor").viewBox.baseVal.width === W, "the cursor layer is " + el("cursor").viewBox.baseVal.width + " wide, the diagram " + W);
+    want(line && near(+line.getAttribute("x1"), +tick.getAttribute("x"), 0.3), "cursor at x = " + line?.getAttribute("x1") + ", the label '" + tick.textContent + " ms' at x = " + tick.getAttribute("x"));
+    return { W }; };
+`;
+// ---- k-space explorer: smaller items (feature list rows F2, C3, F12, H9, H10, H11, J3, K3) ----
+const KSPACE_SMALL = [
+  // F2: the TR buttons
+  ["url", "?seq=SE&matrix=32"],
+  ["expect", "◀ TR and TR ▶: each moves one TR and returns to time 0; ◀ TR is disabled at the first TR and TR ▶ at the last", `(() => { ${KS} ${KC}
+    const prev = el("prevTr"), next = el("nextTr"), state = () => "TR " + clockTr() + ", t = " + clockT() + ", ◀ " + (prev.disabled ? "off" : "on") + ", ▶ " + (next.disabled ? "off" : "on");
+    want(clockTr() === 1 && prev.disabled && !next.disabled, "on opening: " + state());
+    at(400); want(clockT() > 100, "the time slider did not move the clock");
+    next.click(); want(clockTr() === 2 && clockT() === 0 && +el("time").value === 0 && +el("trJump").value === 2 && !prev.disabled, "after TR ▶: " + state() + ", sliders " + el("trJump").value + " and " + el("time").value);
+    next.click(); at(700); prev.click(); want(clockTr() === 2 && clockT() === 0 && +el("time").value === 0, "after TR ▶ then ◀ TR: " + state());
+    prev.click(); want(clockTr() === 1 && prev.disabled, "back at the first TR: " + state());
+    prev.click(); want(clockTr() === 1, "◀ TR at the first TR: " + state());
+    jump(32); want(clockTr() === 32 && next.disabled && !prev.disabled, "at the last TR: " + state());
+    next.click(); want(clockTr() === 32, "TR ▶ at the last TR: " + state());
+    prev.click(); want(clockTr() === 31 && !next.disabled && +el("trJump").value === 31, "◀ TR from the last TR: " + state());
+    return verdict(); })()`],
+  ["url", "?seq=EPI"],
+  ["expect", "single-shot EPI has one TR: both TR buttons are disabled", `document.getElementById("prevTr").disabled && document.getElementById("nextTr").disabled
+    || "◀ TR " + (document.getElementById("prevTr").disabled ? "off" : "on") + ", TR ▶ " + (document.getElementById("nextTr").disabled ? "off" : "on")`],
+
+  // C3: the two diagram views
+  ["url", "?seq=SE&te=20&tr=500"],
+  ["expect", "'Zoom to the centre echo': the diagram shows a short window centred on the echo of the centre line, the pulses outside it are not drawn, and the cursor shows only inside it; 'Whole TR' restores it", `(() => { ${KS} ${KC}
+    const view = (v) => { const r = document.querySelector('input[name=view][value="' + v + '"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); };
+    const labelled = (p) => [...el("diagram").querySelectorAll("text")].some((t) => t.textContent.trim() === p), cursorLine = () => el("cursor").querySelector("line") !== null, note = () => el("viewNote").textContent;
+    jump(65); const echo = runs(timeline(), adcKey)[0]; at(0);
+    want(note() === "" && labelled("90°") && labelled("180°") && cursorLine(), "whole TR: note '" + note() + "', 90° " + labelled("90°") + ", 180° " + labelled("180°") + ", cursor " + cursorLine());
+    view("echo");
+    const n = note(), w = n.slice(8, n.indexOf(" ms")).split("–").map(Number);
+    want(n.startsWith("Showing ") && n.endsWith("around the echo of line 64."), "note: " + n);
+    want(w[0] < echo.t0 && w[1] > echo.t1 && near((w[0] + w[1]) / 2, echo.mid, 0.3), "window " + w.join(" to ") + " ms; the read-out runs " + echo.t0 + " to " + echo.t1 + " ms");
+    want(w[1] - w[0] < 30 && w[1] - w[0] > 2 * (echo.t1 - echo.t0), "window " + (w[1] - w[0]).toFixed(1) + " ms long (TR 500 ms, read-out " + (echo.t1 - echo.t0).toFixed(1) + " ms)");
+    want(!labelled("90°") && !labelled("180°"), "a pulse outside the window is still labelled");
+    want(!cursorLine(), "the cursor is drawn at t = 0, outside the window");
+    at(Math.round(echo.mid / 500 * 1000)); want(cursorLine(), "the cursor is not drawn at the echo");
+    const ticks = [...el("diagram").querySelectorAll('text[text-anchor="middle"]')].map((t) => t.textContent).filter((c) => String(parseFloat(c)) === c).map(Number);
+    want(ticks.length >= 3 && ticks.every((v) => v >= w[0] - 0.01 && v <= w[1] + 0.01), "time-axis labels " + ticks.join(", ") + " for the window " + w.join(" to "));
+    view("tr"); at(0);
+    want(note() === "" && labelled("90°") && labelled("180°") && cursorLine(), "back to whole TR: note '" + note() + "', 90° " + labelled("90°") + ", cursor " + cursorLine());
+    return verdict(); })()`],
+
+  // F12: the hint shown while playing with the diagram out of view
+  ["url", "?seq=SE&slices=3"],
+  ["expect", "the hint 'The pulse sequence is playing above' shows only while playing with the diagram out of view; 'Show it' scrolls the diagram back into view; 'Got it' hides it", `(async () => { ${KS} ${KC}
+    const hint = el("seqHint"), up = () => !hint.hidden && hint.checkVisibility(), down = async () => { window.scrollTo(0, document.documentElement.scrollHeight); await sleep(400); };
+    if (localStorage.getItem("kx.seqHintOff")) return "the browser already remembers 'Got it' before the check started";
+    want(!up(), "shown on opening");
+    await down(); want(el("diagramPanel").getBoundingClientRect().bottom < 0, "the diagram is still in view at the bottom of the page"); want(!up(), "shown while nothing is playing");
+    el("play").click(); await sleep(500);
+    want(up() && hint.innerText.includes("The pulse sequence is playing above"), "not shown while playing with the diagram out of view");
+    el("seqHintShow").click(); await sleep(1800);
+    const r = el("diagramPanel").getBoundingClientRect();
+    want(r.top > -10 && r.top < innerHeight / 2, "'Show it' left the diagram's top at " + r.top.toFixed(0) + " px");
+    want(!up(), "still shown with the diagram in view"); want(el("play").innerText.includes("Pause"), "'Show it' stopped the playback");
+    await down(); want(up(), "not shown again after scrolling down");
+    el("seqHintOk").click(); want(!up(), "still shown after 'Got it'");
+    want(localStorage.getItem("kx.seqHintOff") === "1", "'Got it' is not remembered");
+    return verdict(); })()`],
+  ["url", "?seq=SE&slices=3"],
+  ["expect", "after 'Got it' the hint stays hidden on the next visit", `(async () => { ${KS} ${KC}
+    const remembered = localStorage.getItem("kx.seqHintOff") === "1";
+    window.scrollTo(0, document.documentElement.scrollHeight); await sleep(400); el("play").click(); await sleep(500);
+    const shown = !el("seqHint").hidden; el("play").click();
+    localStorage.removeItem("kx.seqHintOff"); // leave the browser as it was found
+    return (remembered && !shown) || "remembered: " + remembered + ", hint shown: " + shown; })()`],
+
+  // H9, H10: the slice-profile plot
+  ["url", "?seq=GRE&slices=5&tr=300&flip=90&gap=0&order=sequential&matrix=64"],
+  ["expect", "tissue menu on the profile plot: at the selected slice's centre the blue Mz curve is 1 − exp(−TR/T1) for each tissue (90° pulses, TR 300 ms; T1 832, 1331, 4000 and 365 ms)", `(() => { ${KS} ${KC}
+    const p = el("profilePlot"), T1 = { WM: 832, GM: 1331, CSF: 4000, Fat: 365 }, got = {};
+    const band = p.layout.shapes.find((s) => s.fillcolor === "rgba(255,215,0,0.12)"), z0 = (band.x0 + band.x1) / 2;
+    for (const t of Object.keys(T1)) {
+      pick("profileTissue", t);
+      const mz = p.data[p.data.length - 1], k = mz.x.reduce((best, x, i) => (Math.abs(x - z0) < Math.abs(mz.x[best] - z0) ? i : best), 0);
+      got[t] = mz.y[k];
+      want(mz.name === "Mz just before slice 3's excitation", t + ": the last curve is '" + mz.name + "'");
+      want(near(mz.y[k], 1 - Math.exp(-300 / T1[t]), 0.03), t + ": Mz " + mz.y[k].toFixed(3) + " at the slice centre, expected " + (1 - Math.exp(-300 / T1[t])).toFixed(3));
+    }
+    want(got.Fat > got.WM && got.WM > got.GM && got.GM > got.CSF, "order of Mz: " + JSON.stringify(got));
+    pick("profileTissue", "WM");
+    return verdict(); })()`],
+  ["expect", "a click on a slice's gold curve in the profile plot selects that slice (strip, page address and the Mz curve's name follow)", `(async () => { ${KS} ${KC}
+    const p = el("profilePlot"); p.scrollIntoView({ block: "center" }); await sleep(300);
+    const clickCurve = async (j) => { const tr = p.data[j], k = tr.y.reduce((best, y, i) => (y > tr.y[best] ? i : best), 0), fl = p._fullLayout, box = p.getBoundingClientRect();
+      const x = box.left + fl.xaxis._offset + fl.xaxis.l2p(tr.x[k]), y = box.top + fl.yaxis._offset + fl.yaxis.l2p(tr.y[k]), layer = p.querySelector(".nsewdrag");
+      for (const type of ["mousemove", "mousedown", "mouseup", "click"]) { const target = type === "mouseup" ? document : layer;
+        target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === "mousedown" ? 1 : 0 })); await sleep(120); }
+      await sleep(500); };
+    const sel = () => document.querySelector("#strip figure.sel")?.dataset.j;
+    want(sel() === "2", "on opening the selected slice is " + sel());
+    await clickCurve(0);
+    want(sel() === "0" && query().get("sel") === "0", "after a click on slice 1's curve: selected " + sel() + ", address sel=" + query().get("sel"));
+    want(p.data[p.data.length - 1].name === "Mz just before slice 1's excitation" && p.data[0].name === "Slice 1 (selected)", "curves: '" + p.data[0].name + "', '" + p.data[p.data.length - 1].name + "'");
+    await clickCurve(4);
+    want(sel() === "4" && query().get("sel") === "4", "after a click on slice 5's curve: selected " + sel() + ", address sel=" + query().get("sel"));
+    await clickCurve(p.data.length - 1);
+    want(sel() === "4", "a click on the blue Mz curve changed the selected slice to " + sel());
+    return verdict(); })()`],
+
+  // H11: one window and level for every thumbnail
+  ["url", "?seq=GRE&slices=5&tr=300&flip=90&gap=0&order=sequential&matrix=64"], ["click", "fillAll"], ["wait", 2500],
+  ["expect", "thumbnails share one window and level: the middle slice, which loses signal to its neighbours with no gap, is dimmer than the same slice with a 100 % gap", `(async () => { ${KS} ${KC}
+    const mid = () => document.querySelector('#strip figure[data-j="2"]'), cap = () => mid().querySelector(".cap-val").textContent, pct = () => parseFloat(cap().slice(cap().indexOf(" ") + 1).replace("−", "-"));
+    const g0 = meanGrey(mid().querySelector("canvas.thumb")), c0 = cap(), p0 = pct();
+    slide("k_gapPct", 100); el("fillAll").click(); await sleep(2500);
+    const g1 = meanGrey(mid().querySelector("canvas.thumb")), c1 = cap(), p1 = pct();
+    want(g0 > 5 && g1 > 5, "a thumbnail is black: mean grey " + g0.toFixed(1) + " and " + g1.toFixed(1));
+    want(p0 < -10 && Math.abs(p1) < 2, "labels: '" + c0 + "' with no gap, '" + c1 + "' with a 100 % gap");
+    want(g0 < 0.7 * g1, "mean grey " + g0.toFixed(1) + " with no gap (" + c0 + "), " + g1.toFixed(1) + " with a 100 % gap (" + c1 + ")");
+    return verdict(); })()`],
+
+  // J3: links
+  ["url", ""],
+  ["expect", "links in the header, the 'Background' and 'Related' line, the notes and the footer: each one on this site opens an existing page (and the place in it that it names); each one off the site is a full https address", `(async () => { ${KS} ${KC}
+    const links = [...document.querySelectorAll("header a[href], p.related a[href], main p.caption a[href], footer a[href]")], pages = new Map(); let here = 0, away = 0;
+    for (const a of links) { const u = new URL(a.href), name = a.textContent.trim() + " (" + a.getAttribute("href") + ")";
+      if (u.origin !== location.origin) { away++; want(u.protocol === "https:" && u.hostname.includes("."), name + " is not a full https address"); continue; }
+      here++;
+      if (!pages.has(u.pathname)) { const r = await fetch(u.pathname); pages.set(u.pathname, { ok: r.ok, status: r.status, text: r.ok ? await r.text() : "" }); }
+      const pg = pages.get(u.pathname);
+      want(pg.ok, name + " gives HTTP " + pg.status);
+      if (pg.ok && u.hash) want(pg.text.includes('id="' + u.hash.slice(1) + '"'), name + ": the page has no place named " + u.hash);
+    }
+    want(here >= 7 && away >= 2, "found " + here + " links on this site and " + away + " off it");
+    const ex = document.querySelector('p.related a[href*="explainers/"]');
+    want(ex && ex.target === "_blank" && ex.rel.includes("noopener"), "the explainer link does not open in a new tab");
+    return verdict(); })()`],
+
+  // K3: window resize (KFIT)
+  ["url", "?seq=SE&te=20&tr=100"],
+  ["expect", "at the usual window width the diagram fills its box and the cursor sits on the time-axis label for its time", `(() => { ${KS} ${KC}
+    ${KFIT}
+    const f = fit(); window.__kxWidth = f.W; return verdict(); })()`],
+  ["viewport", 1100], ["wait", 500],
+  ["expect", "window made narrower (1100 px): the diagram is redrawn to the new width and the cursor still sits on the time-axis label for its time", `(() => { ${KS} ${KC}
+    ${KFIT}
+    const f = fit(); want(f.W < window.__kxWidth - 100, "diagram width " + f.W + ", was " + window.__kxWidth); return verdict(); })()`],
+  ["viewport", 1440], ["wait", 500],
+  ["expect", "window back to the usual width: the diagram and cursor return to where they were", `(() => { ${KS} ${KC}
+    ${KFIT}
+    const f = fit(); want(f.W === window.__kxWidth, "diagram width " + f.W + ", was " + window.__kxWidth); return verdict(); })()`],
+];
+
 const PAGES = [
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "every card links to a page that loads", `(async () => {
@@ -1112,7 +1409,7 @@ const PAGES = [
     ["speed", "32 slices, matrix 128: a slider change redraws", `(() => {
       const e = document.getElementById("k_TE"), t0 = performance.now(); e.value = "6"; e.dispatchEvent(new Event("input", { bubbles: true }));
       const ms = performance.now() - t0; return { ok: ms < 500, detail: ms.toFixed(0) + " ms, limit 500 ms" }; })()`],
-    ...KSPACE_NUMBERS, ...KSPACE_PLAY, ...KSPACE_DIXON,
+    ...KSPACE_NUMBERS, ...KSPACE_PLAY, ...KSPACE_DIXON, ...KSPACE_SLIDERS, ...KSPACE_ADDRESS, ...KSPACE_SMALL,
   ] },
   { name: "bloch", path: "bloch/", steps: [
     ["cycle", "program"], ["set", "flip", 180], ["click", "play"], ["wait", 1500], ["click", "play"],
@@ -1443,6 +1740,7 @@ async function runPage(cdp, base, page, outDir) {
         await load();
       }
       else if (kind === "open") await load("", await evaluate(a));
+      else if (kind === "viewport") await cdp.send("Emulation.setDeviceMetricsOverride", { ...DESKTOP, width: a }); // resizes the window (K3)
       else if (kind === "click") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)});
         if (!e) throw new Error("no element #${a}"); e.click(); })()`);
       else if (kind === "set") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)});
