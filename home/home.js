@@ -359,3 +359,4 @@ showSlide(0);
 // build the phantom slices while the browser is idle, so the first switch to Contrast or K-space does not stall
 loadColin();
 if (auto) requestAnimationFrame((t) => { last = t; tick(t); });
+document.getElementById("lesson-one")?.addEventListener("click", () => window.clarity?.("event", "ptp01_home_click"));

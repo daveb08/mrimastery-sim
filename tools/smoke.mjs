@@ -43,6 +43,16 @@ const NO_WEBGL_OK = (ids) => `(() => {
 })()`;
 
 const PAGES = [
+  { name: "learn", path: "learn/", plots: false, steps: [
+    ["expect", "lesson ready", "!document.getElementById('task').hidden"],
+    ["click","unsure"], ["click","t2"],
+    ["expect","wait for third setting","document.getElementById('check').hidden"],
+    ["click","flair"], ["click","check"], ["click","gone"],
+    ["expect","retry hint","!!document.getElementById('hint').textContent"],
+    ["click","signal"], ["click","helpful"],
+    ["expect","feedback","document.getElementById('helpful').disabled && !document.getElementById('done').hidden"],
+    ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden"]
+  ]},
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "every card links to a page that loads", `(async () => {
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin));
