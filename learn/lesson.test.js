@@ -28,7 +28,7 @@ test('the markers identify CSF and the contrast matches the lesson',()=>{
 });
 test('prediction, comparison, retry, feedback and replay with simulated page controls',async t=>{
   const nodes={};
-  for(const [,id] of html.matchAll(/ id="([^"]+)"/g)) nodes[id]={id,focus(){},scrollIntoView(){},setAttribute(){},value:''};
+  for(const [,id] of html.matchAll(/ id="([^"]+)"/g)) nodes[id]={id,focus(){},scrollIntoView(){},setAttribute(){},hasAttribute(){return false},value:''};
   nodes.rating.children=[nodes.helpful,nodes.some,nodes.little];
   nodes.helpful.textContent='Yes';
   const sections=['predict','quiz','experiment','done'].map(id=>Object.assign(nodes[id],{querySelector:()=>nodes[id]}));
@@ -47,7 +47,14 @@ test('prediction, comparison, retry, feedback and replay with simulated page con
   click('unsure'); click('t2'); assert.ok(nodes.check.hidden);
   click('flair'); assert.equal(nodes.check.hidden,false);
   assert.ok(samples[1]>samples[0] && samples[1]>samples[2]);
-  click('check');click('gone');assert.ok(nodes.hint.textContent);
+  click('t2');click('check');
+  assert.equal(nodes.mode.textContent,'FLAIR');
+  assert.equal(samples.at(-1),samples[2]);
+  click('gone');assert.ok(nodes.hint.textContent);
+  click('again');assert.equal(nodes.hint.textContent,'');
+  click('t1');click('check');
+  assert.equal(nodes.mode.textContent,'FLAIR');
+  assert.equal(nodes.hint.textContent,'');
   click('signal');assert.equal(nodes.feedback.hidden,false);click('helpful');assert.equal(nodes.done.hidden,false);
   assert.ok(events.includes('ptp01_first_retry') && !events.includes('ptp01_first_correct'));
   assert.ok(events.includes('ptp01_complete') && events.includes('ptp01_rating_helpful'));

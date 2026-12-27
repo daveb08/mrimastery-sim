@@ -32,13 +32,36 @@ h2:focus{outline:none}
 #feedback h2{margin-bottom:16px}
 textarea{display:block;width:100%;margin:10px 0}
 details{font-size:14px}
+#done h2{scroll-margin-top:155px}
+#task{margin-top:16px}
+#task section{padding-bottom:0}
+#hint:empty{margin:0}
+.recap{list-style:none;padding:0}
+.recap li{display:grid;grid-template-columns:4em 1fr;padding:8px 0;border-top:1px solid #303747}
+.takeaway{border-left:3px solid #68ffe0;padding:10px 14px;background:#111d28}
+#done .buttons{justify-content:space-between}
+#done .buttons a{font-weight:700;font-size:15px}
 @media(max-width:760px){
 .lab{display:block;margin:12px 0}
-figure{max-width:360px;margin:auto auto 12px}
+figure{max-width:360px;margin:auto}
+figcaption{padding:0}
+#task{margin-top:0}
+#task section{padding:8px 0}
+article h1{font-size:24px;margin:4px 0 8px}
+article:has(#predict[hidden]) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#done h2{scroll-margin-top:16px}
 .path{padding:10px 0;font-size:13px}
-body{font-size:15px}
-p{margin:8px 0 12px}
+body{font-size:15px;line-height:1.4}
+p{margin:8px 0 10px}
 section{padding:14px 0}
-button{padding:10px 12px}
+button{padding:10px 12px;min-height:44px}
 .scan{max-width:min(100%,43svh);margin:auto}
+}
+@media(max-width:760px) and (max-height:720px){
+  .path{padding:5px 0}
+  .lab{margin:6px 0}
+  .scan{max-width:39svh}
+  h2{font-size:20px}
+  p{margin:6px 0}
+  .answers{gap:5px}
 }

@@ -14,7 +14,7 @@
 <nav aria-label="Main"><a href="../#modules">Simulators</a><a class="site-opt" href="../explainers/">Explainers</a></nav>
 </div></header>
 <main>
-<div class="path"><strong>From Proton to Pixel</strong><span>Lesson 01 &nbsp; / &nbsp; 3–5 min</span></div>
+<div class="path"><strong>From Proton to Pixel</strong><span>Lesson 1 &nbsp; / &nbsp; 3–5 min</span></div>
 <div class="lab">
 <figure>
 <div class="scan">
@@ -29,28 +29,28 @@
 </figure>
 <article>
 <h1>The MRI image</h1>
-<p>How can magnets and radio waves reveal the inside of your head?</p>
-<p>Start with a horizontal slice through one brain. The two markers point to the lateral ventricles, spaces filled with cerebrospinal fluid (CSF).</p>
 <div id="task" hidden>
 <section id="predict">
-<h2>Make a prediction</h2>
-<p>Can changing the scan settings alone make the same fluid appear bright in one image and dark in another?</p>
+<h2 tabindex="-1">Make a prediction</h2>
+<p>The same brain slice stays on screen. The circles mark the lateral ventricles, two spaces filled with cerebrospinal fluid (CSF).</p>
+<p><b>Can scan settings alone make the same fluid look bright in one image and dark in another?</b></p>
 <div class="buttons"><button id="yes">Yes</button><button id="no">No</button><button id="unsure">I’m not sure</button></div>
 </section>
 <section id="experiment" hidden>
 <h2 tabindex="-1">Try all three settings</h2>
-<p>Keep your eye on the fluid at the markers. Compare its brightness with the surrounding brain.</p>
+<p>T1, T2 and FLAIR are three ways to scan the same slice. For now, just watch the fluid.</p>
+<p><strong>Contrast</strong> is the difference in brightness between structures. Compare the fluid with the brain tissue beside it.</p>
 <div class="buttons" id="settings"><button id="t1" aria-pressed="true">T1</button><button id="t2" aria-pressed="false">T2</button><button id="flair" aria-pressed="false">FLAIR</button></div>
 <p id="seen" role="status"></p>
 <button class="primary" id="check" hidden>Check your understanding →</button>
 </section>
 <section id="quiz" hidden>
 <h2 tabindex="-1">What changed?</h2>
-<p>In the FLAIR image, the fluid looks dark. What can you conclude?</p>
+<p>Why does the fluid look dark on FLAIR?</p>
 <div class="answers">
 <button id="gone">The ventricles emptied.</button>
-<button id="signal">The fluid contributed less visible signal.</button>
-<button id="slice">The scanner moved to a different slice.</button>
+<button id="signal">The fluid gave less signal than on T2.</button>
+<button id="slice">The scanner switched to a new slice.</button>
 </div>
 <p role="status" id="hint"></p>
 <button id="again">Compare again</button>
@@ -58,9 +58,15 @@
 <section id="done" hidden>
 <h2 tabindex="-1">Same anatomy, different contrast</h2>
 <p id="response"></p>
-<p>Scan timing changes how much signal each tissue contributes. Here, CSF looks bright on T2 and darker on T1. FLAIR uses an extra pulse and a carefully timed delay to suppress the fluid signal. The fluid is still there.</p>
+<p>The fluid stayed in place. Changing the scan timing changed how much signal each tissue contributed.</p>
+<ul class="recap">
+  <li><strong>T1</strong> The fluid looked darker than nearby brain tissue.</li>
+  <li><strong>T2</strong> The fluid looked brighter.</li>
+  <li><strong>FLAIR</strong> An extra pulse and a timed delay suppressed the fluid signal, making it look very dark.</li>
+</ul>
+<p class="takeaway"><b>An MRI image maps signals from tissues.</b> Changing how we collect those signals can reveal different features of the same anatomy.</p>
+<div class="buttons"><button id="repeat">Replay experiment</button><a href="../contrast/">Explore the Contrast Simulator →</a></div>
 <p><b>Coming next · Inside an MRI Scanner</b><br>Which parts of the scanner make this possible?</p>
-<button id="repeat">Replay experiment</button>
 </section>
 </div>
 <noscript>Enable JavaScript to compare images.</noscript>

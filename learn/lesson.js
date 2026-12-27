@@ -14,8 +14,8 @@ function show(id) {
   for (const section of document.querySelectorAll("#task section")) section.hidden = section.id !== id;
   const title = $(id).querySelector("h2");
   title.focus({preventScroll:true});
-  if (id === "experiment") document.querySelector("figure").scrollIntoView({block:"start"});
-  else title.scrollIntoView({block:"nearest"});
+  if (id !== "done") document.querySelector("figure").scrollIntoView({block:"start"});
+  else title.scrollIntoView({block:"start"});
 }
 let labels, prediction, rating;
 function draw(id) {
@@ -33,7 +33,13 @@ function draw(id) {
   for (const w of WEIGHTINGS) $(w.id).setAttribute("aria-pressed",w.id === id);
   visited.add(id);
   const remaining = WEIGHTINGS.filter(w => !visited.has(w.id));
-  $("seen").textContent = remaining.length ? "Next, try " + remaining.map(w=>w.name).join(" and ") + "." : "You’ve compared all three settings.";
+  const observation = {
+    t1: "On T1, the fluid looks darker than nearby brain tissue.",
+    t2: "On T2, the fluid looks brighter than nearby brain tissue.",
+    flair: "FLAIR suppresses the fluid signal, so the fluid looks very dark."
+  };
+  const prompt = remaining.length ? "Next, try " + remaining.map(w => w.name).join(" and ") + "." : "";
+  $("seen").textContent = visited.size === 1 ? prompt : [observation[id], prompt].join(" ").trim();
   $("check").hidden = remaining.length > 0;
   if (!remaining.length) track("compared");
 }
@@ -51,8 +57,14 @@ for (const w of WEIGHTINGS) $(w.id).onclick = () => {
   if ($("mode").textContent !== w.name) track("changed");
   draw(w.id);
 };
-$("check").onclick = () => show("quiz");
-$("again").onclick = () => show("experiment");
+$("check").onclick = () => {
+  draw("flair");
+  show("quiz");
+};
+$("again").onclick = () => {
+  $("hint").textContent = "";
+  show("experiment");
+};
 for (const id of ["gone","slice","signal"]) $(id).onclick = () => {
   if (!events.has("first_retry") && !events.has("first_correct")) track("first_" + (id === "signal" ? "correct" : "retry"));
   if (id !== "signal") {
@@ -68,11 +80,11 @@ for (const id of ["gone","slice","signal"]) $(id).onclick = () => {
 };
 $("repeat").onclick = () => {
   $("feedback").hidden = true;
+  if ($("marks").hasAttribute("hidden")) $("mark").click();
   visited.clear();
   draw("t1");
   $("hint").textContent = "";
   show("predict");
-  document.querySelector("figure").scrollIntoView();
 };
 function draft() {
   $("email").href = "mailto:dave@davidbennettphd.com?subject=From%20Proton%20to%20Pixel%20Lesson%201&body=" +
