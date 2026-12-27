@@ -1,6 +1,6 @@
 # Regression testing for every simulator: design
 
-Status: approved by the owner 2026-12-25. Stage 0 built 2026-12-25 (local branch, not published). Stage 1: the k-space feature list is written (`docs/testing/kspace-features.md`) and the gaps the owner chose first (information panel, clock and "what is happening now" line, red timing messages, then playback speed and the Dixon controls) were filled 2026-12-26; gaps 7 and 8 (sliders, the page address and the smaller items) were filled 2026-12-27; gap 1 is left to stage 2. Stages 2 to 4 not started.
+Status: approved by the owner 2026-12-25. Stage 0 built 2026-12-25 (local branch, not published). Stage 1: the k-space feature list is written (`docs/testing/kspace-features.md`) and the gaps the owner chose first (information panel, clock and "what is happening now" line, red timing messages, then playback speed and the Dixon controls) were filled 2026-12-26; gaps 7 and 8 (sliders, the page address and the smaller items) were filled 2026-12-27; Stage 2 (the sweep) built 2026-12-27 from `docs/superpowers/plans/2026-12-27-kspace-sweep.md`: 414 combinations in the unit tests, 40 in the browser (`node tools/smoke.mjs kspace-sweep`, or `--full`); one finding is open (see the feature list, "Stage 2 sweep"). Stages 3 and 4 not started.
 
 ## Why
 
@@ -85,8 +85,10 @@ Two parts.
   counts, concatenations, slice orders and options (inversion, Dixon, EPI), build the scan and assert:
   1. every ADC sample lies on a grid point of k-space (within a stated tolerance);
   2. every row of every slice is sampled exactly once in a full scan;
-  3. the drawn path stays within 5% of a grid step of the exact path, and repeated shapes (every EPI turn, every
-     readout line) get the same number of points;
+  3. the drawn path stays on the exact path, and repeated shapes (every EPI turn, every readout line) get the same
+     number of points. Tolerance as the owner settled it on 2026-12-27 (in what the eye can see, since each curved
+     stretch is drawn as 8 straight pieces): in a read-out, within the larger of 5% of a grid step and 0.1% of the
+     width of the sampled box; elsewhere, within 0.25% of the path's whole extent (about one pixel);
   4. no two events on one axis overlap in time, and no event is outside its TR;
   5. the image rebuilt from the full k-space matches the phantom slice within a stated tolerance.
   The exact list of combinations and tolerances is written in the plan and reviewed by the owner, who knows the physics.

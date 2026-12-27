@@ -30,8 +30,8 @@ checked for all five sequences, for one and several slices, and for one and two 
 | A5 | Two-point Dixon | Every TR reads its row twice; each echo fills every cell once; automatic echo times are the 3 T ones | **Yes** (unit: scan, settings; page: "echo times 2.24 then 3.36 ms") | |
 | A6 | One inversion (FLAIR, STIR), one slice | Inversion exactly TI before the excitation; samples unchanged by it | **Yes** (unit: sequence) | |
 | A7 | Two inversions (DIR), one slice | Inversions TI1 and TI2 before the excitation | **Partly** (unit: timing. Not checked: anything on the page beyond loading) | |
-| A8 | Every sample lies on a k-space grid point | For every sequence, matrix and slice count | **Partly** (unit: EPI, and "every builder samples the single-slice k positions" at one setting. Not checked: other matrices, bandwidths, gradient limits). *Stage 2 rule 1 covers this.* | |
-| A9 | A full scan samples every row of every slice exactly once | No row missed or read twice | **Partly** (unit: Dixon only; page: "every small k-space is full" for GRE, FSE, some stacks. Not checked as a rule for SE, FSE with every ETL, EPI). *Stage 2 rule 2.* | |
+| A8 | Every sample lies on a k-space grid point | For every sequence, matrix and slice count | **Yes** (unit, `kspace/sweep.test.js` "rule 1": 414 combinations of sequence, matrix, gradient limits, FOV, bandwidth, slice thickness, echo train, inversion, Dixon options, slices, order and concatenations; worst 1.5e-11 of a grid step against a limit of 1e-6) | |
+| A9 | A full scan samples every row of every slice exactly once | No row missed or read twice | **Yes** (unit, `kspace/sweep.test.js` "rule 2": the same 414 combinations, every pass built; every cell once, Dixon once per echo, every slice in exactly one pass) | |
 | A10 | Timing that cannot be played is reported | TE too short, TI too short, TR too short, read-out gradient too strong: a red message, and the sequence drawn at the nearest possible value | **Yes** (unit: the error is produced; page: six impossible settings each show a red box with the message, and TE is drawn at the minimum TE. Not triggered: "TI too short", which the page's TI range cannot reach with one slice) | filled 2026-12-26 |
 | A11 | Gradient limits (max gradient 20/40/80, slew 70/150/200) | Shortest trapezoids respect the limits; minimum TE changes with them | **Partly** (unit: trapezoids respect limits. Not checked: the two controls on the page are never touched) | |
 
@@ -69,8 +69,8 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 | # | Feature | What "right" means | Checked? | Fill gap? |
 |---|---|---|---|---|
-| D1 | Path of this TR (blue line) | Follows k(t) exactly, straight where the gradient is flat, smooth on ramps | **Partly** (unit: EPI within 5 % of a grid step, equal turns, point before each 180°; page: EPI edge crossings, spin echo reaches the dot. Not checked: FSE's jumps, GRE and Dixon path shape). *Stage 2 rule 3.* | |
-| D2 | Dot at the current position | On the path's end, at k(t) | **Partly** (page: spin echo mid read-out; Dixon dot in the right panel. Not checked: that the dot's position equals k(t) for other sequences) | |
+| D1 | Path of this TR (blue line) | Follows k(t) exactly, straight where the gradient is flat, smooth on ramps | **Yes** (unit, `kspace/sweep.test.js` "rule 3a and 3b" and two "rule 3c" tests: 71 one-slice combinations; the drawn path against k(t) at 7 places on every straight piece. One combination is over the limit: see "Stage 2 sweep" below) | |
+| D2 | Dot at the current position | On the path's end, at k(t) | **Partly** (page: spin echo mid read-out; Dixon dot in the right panel. Not checked: that the dot's position equals k(t) for other sequences; the stage 2 sweep checks the path, not the dot) | |
 | D3 | Samples fill in during the ADC | A sample appears only once the ADC has passed it; rows match the TRs played | **Yes** (page: "holds the same one row as the large one", "all the rows of the TRs already played") | |
 | D4 | Axis labels (kx, "ky ↓") and orientation | ky increases downward; the first EPI line is at the top | **Partly** (page: the grey kx label is present. Not checked: orientation) | |
 | D5 | Dixon: second panel for echo 2 | Each echo's samples and its own part of the path in its own panel | **Yes** (page: 3 checks) | |
@@ -81,7 +81,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 | # | Feature | What "right" means | Checked? | Fill gap? |
 |---|---|---|---|---|
-| E1 | Image from the samples so far | The inverse FFT of the filled part of k-space | **Partly** (page: filled / black / darker. Not checked: that the finished image equals the phantom slice with this contrast). *Stage 2 rule 5.* | |
+| E1 | Image from the samples so far | The inverse FFT of the filled part of k-space | **Partly** (unit, `kspace/sweep.test.js` "rule 5": 78 combinations at matrix 32 and 64, the image rebuilt from the scan's samples equals the generated phantom's slice to 1e-15 of the brightest pixel, and from half the TRs it does not; page, `kspace-sweep`: the image is not blank in 40 combinations. Not checked: that the page's own picture has the right contrast, which is stage 3) | |
 | E2 | Image contrast follows the sequence and its settings | Same contrast model as the contrast simulator | **Partly** (unit: FLAIR middle slice equals the contrast page's. Not checked: SE, GRE, FSE, EPI against the contrast page) | |
 | E3 | "Keep brightness fixed" tick box | Unticked: re-fitted each frame. Ticked: the finished image's scale. Finished image identical either way | **Yes** (page: 2 checks) | |
 | E4 | Dixon image buttons: in-phase, opposed-phase, water, fat, B0 map | The chosen image is shown; each button carries a small picture | **Yes** (page: each of the five buttons pressed: its own picture in the large panel, its mark, its heading; neither water nor fat brighter than both echoes) | filled 2026-12-26 |
@@ -159,7 +159,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 ## Count
 
-83 features. **Yes: 58. Partly: 24. No: 0.** (K4 is measured only.) Before the gaps below were filled on 2026-12-26 and 2026-12-27: Yes 37, Partly 31, No 14.
+83 features. **Yes: 61. Partly: 21. No: 0.** (K4 is measured only.) Before the gaps below were filled on 2026-12-26 and 2026-12-27: Yes 37, Partly 31, No 14.
 
 ## The gaps I would fill first, most serious first
 
@@ -167,6 +167,7 @@ These are the ones where a fault would be wrong physics or a wrong picture on th
 
 1. **E1, A8, A9, D1, D2**: the finished image equals the phantom; samples on grid points; every row once; path and dot at
    k(t), for every sequence and a spread of settings. This is exactly stage 2 (the sweep), so they are best filled there.
+   **Filled 2026-12-27 by the stage 2 sweep** (A8, A9, D1 now Yes; E1 and D2 still Partly, see below).
 2. **G1, G2, G4**: the numbers in the information panel. **Filled 2026-12-26** (the owner's choice, with 3 and 4).
 3. **F10, F9**: the "what is happening now" line and the k read-out. **Filled 2026-12-26.**
 4. **A10**: the red message appears on the page when timing is impossible. **Filled 2026-12-26.**
@@ -223,3 +224,35 @@ What the checks do not prove:
 - H11: one case (gradient echo 90°, TR 300 ms, five slices, no gap against a 100 % gap, middle slice).
 
 No faults were found by these checks.
+
+## Stage 2 sweep (built 2026-12-27)
+
+The plan is `docs/superpowers/plans/2026-12-27-kspace-sweep.md`. Every combination is a page address in `tools/sweepcases.js`, so a failing one can be opened as it is.
+
+**Numbers part** (`node --test kspace/sweep.test.js`, about 20 seconds, part of every unit-test run): 414 combinations, 828 passes built.
+
+| Rule | Limit | Worst measured | Result |
+|---|---|---|---|
+| 1. Every sample on a grid point | 1e-6 grid step | 1.5e-11 | holds in all 414 |
+| 2. Every cell once, every slice in one pass | exact | exact | holds in all 414 |
+| 3a. Drawn path in a read-out (71 one-slice combinations) | the larger of 0.05 grid step and 0.1 % of the box | 0.152 grid step at EPI matrix 256 (limit 0.256) | holds in 70; **one over: `?seq=EPI&matrix=64&fov=120&bw=3000`, 0.069 against 0.064** |
+| 3b. Drawn path elsewhere | 0.25 % of the path's extent | 0.301 grid step = 0.116 % (SE, matrix 256) | holds in all 71 |
+| 3c. Repeated shapes | same number of points; EPI turns the same shape to 1e-9 grid step | 1064 turns compared | holds |
+| 4. No collisions, nothing outside its TR (2205 TRs, every slice block) | 1e-9 ms | none | holds in all 414 |
+| 5. Image from the full scan is the phantom slice (78 combinations, matrix 32 and 64) | 1e-4 of the brightest pixel; half a scan differs by over 1e-2 | 9.6e-16; half a scan differs by at least 0.27 | holds in all 78 |
+
+69 of the scans built carry a timing message (TE or TR too short, a gradient over the limit); the rules hold for what the page draws in those too.
+
+**The one finding (not fixed, the owner's decision):** in the EPI turns of `?seq=EPI&matrix=64&fov=120&bw=3000` the drawn path is 0.069 grid step from the exact one; the limit agreed for read-outs is 0.064 (0.1 % of 64 steps). On the 560-pixel picture that is about 0.60 pixel against a limit of about 0.56 pixel, so nothing can be seen. The case is named in the test (`OVER_3A`) so the suite stays green without the limit being loosened: the test fails if any other case goes over, and also if this one stops going over.
+
+**Browser part** (`node tools/smoke.mjs kspace-sweep`, about 2 minutes 20 seconds, left out of a plain run; `--full` runs every page and this): 40 combinations opened and filled. For each: no page error, the k-space picture and the image are not blank, the time slider reaches the end of the last TR, the strip has every slice with one selected, every red message says what is drawn. All 40 pass.
+
+Every rule and every browser check was made to fail by breaking the page on purpose (15 changes, one of which is a harmless overlap that must still pass), then the file was restored.
+
+What the sweep does not prove:
+
+- Rule 5 uses the generated phantom, the stack's centre slice and one fixed set of tissue signals; it shows where the samples land, not the contrast.
+- Rules 3 and 5 are checked with one slice (with several slices the page draws the same one-slice path, moved in time).
+- The browser part checks that pictures are not blank, not that they are right (stage 3).
+- The table varies one group of settings at a time from the defaults; it does not cross every setting with every other.
+- D2, the dot's position, is not part of the sweep.

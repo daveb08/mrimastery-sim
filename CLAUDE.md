@@ -14,6 +14,8 @@ python -m http.server 8000                       # then open http://localhost:80
 node --test --test-concurrency=1 "**/*.test.js"  # every unit test; keep the quotes (Node expands the pattern)
 node tools/smoke.mjs [page]                      # every page (or one) in headless Chrome, screenshots in qc-out/
 node tools/smoke.mjs --baseline                  # run, then save the screenshots as the reference
+node tools/smoke.mjs kspace-sweep                # the k-space sweep alone: 40 settings opened in the browser (2-3 min)
+node tools/smoke.mjs --full                      # every page and the k-space sweep; before a push to main
 ```
 
 - Pass `--test-concurrency=1`: the speed measurements are noisy in parallel runs. On Node 24, pass a file or a
@@ -26,6 +28,9 @@ node tools/smoke.mjs --baseline                  # run, then save the screenshot
   as "Speed (information only)" and do not fail a run, because they depend on what else this machine is doing. To make
   the limits count on an idle machine: `node tools/smoke.mjs --speed`, or `SPEED=1` in the environment for the unit
   tests. Helper: `tools/speedcheck.js`.
+- K-space sweep: `tools/sweepcases.js` lists the cases as page addresses; `kspace/sweep.test.js` applies five rules to 414
+  of them in the unit tests; the browser part is left out of a plain `node tools/smoke.mjs` run. A plain run takes over
+  10 minutes: run `kspace` and the other pages separately if a tool limit cuts it off.
 - `/qc` (project skill in `.claude/skills/qc`) runs the tests and the smoke test. GitHub Actions runs both on every push but
   does not stop Pages from publishing.
 

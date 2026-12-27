@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync
 import { join, extname, resolve, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { judgeSpeed, speedCounts } from "./speedcheck.js";
+import { PAGE_CASES } from "./sweepcases.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_ROOT = join(ROOT, "qc-out");
@@ -671,6 +672,33 @@ const KSPACE_SMALL = [
   ["expect", "window back to the usual width: the diagram and cursor return to where they were", `(() => { ${KS} ${KC}
     ${KFIT}
     const f = fit(); want(f.W === window.__kxWidth, "diagram width " + f.W + ", was " + window.__kxWidth); return verdict(); })()`],
+];
+
+// ---- the k-space sweep, browser part (docs/superpowers/plans/2026-12-27-kspace-sweep.md) ----
+// One case of tools/sweepcases.js opened as it is, filled, and required to have drawn: the pictures are not blank (not
+// that they are right), the time slider reaches the end of the last TR, the strip has every slice, and every red
+// message says what is drawn. Errors thrown while a case is open are recorded with its address (tagErrors).
+const sweepCase = (address) => [
+  ["url", address], ["click", "fillAll"], ["wait", 700],
+  ["expect", `sweep ${address}`, `(() => { ${KS}
+    const q = new URLSearchParams(${JSON.stringify(address)}), el = (id) => document.getElementById(id);
+    const blankShare = (c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2] || d[i + 3] !== d[3]) n++;
+      return n / (d.length / 4); };
+    for (const id of q.get("seq") === "DIXON" ? ["kCanvas", "kCanvas2"] : ["kCanvas"]) { const share = blankShare(el(id));
+      want(el(id).checkVisibility() && share > 0.01, "the k-space picture #" + id + " is blank (" + (100 * share).toFixed(2) + " % of its pixels drawn)"); }
+    const r = el("rCanvas"), d = r.getContext("2d").getImageData(0, 0, r.width, r.height).data; let top = 0, lit = 0;
+    for (let i = 0; i < d.length; i += 4) { top = Math.max(top, d[i]); if (d[i] > 30) lit++; }
+    want(r.width > 1 && top > 30 && lit / (d.length / 4) >= 0.02, "the image is blank (" + r.width + " px wide, brightest " + top + ", " + (100 * lit / (d.length / 4)).toFixed(2) + " % above 30)");
+    const n = Number(el("trJump").max); jump(n); const end = at(1000), words = el("clock").innerText.split(" ");
+    want(words[0] === "TR" && Number(words[1]) === n && Number(words[3]) === n, "at the end of the scan the clock reads: " + el("clock").innerText);
+    want(near(end.t, num("TR"), 0.01 * num("TR")), "at the end of the last TR t = " + end.t + " ms, the panel's TR is " + info()["TR"]);
+    const slices = Number(q.get("slices") ?? 1), figs = [...document.querySelectorAll("#strip figure[data-j]")];
+    if (slices > 1) want(figs.length === slices && figs.filter((f) => f.classList.contains("sel")).length === 1,
+      "the strip has " + figs.length + " slices for " + slices + ", " + figs.filter((f) => f.classList.contains("sel")).length + " marked selected");
+    const a = alerts();
+    want(a.every((t) => t.endsWith(". ${NEAREST}") || t.endsWith(". ${AS_ASKED}")), "a message does not say what is drawn: " + a.join("; "));
+    return verdict(); })()`],
 ];
 
 const PAGES = [
@@ -1596,6 +1624,8 @@ const PAGES = [
     ["set", "loading", 0.5], ["expect", "patient loading detunes the coil", `!document.querySelector("#status .ok")`],
     ["click", "auto"], ["expect", "the loaded coil can be re-matched", `!!document.querySelector("#status .ok")`],
   ] },
+  // slow: left out of a plain run; `node tools/smoke.mjs kspace-sweep` runs it alone, `--full` runs every page and this
+  { name: "kspace-sweep", path: "kspace/", slow: true, tagErrors: true, steps: PAGE_CASES.flatMap(sweepCase) },
 ];
 
 // ---- a static file server for the repo ---------------------------------------------------------------------------
@@ -1667,6 +1697,7 @@ async function launch() {
 // ---- running one page --------------------------------------------------------------------------------------------
 async function runPage(cdp, base, page, outDir) {
   const problems = [], warnings = [], speed = [], urls = new Map();
+  let where = ""; // with page.tagErrors: the address open when an error arrives, so it can be opened by hand
   // Visitor analytics (Cloudflare's beacon, Microsoft Clarity) is not part of the page and is blocked or unreachable on test machines.
   const external = (url) => /^https?:\/\/([^/]*\.)?(cloudflareinsights\.com|clarity\.ms)\//.test(url ?? "");
   const record = (m) => {
@@ -1674,9 +1705,9 @@ async function runPage(cdp, base, page, outDir) {
       urls.set(m.params.requestId, m.params.request.url);
     } else if (m.method === "Runtime.exceptionThrown") {
       const d = m.params.exceptionDetails;
-      problems.push(`JS error: ${(d.exception?.description ?? d.text).split("\n")[0]}`);
+      problems.push(`JS error${where}: ${(d.exception?.description ?? d.text).split("\n")[0]}`);
     } else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
-      problems.push(`console error: ${m.params.args.map((a) => a.value ?? a.description).join(" ")}`);
+      problems.push(`console error${where}: ${m.params.args.map((a) => a.value ?? a.description).join(" ")}`);
     } else if (m.method === "Network.responseReceived" && m.params.response.status >= 400 && !m.params.response.url.endsWith("favicon.ico") && !external(m.params.response.url)
       // The BrainWeb file is git-ignored until permission to redistribute it is granted, so pages probe for it and a 404 is expected.
       && !(m.params.response.status === 404 && m.params.response.url.includes("/data/brainweb/"))) {
@@ -1731,7 +1762,7 @@ async function runPage(cdp, base, page, outDir) {
   for (const [kind, a, b] of page.steps) {
     try {
       if (kind === "wait") await sleep(a);
-      else if (kind === "url") await load(a);
+      else if (kind === "url") { if (page.tagErrors) where = ` (with ${a} open)`; await load(a); }
       else if (kind === "nowebgl") {
         ({ identifier: noGl } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `{
           const get = HTMLCanvasElement.prototype.getContext;
@@ -1814,7 +1845,8 @@ const args = process.argv.slice(2);
 const saveBaseline = args.includes("--baseline");
 const STRICT_SPEED = speedCounts();
 const only = args.filter((a) => !a.startsWith("--"));
-const pages = only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES;
+// pages marked slow (the k-space sweep) run only when named or with --full
+const pages = only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES.filter((p) => !p.slow || args.includes("--full"));
 if (only.length && pages.length !== only.length) {
   console.error(`unknown page; choose from: ${PAGES.map((p) => p.name).join(", ")}`);
   process.exit(2);
