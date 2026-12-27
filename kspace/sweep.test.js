@@ -8,6 +8,10 @@ import { initialState, explorerParams } from "./settings.js";
 import { buildShots } from "./scan.js";
 import { adcSamples, adcTimes, traceTrajectory } from "../shared/ktraj.js";
 import { gradEnd } from "../shared/sequence.js";
+import { createPhantom } from "../phantom/phantom.js";
+import { sampleSlice, composeSignal, labelSignals } from "../contrast/image.js";
+import { defaultParams, computeModel } from "../contrast/physics.js";
+import { kspaceOf, reconstruct } from "../contrast/kspace.js";
 
 // The scan the page builds for an address, with slice sel selected (as kspace/ui.js does).
 const scanOf = (address, sel) => {
@@ -177,4 +181,45 @@ test("rule 3c: TRs of the same kind are drawn with the same number of points", (
       }
     });
   }
+});
+
+// ---- rule 5 ----
+// The signal picture of the generated phantom's slice at the stack centre, on the case's grid (as kspace/ui.js builds
+// it; the tissue signals are one fixed set, since the rule is about where the samples land, not about contrast).
+const phantom = createPhantom({ seed: 1, sulcalDepthMm: 14 });
+const lut = (() => { const p = defaultParams("FSE", "3.0T"); return labelSignals(computeModel(p), p); })();
+const sliceCache = new Map();
+const sliceOf = (P) => {
+  const key = [P.nx, P.fovRead, P.sliceMm].join("|");
+  if (!sliceCache.has(key)) sliceCache.set(key, composeSignal(sampleSlice(phantom, "axial", P.stackCenterMm ?? 14, { nx: P.nx, ny: P.ny, fovRead: P.fovRead, fovPhase: P.fovPhase, thicknessMm: P.sliceMm }), lut));
+  return sliceCache.get(key);
+};
+
+test("rule 5: the image rebuilt from every sample of the scan is the phantom slice; from half the TRs it is not", () => {
+  let worst = 0, least = Infinity, cases = 0;
+  for (const c of ONE_SLICE) {
+    const { P, scan } = scanOf(c, 0), { nx, ny } = scan.shots[0].seq.info;
+    if (ny > 64) continue;
+    const slice = sliceOf(P), top = slice.reduce((m, v) => Math.max(m, v), 0), K = kspaceOf(slice, nx, ny);
+    assert.ok(top > 0, `${c}: the phantom slice is empty`);
+    const all = scan.shots.flatMap((shot) => shot.samples), echoes = all.some((p) => p.echo === 1) ? 2 : 1;
+    // the first half of the TRs (EPI has one TR: the first half of its samples)
+    const half = scan.shots.length > 1 ? scan.shots.slice(0, Math.floor(scan.shots.length / 2)).flatMap((shot) => shot.samples) : all.slice(0, all.length / 2);
+    const differs = (samples, echo) => {
+      const mask = new Uint8Array(nx * ny);
+      for (const p of samples) if (p.echo === echo) mask[p.row * nx + p.col] = 1;
+      const img = reconstruct(K, mask, nx, ny, 0);
+      let d = 0;
+      for (let i = 0; i < img.length; i++) d = Math.max(d, Math.abs(img[i] - slice[i]));
+      return d / top;
+    };
+    for (let echo = 0; echo < echoes; echo++) {
+      const full = differs(all, echo), part = differs(half, echo);
+      worst = Math.max(worst, full); least = Math.min(least, part);
+      assert.ok(full <= 1e-4, `${c}, echo ${echo + 1}: the image from the full scan differs from the phantom slice by ${full.toExponential(2)} of the brightest pixel`);
+      assert.ok(part > 1e-2, `${c}, echo ${echo + 1}: the image from half the scan differs from the phantom slice by only ${part.toExponential(2)} of the brightest pixel`);
+    }
+    cases++;
+  }
+  console.log(`rule 5: ${cases} cases; worst full-scan difference ${worst.toExponential(1)} of the brightest pixel; smallest half-scan difference ${least.toFixed(3)}`);
 });
