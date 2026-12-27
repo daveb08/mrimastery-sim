@@ -18,3 +18,44 @@ const html=read('learn/index.html')
   .replace(/<script type="module".*?<\/script>/,()=>'<script>'+script+'</script>');
 mkdirSync('qc-out',{recursive:true});
 writeFileSync('qc-out/Lesson-1.html',html);
+
+// Preview the actual home page and lesson together, without a server.
+const homeTables = WEIGHTINGS.map(w=>({...w,values:[...labelLut(w,{scale:"brain"})]}));
+const localModule = (path,names) => 'const {'+names+'}=(()=>{\n'+
+  read(path).replace(/^export /gm,'')+'\nreturn {'+names+'};})();\n';
+const homeScript = localModule('home/tour-data.js','MODS,TOUR,PATHS,SESS')+
+  localModule('home/bench.js','magnetization,windowMs,clampBench,niceStep')+
+  localModule('shared/fft.js','fft2,fftshift2')+
+  'const WEIGHTINGS='+JSON.stringify(homeTables)+';const labelLut=w=>w.values;\n'+
+  read('home/showcase.js').slice(read('home/showcase.js').indexOf('export function imageFromLabels')).replace(/^export /gm,'')+
+  read('home/home.js').replace(/^import .*;/gm,'')
+    .replace(/const res = await fetch[\s\S]+?if \(b.length/,'const b=Uint8Array.from(atob("'+slice+'"),c=>c.charCodeAt(0)); if (b.length');
+const domain='https://mriphysicsbench.com/';
+const home=read('index.html').replace(/<link .*?>/g,'')
+  .replace(/<script src=.*?<\/script>|<!-- Cloudflare Web Analytics -->.*$/gm,'')
+  .replace('</head>',()=>'<style>'+read('shared/brand.css').replace(/@font-face\s*\{[^}]+\}/g,'')+read('home/home.css')+'</style></head>')
+  .replace('href="learn/"','href="#lesson-1"')
+  .replace(/<script type="module" src="home\/home.js"><\/script>/,()=>'<script type="module">'+homeScript+'</script>');
+const pages=[home,html.replace('class="site-brand" href="'+domain+'"','class="site-brand" href="#home"')];
+const wrapper = `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MRI Physics Bench · Offline preview</title>
+<style>body{margin:0;background:#000}iframe{display:block;width:100%;height:100dvh;border:0}</style>
+<iframe title="MRI Physics Bench preview"></iframe><script>
+const pages=${JSON.stringify(pages).replaceAll('<','\\u003c')};
+const frame=document.querySelector('iframe');
+function render(){frame.srcdoc=pages[location.hash==='#lesson-1'?1:0]}
+frame.onload=()=>frame.contentDocument.addEventListener('click',e=>{
+  const link=e.target.closest('a');
+  if(!link)return;
+  const dest=link.getAttribute('href');
+  if(dest==='#lesson-1'||dest==='#home'){
+    e.preventDefault(); location.hash=dest;
+  } else if(!dest.startsWith('#') && dest!=='./' && !dest.startsWith('mailto:')){
+    e.preventDefault(); location.assign(new URL(dest,'https://mriphysicsbench.com/').href);
+  }
+});
+window.onhashchange=render;
+render();
+</script></html>`;
+writeFileSync('qc-out/Home-to-Lesson-1.html',wrapper);

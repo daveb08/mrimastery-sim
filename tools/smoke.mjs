@@ -45,6 +45,9 @@ const NO_WEBGL_OK = (ids) => `(() => {
 const PAGES = [
   { name: "learn", path: "learn/", plots: false, steps: [
     ["expect", "lesson ready", "!document.getElementById('task').hidden"],
+    ["expect","markers visible on entry","document.getElementById('marks').getBoundingClientRect().width > 0"],
+    ["click","mark"], ["expect","markers hidden","document.getElementById('marks').getBoundingClientRect().width === 0"],
+    ["click","mark"], ["expect","markers restored","document.getElementById('marks').getBoundingClientRect().width > 0"],
     ["click","unsure"], ["click","t2"],
     ["expect","wait for third setting","document.getElementById('check').hidden"],
     ["click","flair"], ["click","check"], ["click","gone"],

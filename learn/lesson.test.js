@@ -8,6 +8,9 @@ const read=file=>readFileSync(new URL(file,import.meta.url));
 const slice=read('../data/colin27/home-axial-slice.u8.gz');
 const html=read('./index.html').toString();
 test('the markers identify CSF and the contrast matches the lesson',()=>{
+  assert.match(html, /<svg id="marks" viewBox="0 0 256 256" aria-hidden="true">/);
+  assert.match(html, /id="mark" aria-pressed="true">Hide markers/);
+  assert.match(read('../index.html').toString(), /id="lesson-one" href="learn\/">Lesson 1 · The MRI Image/);
   const raw=gunzipSync(slice);
   const points=[...html.matchAll(/<circle cx="(\d+)" cy="(\d+)"/g)];
   assert.equal(points.length,2);
