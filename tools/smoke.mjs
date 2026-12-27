@@ -16,6 +16,7 @@ import { join, extname, resolve, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { judgeSpeed, speedCounts } from "./speedcheck.js";
 import { PAGE_CASES } from "./sweepcases.js";
+import { KSPACE_PICTURES } from "./pictures.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_ROOT = join(ROOT, "qc-out");
@@ -1833,11 +1834,137 @@ async function compare(cdp, current, baseline, diffFile) {
       if (d > ${DIFF_THRESHOLD}) { changed++; out.data.set([255, 40, 40, 255], i); } else out.data.set([g, g, g, 255], i);
     }
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").putImageData(out, 0, 0);
-    return { pct: (100 * changed) / (w * h), resized: a.width !== b.width || a.height !== b.height, png: changed ? c.toDataURL() : null };
+    return { pct: (100 * changed) / (w * h), changed, was: [a.width, a.height], now: [b.width, b.height],
+      resized: a.width !== b.width || a.height !== b.height, png: changed ? c.toDataURL() : null };
   })()` }, 120000);
   const v = r.result.value;
   if (v.png) writeFileSync(diffFile, Buffer.from(v.png.split(",")[1], "base64"));
   return v;
+}
+
+// ---- approved pictures (docs/superpowers/plans/2026-12-27-kspace-pictures.md) -------------------------------------
+// The states of tools/pictures.js, photographed (whole page) and compared with tools/reference/kspace/, which holds
+// only pictures the owner has looked at and approved. `--sheet` runs this for the k-space explorer and writes one HTML
+// sheet; `--approve` (only on the owner's word) saves this run's pictures as the reference.
+const REFERENCE = join(ROOT, "tools", "reference", "kspace");
+
+// Photographs every picture into dir. Returns [{ ...picture, file, problem }]: problem is null when the picture was taken.
+async function takePictures(cdp, base, pictures, dir) {
+  mkdirSync(dir, { recursive: true });
+  let errors = [];
+  let active = true;
+  cdp.on((m) => {
+    if (!active) return;
+    if (m.method === "Runtime.exceptionThrown") { const d = m.params.exceptionDetails; errors.push(`JS error: ${(d.exception?.description ?? d.text).split("\n")[0]}`); }
+    else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(`console error: ${m.params.args.map((a) => a.value ?? a.description).join(" ")}`);
+  });
+  const evaluate = async (expr) => {
+    const r = await cdp.send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const capture = async (width) => {
+    const { cssContentSize: s } = await cdp.send("Page.getLayoutMetrics");
+    const r = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width, height: Math.min(Math.ceil(s.height), 6000), scale: 1 } });
+    return r.data;
+  };
+  const out = [];
+  for (const p of pictures) {
+    const width = p.width ?? DESKTOP.width, file = join(dir, `${p.id}.png`);
+    let problem = null;
+    errors = [];
+    try {
+      // a fresh load at this width and the normal text size, so nothing is left over from the picture before
+      await cdp.send("Emulation.setDeviceMetricsOverride", { ...DESKTOP, width });
+      await cdp.send("Page.navigate", { url: `${base}/kspace/${p.address}` });
+      for (let i = 0; i < 60 && (await evaluate("document.readyState")) !== "complete"; i++) await sleep(150);
+      let last = -1;
+      for (let i = 0; i < 30; i++) { await sleep(300); const n = await evaluate(COUNT_PLOTS); if (n === last && n > 0) break; last = n; }
+      for (const [kind, a, b] of p.steps) {
+        if (kind === "click") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)}); if (!e) throw new Error("no element #${a}"); if (e.hidden) throw new Error("#${a} is hidden"); e.click(); })()`);
+        else if (kind === "set") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)}); if (!e) throw new Error("no element #${a}");
+          e.value = ${JSON.stringify(String(b))}; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+        else if (kind === "do") await evaluate(`(() => { ${a}; })()`);
+        else throw new Error(`unknown step kind ${kind}`);
+        await sleep(250);
+      }
+      if ((await evaluate(`document.getElementById("phantomSrc")?.value ?? ""`)) === "brainweb") problem = "BrainWeb is showing: not photographed";
+      else {
+        // taken only when two captures 300 ms apart are identical (Colin27 and the strip's small k-spaces arrive late)
+        let shot = await capture(width), settled = false;
+        for (let i = 0; i < 20 && !settled; i++) { await sleep(300); const next = await capture(width); settled = next === shot; shot = next; }
+        if (!settled) problem = "the page did not stop changing";
+        else writeFileSync(file, Buffer.from(shot, "base64"));
+      }
+    } catch (err) { problem = `${err.message.split("\n")[0]}`; }
+    if (!problem && errors.length) problem = [...new Set(errors)].join("; ");
+    out.push({ ...p, file, problem });
+  }
+  await cdp.send("Emulation.setDeviceMetricsOverride", DESKTOP);
+  active = false;
+  return out;
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const git = (...a) => { try { return execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim(); } catch { return ""; } };
+
+// Takes the pictures, compares them with the reference (not on GitHub, whose fonts differ), writes the sheet, and
+// returns a result in the shape of a page's. approve: save this run's pictures as the reference.
+async function picturesRun(cdp, base, outDir, approve) {
+  const dir = join(outDir, "pictures", "kspace"), problems = [], notes = [];
+  const shots = await takePictures(cdp, base, KSPACE_PICTURES, dir);
+  const refs = existsSync(REFERENCE) ? readdirSync(REFERENCE).filter((f) => f.endsWith(".png")) : [];
+  const comparing = !process.env.CI && refs.length > 0 && !approve;
+  if (process.env.CI) notes.push("comparison with the reference skipped (CI is set: fonts differ on GitHub)");
+  else if (!refs.length) notes.push("no reference pictures yet: nothing compared");
+  for (const s of shots) {
+    s.verdict = s.problem ? `not taken: ${s.problem}` : "taken";
+    if (s.problem) { problems.push(`picture ${s.id}: ${s.problem}`); continue; }
+    if (!comparing) continue;
+    const ref = join(REFERENCE, `${s.id}.png`);
+    if (!existsSync(ref)) { s.verdict = "new, not approved"; problems.push(`picture ${s.id}: new, not approved`); continue; }
+    const d = await compare(cdp, s.file, ref, join(dir, `${s.id}.diff.png`));
+    if (d.resized) s.verdict = `changed (size ${d.now.join("×")}, was ${d.was.join("×")})`;
+    else if (d.changed > 0) s.verdict = `changed (${d.changed} pixel${d.changed > 1 ? "s" : ""})`;
+    else { s.verdict = "same"; continue; }
+    s.changed = true; s.hasDiff = !!d.png;
+    cpSync(ref, join(dir, `${s.id}.reference.png`));
+    s.approved = git("log", "-1", "--format=%h of %ad", "--date=short", "--", ref);
+    problems.push(`picture ${s.id}: ${s.verdict}`);
+  }
+  const left = comparing ? refs.filter((f) => !shots.some((s) => `${s.id}.png` === f)) : [];
+  for (const f of left) problems.push(`reference ${f}: left over (no state of that name)`);
+
+  const head = git("rev-parse", "--short", "HEAD"), dirty = git("status", "--porcelain", "--untracked-files=no") !== "";
+  const block = (s) => `<section><h2>${esc(s.title)} <small>${esc(s.id)}: ${esc(s.verdict)}</small></h2>
+<p><a href="http://localhost:8000/kspace/${esc(s.address)}">kspace/${esc(s.address)}</a>${s.width ? `, window ${s.width} px wide` : ""}</p>
+<p class="look">Look at: ${esc(s.look)}</p>
+${s.problem ? "" : s.changed ? `<div class="three"><figure><a href="pictures/kspace/${s.id}.reference.png"><img src="pictures/kspace/${s.id}.reference.png"></a><figcaption>reference${s.approved ? ` (commit ${esc(s.approved)})` : ""}</figcaption></figure>
+<figure><a href="pictures/kspace/${s.id}.png"><img src="pictures/kspace/${s.id}.png"></a><figcaption>new</figcaption></figure>
+${s.hasDiff ? `<figure><a href="pictures/kspace/${s.id}.diff.png"><img src="pictures/kspace/${s.id}.diff.png"></a><figcaption>difference (red: changed pixels)</figcaption></figure>` : ""}</div>`
+    : `<img src="pictures/kspace/${s.id}.png">`}</section>`;
+  const order = [...shots.filter((s) => s.changed || s.problem || s.verdict.startsWith("new")), ...shots.filter((s) => !(s.changed || s.problem || s.verdict.startsWith("new")))];
+  const sheet = join(outDir, "sheet-kspace.html");
+  writeFileSync(sheet, `<!doctype html><meta charset="utf-8"><title>K-space explorer pictures</title>
+<style>body { font: 15px/1.4 system-ui, sans-serif; margin: 24px; background: #f4f4f4; } section { background: #fff; padding: 12px 16px; margin: 0 0 28px; border: 1px solid #ccc; }
+h2 { margin: 0 0 4px; font-size: 19px; } h2 small { font-weight: normal; color: #555; } p { margin: 2px 0; } .look { font-weight: 600; margin-bottom: 10px; }
+img { max-width: 100%; border: 1px solid #999; display: block; } .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } figure { margin: 0; } li.bad { color: #b00020; }</style>
+<h1>K-space explorer pictures</h1>
+<p>Taken ${esc(new Date().toString().slice(0, 24))} from commit ${esc(head)}${dirty ? " with uncommitted changes" : ""}. ${shots.length} pictures.${notes.length ? ` ${esc(notes.join("; "))}.` : ""}</p>
+<ul>${problems.map((p) => `<li class="bad">${esc(p)}</li>`).join("") || (comparing ? "<li>Every picture is the same as its reference.</li>" : "<li>Every picture was taken.</li>")}</ul>
+${order.map(block).join("\n")}\n`);
+
+  if (approve) {
+    if (problems.length) notes.push("NOT approved: a picture was not taken");
+    else {
+      mkdirSync(REFERENCE, { recursive: true });
+      for (const f of refs) if (!shots.some((s) => `${s.id}.png` === f)) { rmSync(join(REFERENCE, f)); notes.push(`removed left-over reference ${f}`); }
+      for (const s of shots) cpSync(s.file, join(REFERENCE, `${s.id}.png`));
+      notes.push(`${shots.length} pictures saved as the reference in tools/reference/kspace`);
+    }
+  }
+  return { name: "kspace-pictures", plots: shots.filter((s) => !s.problem).length, problems, warnings: notes, speed: [], diffs: {}, sheet };
 }
 
 // ---- main --------------------------------------------------------------------------------------------------------
@@ -1846,8 +1973,13 @@ const saveBaseline = args.includes("--baseline");
 const STRICT_SPEED = speedCounts();
 const only = args.filter((a) => !a.startsWith("--"));
 // pages marked slow (the k-space sweep) run only when named or with --full
-const pages = only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES.filter((p) => !p.slow || args.includes("--full"));
-if (only.length && pages.length !== only.length) {
+// --sheet: only the k-space explorer's pictures (no page checks); --full: every page, the sweep, then the pictures;
+// --approve (with --sheet, on the owner's word only): save this run's pictures as the reference
+const sheetOnly = args.includes("--sheet"), approve = args.includes("--approve");
+if (sheetOnly && only.some((n) => n !== "kspace")) { console.error("--sheet: pictures exist only for kspace"); process.exit(2); }
+if (approve && !sheetOnly) { console.error("--approve goes with --sheet"); process.exit(2); }
+const pages = sheetOnly ? [] : only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES.filter((p) => !p.slow || args.includes("--full"));
+if (!sheetOnly && only.length && pages.length !== only.length) {
   console.error(`unknown page; choose from: ${PAGES.map((p) => p.name).join(", ")}`);
   process.exit(2);
 }
@@ -1881,6 +2013,17 @@ try {
     for (const p of r.problems) console.log(`          - ${p}`);
     for (const w of r.warnings) console.log(`          ~ ${w}`);
     for (const l of r.speed) console.log(`          ${STRICT_SPEED ? "speed" : "speed (information only)"}: ${l}`);
+    results.push(r);
+  }
+  if (sheetOnly || args.includes("--full")) {
+    process.stdout.write("kspace-pictures ");
+    let r;
+    try { r = await picturesRun(cdp, base, outDir, approve); }
+    catch (err) { r = { name: "kspace-pictures", plots: 0, problems: [`picture run failed: ${err.message}`], warnings: [], speed: [], diffs: {} }; }
+    console.log(`${r.problems.length ? "FAIL" : "pass"}  pictures ${r.plots}`);
+    for (const p of r.problems) console.log(`          - ${p}`);
+    for (const w of r.warnings) console.log(`          ~ ${w}`);
+    if (r.sheet) console.log(`          sheet: ${r.sheet}`);
     results.push(r);
   }
 } finally {
