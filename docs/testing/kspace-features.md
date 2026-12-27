@@ -69,7 +69,7 @@ checked for all five sequences, for one and several slices, and for one and two 
 
 | # | Feature | What "right" means | Checked? | Fill gap? |
 |---|---|---|---|---|
-| D1 | Path of this TR (blue line) | Follows k(t) exactly, straight where the gradient is flat, smooth on ramps | **Yes** (unit, `kspace/sweep.test.js` "rule 3a and 3b" and two "rule 3c" tests: 71 one-slice combinations; the drawn path against k(t) at 7 places on every straight piece. One combination is over the limit: see "Stage 2 sweep" below) | |
+| D1 | Path of this TR (blue line) | Follows k(t) exactly, straight where the gradient is flat, smooth on ramps | **Yes** (unit, `kspace/sweep.test.js` "rule 3a and 3b" and two "rule 3c" tests: 91 one-slice combinations, and since the review of 2026-12-27 each slice's part of the TR in stacks of up to 5 slices; the drawn path against k(t) at 7 places on every straight piece. One combination is over the limit: see "Stage 2 sweep" below) | |
 | D2 | Dot at the current position | On the path's end, at k(t) | **Partly** (page: spin echo mid read-out; Dixon dot in the right panel. Not checked: that the dot's position equals k(t) for other sequences; the stage 2 sweep checks the path, not the dot) | |
 | D3 | Samples fill in during the ADC | A sample appears only once the ADC has passed it; rows match the TRs played | **Yes** (page: "holds the same one row as the large one", "all the rows of the TRs already played") | |
 | D4 | Axis labels (kx, "ky ↓") and orientation | ky increases downward; the first EPI line is at the top | **Partly** (page: the grey kx label is present. Not checked: orientation) | |
@@ -229,14 +229,14 @@ No faults were found by these checks.
 
 The plan is `docs/superpowers/plans/2026-12-27-kspace-sweep.md`. Every combination is a page address in `tools/sweepcases.js`, so a failing one can be opened as it is.
 
-**Numbers part** (`node --test kspace/sweep.test.js`, about 20 seconds, part of every unit-test run): 414 combinations, 828 passes built.
+**Numbers part** (`node --test kspace/sweep.test.js`, between 1 and 2 minutes on this computer, depending on whether it is on battery, part of every unit-test run): 414 combinations, 828 passes built. The section "Review of stages 2 and 3" below says what each rule does and does not cover.
 
 | Rule | Limit | Worst measured | Result |
 |---|---|---|---|
 | 1. Every sample on a grid point | 1e-6 grid step | 1.5e-11 | holds in all 414 |
 | 2. Every cell once, every slice in one pass | exact | exact | holds in all 414 |
-| 3a. Drawn path in a read-out (71 one-slice combinations) | the larger of 0.05 grid step and 0.1 % of the box | 0.152 grid step at EPI matrix 256 (limit 0.256) | holds in 70; **one over: `?seq=EPI&matrix=64&fov=120&bw=3000`, 0.069 against 0.064** |
-| 3b. Drawn path elsewhere | 0.25 % of the path's extent | 0.301 grid step = 0.116 % (SE, matrix 256) | holds in all 71 |
+| 3a. Drawn path in a read-out (91 one-slice combinations) | the larger of 0.05 grid step and 0.1 % of the box | 0.152 grid step at EPI matrix 256 (limit 0.256) | holds in 90; **one over: `?seq=EPI&matrix=64&fov=120&bw=3000`, 0.069 against 0.064** |
+| 3b. Drawn path elsewhere | 0.25 % of the path's extent | 0.301 grid step = 0.116 % (SE, matrix 256) | holds in all 91 |
 | 3c. Repeated shapes | same number of points; EPI turns the same shape to 1e-9 grid step | 1064 turns compared | holds |
 | 4. No collisions, nothing outside its TR (2205 TRs, every slice block) | 1e-9 ms | none | holds in all 414 |
 | 5. Image from the full scan is the phantom slice (78 combinations, matrix 32 and 64) | 1e-4 of the brightest pixel; half a scan differs by over 1e-2 | 9.6e-16; half a scan differs by at least 0.27 | holds in all 78 |
@@ -252,7 +252,7 @@ Every rule and every browser check was made to fail by breaking the page on purp
 What the sweep does not prove:
 
 - Rule 5 uses the generated phantom, the stack's centre slice and one fixed set of tissue signals; it shows where the samples land, not the contrast.
-- Rules 3 and 5 are checked with one slice (with several slices the page draws the same one-slice path, moved in time).
+- Rule 5 is checked with one slice. (This line used to say the same of rule 3, and that with several slices the page draws the same one-slice path. That was wrong: the page draws each slice's own part of the whole TR. Rule 3 now covers it, see the review below.)
 - The browser part checks that pictures are not blank, not that they are right (stage 3).
 - The table varies one group of settings at a time from the defaults; it does not cross every setting with every other.
 - D2, the dot's position, is not part of the sweep.
@@ -261,7 +261,7 @@ What the sweep does not prove:
 
 `node tools/smoke.mjs kspace --sheet` photographs 22 states of the page (23 pictures: one state is also taken at a width of 1100 px), listed in `tools/pictures.js`, and compares each with the approved picture in `tools/reference/kspace/`. It writes one sheet, `qc-out/<stamp>/sheet-kspace.html`, with any changed picture first, shown as reference, new picture and difference. `node tools/smoke.mjs --full` includes it. The run takes about one minute.
 
-- A picture counts as changed if one pixel differs (a channel by more than 24) or its size differs. Five runs in a row gave identical files for all 23 pictures, so no tolerance is needed.
+- A picture counts as changed if any pixel differs at all, or its size differs. (As first built, a pixel had to differ by more than 24 levels of 255 in a channel, so a faint change over a whole picture could pass; corrected after the review.) Five runs in a row gave identical files for all 23 pictures, so no tolerance is needed.
 - The owner approved all 23 pictures on 2026-12-27, after looking at the sheet. Only the owner approves a reference.
 - The comparison is skipped when `CI` is set (GitHub), because fonts differ there. A page showing BrainWeb is not photographed.
 - The set is 6.6 MB (144 to 661 KB a picture).
@@ -276,3 +276,38 @@ What the pictures do not prove:
 - A fault that was already in a picture when it was approved stays approved.
 - Motion (playback), hover text and anything below one pixel are not covered.
 - `zoom-echo` is taken with the cursor outside the zoomed window; it shows the zoomed diagram and its labels, not the cursor in the echo.
+
+## Review of stages 2 and 3 (2026-12-27)
+
+A second reviewer (a fresh agent, given the code and the design, not the author's conclusions) read the stage 2 and 3 code. It found no fault in the page. It found checks that were narrower than their names and this document said. The owner asked for all of them to be fixed. No page file was changed.
+
+What was wrong, and what the check does now:
+
+| Finding | Before | Now |
+|---|---|---|
+| Rules 1 and 2 with several slices | Looked only at the one-slice sequence the page builds first, so 323 of the 414 cases re-checked about ten sequences | New tests measure the samples from the TR as played, with every slice's block: on the grid, on the labelled row, in a slice of this pass, and equal to the samples the scan lists (first and last TR of every pass, 1357 TRs). Every cell of every slice counted once from the TRs as played, every TR, for stacks of up to 5 slices (165 cases) |
+| Rule 5 | Described as showing "where the samples land" | It cannot fail while rule 2 holds: it shows that the page's two reconstruction functions return the slice from a full k-space and not from half of one. Where the samples lie is rules 1 and 2. E1 stays **Partly** |
+| Rule 3, several slices | Not checked; the stated reason was wrong | Each slice's part of the TR is drawn within the limits, starts and ends where its part does, holds its own read-outs, and the parts cover the TR without a gap (stacks of up to 5 slices, first pass, first and last TR: 697 parts) |
+| Rule 3, end of the path | A path cut short passed | The path must run from the start of the TR to the end of the last gradient |
+| Rule 3, the known EPI case | Excused at any size | Excused only up to 0.075 grid step (it measures 0.069) |
+| Rule 3c | Skipped the first and last EPI turns | Every turn (1092 compared) |
+| Dixon | The number of echoes was read from the samples, so a lost second echo passed | Two echoes are required whenever the sequence is Dixon |
+| Two cases | `inv=DIR` with 3 slices: the page plays two inversions with one slice only, so these repeated other cases | Replaced by one inversion, 5 slices, 100 % gap; a new test requires every case to be built with the inversions and slices its address asks for |
+| Browser sweep, red messages | Passed if a message was missing | The 7 cases that must show messages are listed with how each starts; the other 33 must show none |
+| Browser sweep, length of the scan | Compared the page with itself | The number of TRs and the number of samples in the filled k-space are worked out from the address |
+| Browser sweep and pictures, late anatomy | If Colin27 arrived after the steps, the page restarted the scan (not seen to happen) | Both wait for Colin27 before the steps |
+| Picture comparison | A pixel had to differ by more than 24 of 255 | Any difference at all |
+| Approving | Took a fresh set and saved it unseen | `--approve=<run>` saves the pictures of the run the owner looked at, and refuses unless a fresh set is the same, byte for byte |
+| Pictures | `zoom-echo` showed line 0; `text-large` set the size without pressing A++; the sentence for `dixon-b0` named a scale that is not there | `zoom-echo` shows the centre line with the cursor in the echo; `text-large` presses A++; the sentence is corrected. The saved text size is cleared before every picture |
+| Smaller | `--sheet --baseline` emptied the old baseline; `CI=false` skipped the comparison; an empty reference folder passed; a picture that could not be compared stopped the whole run | Refused; only `CI=true` or `1` skips; every picture is then "new, not approved"; reported for that picture |
+
+Made to fail on purpose, then restored: a gradient 5 % too strong in the second slice block (the old rules 1 and 2 passed, the new ones failed); listed sample times moved by 0.01 ms; the path's end cut to 90 %; in the browser, one row dropped from the scan and the first red message removed (29 of 40 cases failed, each naming what was wrong); approving against a sheet with two different pictures (refused).
+
+Still not covered, by the reviewer's findings:
+
+- Rule 3 tests a copy of the page's two drawing calls, because `kspace/ui.js` draws and cannot be loaded in a unit test. If the page stopped calling them this way, only the picture `epi-turns` would show it. Closing this needs the path function moved out of `ui.js`, which is a page change.
+- Rule 5 does not run the page's own image drawing; the pictures cover that.
+- The larger stacks (8, 16, 32 slices) get the first and last TR in rule 1 and no check from the TRs as played in rules 2 and 3 (every TR of every stack takes over 2 minutes).
+- `epi-turns`: each turn is about 10 pixels across, small for judging smoothness by eye.
+- The links on the sheet point at `localhost:8000`, which works only if a server is running there.
+- Page errors that arrive after a picture's last capture, and failed file loads, are not recorded by the picture run.

@@ -15,7 +15,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync
 import { join, extname, resolve, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { judgeSpeed, speedCounts } from "./speedcheck.js";
-import { PAGE_CASES } from "./sweepcases.js";
+import { PAGE_CASES, PAGE_MESSAGES } from "./sweepcases.js";
+import { initialState } from "../kspace/settings.js";
 import { KSPACE_PICTURES } from "./pictures.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -679,25 +680,39 @@ const KSPACE_SMALL = [
 // One case of tools/sweepcases.js opened as it is, filled, and required to have drawn: the pictures are not blank (not
 // that they are right), the time slider reaches the end of the last TR, the strip has every slice, and every red
 // message says what is drawn. Errors thrown while a case is open are recorded with its address (tagErrors).
+// Resolves true once the page shows the phantom its address asks for (Colin27 unless it says phantom=generated), false
+// after 30 s. Until then a step's result can be wiped: when Colin27 arrives the page rebuilds the scan from TR 1.
+const ANATOMY_READY = (address) => new URLSearchParams(address).get("phantom") === "generated" ? "true" : `(async () => {
+  for (let i = 0; i < 200; i++) { if (document.body.dataset.phantom === "colin27") return true; await new Promise((r) => setTimeout(r, 150)); }
+  return false; })()`;
+
+// What the address alone says the scan must be (not read from the page): TRs to fill k-space and samples in a full k-space.
+const sweepExpects = (address) => { const s = initialState(address);
+  return { trs: s.seq === "EPI" ? 1 : s.seq === "FSE" ? Math.ceil(s.ny / s.ETL) : s.ny, samples: s.ny * s.ny, messages: PAGE_MESSAGES[address] ?? [] }; };
 const sweepCase = (address) => [
-  ["url", address], ["click", "fillAll"], ["wait", 700],
+  ["url", address],
+  ["expect", `sweep ${address}: the anatomy is loaded before the scan is filled`, ANATOMY_READY(address)],
+  ["click", "fillAll"], ["wait", 700],
   ["expect", `sweep ${address}`, `(() => { ${KS}
-    const q = new URLSearchParams(${JSON.stringify(address)}), el = (id) => document.getElementById(id);
+    const q = new URLSearchParams(${JSON.stringify(address)}), el = (id) => document.getElementById(id), expects = ${JSON.stringify(sweepExpects(address))};
     const blankShare = (c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2] || d[i + 3] !== d[3]) n++;
       return n / (d.length / 4); };
     for (const id of q.get("seq") === "DIXON" ? ["kCanvas", "kCanvas2"] : ["kCanvas"]) { const share = blankShare(el(id));
-      want(el(id).checkVisibility() && share > 0.01, "the k-space picture #" + id + " is blank (" + (100 * share).toFixed(2) + " % of its pixels drawn)"); }
+      want(el(id).checkVisibility() && share > 0.01, "the k-space picture #" + id + " is blank (" + (100 * share).toFixed(2) + " % of its pixels drawn)");
+      want(Number(el(id).dataset.samples) === expects.samples, "after Fill all the k-space #" + id + " holds " + el(id).dataset.samples + " samples, a full one has " + expects.samples); }
     const r = el("rCanvas"), d = r.getContext("2d").getImageData(0, 0, r.width, r.height).data; let top = 0, lit = 0;
     for (let i = 0; i < d.length; i += 4) { top = Math.max(top, d[i]); if (d[i] > 30) lit++; }
     want(r.width > 1 && top > 30 && lit / (d.length / 4) >= 0.02, "the image is blank (" + r.width + " px wide, brightest " + top + ", " + (100 * lit / (d.length / 4)).toFixed(2) + " % above 30)");
     const n = Number(el("trJump").max); jump(n); const end = at(1000), words = el("clock").innerText.split(" ");
+    want(n === expects.trs && num("TRs to fill k-space") === expects.trs, "the scan has " + n + " TRs (panel: " + info()["TRs to fill k-space"] + "), these settings need " + expects.trs);
     want(words[0] === "TR" && Number(words[1]) === n && Number(words[3]) === n, "at the end of the scan the clock reads: " + el("clock").innerText);
     want(near(end.t, num("TR"), 0.01 * num("TR")), "at the end of the last TR t = " + end.t + " ms, the panel's TR is " + info()["TR"]);
     const slices = Number(q.get("slices") ?? 1), figs = [...document.querySelectorAll("#strip figure[data-j]")];
     if (slices > 1) want(figs.length === slices && figs.filter((f) => f.classList.contains("sel")).length === 1,
       "the strip has " + figs.length + " slices for " + slices + ", " + figs.filter((f) => f.classList.contains("sel")).length + " marked selected");
     const a = alerts();
+    want(a.length === expects.messages.length && expects.messages.every((start, k) => a[k].startsWith(start)), "red messages shown: " + (a.join("; ") || "none") + "; expected " + (expects.messages.length ? "ones starting " + expects.messages.join("; ") : "none"));
     want(a.every((t) => t.endsWith(". ${NEAREST}") || t.endsWith(". ${AS_ASKED}")), "a message does not say what is drawn: " + a.join("; "));
     return verdict(); })()`],
 ];
@@ -1818,7 +1833,8 @@ const COUNT_PLOTS = `(() => {
 })()`;
 
 // ---- comparing against the baseline (done inside Chrome, so no image library is needed) ---------------------------
-async function compare(cdp, current, baseline, diffFile) {
+// threshold: the per-channel difference above which a pixel counts as changed (0: any difference at all).
+async function compare(cdp, current, baseline, diffFile, threshold = DIFF_THRESHOLD) {
   const url = (f) => "data:image/png;base64," + readFileSync(f).toString("base64");
   const r = await cdp.send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `(async () => {
     const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
@@ -1831,7 +1847,7 @@ async function compare(cdp, current, baseline, diffFile) {
     for (let i = 0; i < A.data.length; i += 4) {
       const d = Math.max(Math.abs(A.data[i] - B.data[i]), Math.abs(A.data[i + 1] - B.data[i + 1]), Math.abs(A.data[i + 2] - B.data[i + 2]));
       const g = (B.data[i] + B.data[i + 1] + B.data[i + 2]) / 12; // the current page, dimmed
-      if (d > ${DIFF_THRESHOLD}) { changed++; out.data.set([255, 40, 40, 255], i); } else out.data.set([g, g, g, 255], i);
+      if (d > ${threshold}) { changed++; out.data.set([255, 40, 40, 255], i); } else out.data.set([g, g, g, 255], i);
     }
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").putImageData(out, 0, 0);
     return { pct: (100 * changed) / (w * h), changed, was: [a.width, a.height], now: [b.width, b.height],
@@ -1845,8 +1861,11 @@ async function compare(cdp, current, baseline, diffFile) {
 // ---- approved pictures (docs/superpowers/plans/2026-12-27-kspace-pictures.md) -------------------------------------
 // The states of tools/pictures.js, photographed (whole page) and compared with tools/reference/kspace/, which holds
 // only pictures the owner has looked at and approved. `--sheet` runs this for the k-space explorer and writes one HTML
-// sheet; `--approve` (only on the owner's word) saves this run's pictures as the reference.
+// sheet; `--approve=<run>` (only on the owner's word) saves as the reference the pictures of the run the owner looked
+// at (the name of its folder in qc-out/), and only if this run's pictures are the same files, byte for byte.
+// A picture is "changed" if any pixel differs at all from its reference.
 const REFERENCE = join(ROOT, "tools", "reference", "kspace");
+const ON_CI = /^(1|true)$/i.test(process.env.CI ?? ""); // GitHub sets CI=true
 
 // Photographs every picture into dir. Returns [{ ...picture, file, problem }]: problem is null when the picture was taken.
 async function takePictures(cdp, base, pictures, dir) {
@@ -1877,10 +1896,13 @@ async function takePictures(cdp, base, pictures, dir) {
     try {
       // a fresh load at this width and the normal text size, so nothing is left over from the picture before
       await cdp.send("Emulation.setDeviceMetricsOverride", { ...DESKTOP, width });
+      await evaluate("(() => { try { localStorage.clear(); } catch {} })()"); // a text size chosen by an earlier page or picture
       await cdp.send("Page.navigate", { url: `${base}/kspace/${p.address}` });
       for (let i = 0; i < 60 && (await evaluate("document.readyState")) !== "complete"; i++) await sleep(150);
       let last = -1;
       for (let i = 0; i < 30; i++) { await sleep(300); const n = await evaluate(COUNT_PLOTS); if (n === last && n > 0) break; last = n; }
+      // Colin27 loads after the page has drawn, and when it arrives the page starts the scan again: wait for it before the steps
+      if (!(await evaluate(ANATOMY_READY(p.address)))) throw new Error("the Colin27 anatomy did not load");
       for (const [kind, a, b] of p.steps) {
         if (kind === "click") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)}); if (!e) throw new Error("no element #${a}"); if (e.hidden) throw new Error("#${a} is hidden"); e.click(); })()`);
         else if (kind === "set") await evaluate(`(() => { const e = document.getElementById(${JSON.stringify(a)}); if (!e) throw new Error("no element #${a}");
@@ -1910,21 +1932,24 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const git = (...a) => { try { return execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim(); } catch { return ""; } };
 
 // Takes the pictures, compares them with the reference (not on GitHub, whose fonts differ), writes the sheet, and
-// returns a result in the shape of a page's. approve: save this run's pictures as the reference.
+// returns a result in the shape of a page's. approve: the folder name in qc-out/ of the run the owner looked at, whose
+// pictures are saved as the reference (null: compare only).
 async function picturesRun(cdp, base, outDir, approve) {
   const dir = join(outDir, "pictures", "kspace"), problems = [], notes = [];
   const shots = await takePictures(cdp, base, KSPACE_PICTURES, dir);
   const refs = existsSync(REFERENCE) ? readdirSync(REFERENCE).filter((f) => f.endsWith(".png")) : [];
-  const comparing = !process.env.CI && refs.length > 0 && !approve;
-  if (process.env.CI) notes.push("comparison with the reference skipped (CI is set: fonts differ on GitHub)");
-  else if (!refs.length) notes.push("no reference pictures yet: nothing compared");
+  const comparing = !ON_CI && !approve;
+  if (ON_CI) notes.push("comparison with the reference skipped (CI is set: fonts differ on GitHub)");
   for (const s of shots) {
     s.verdict = s.problem ? `not taken: ${s.problem}` : "taken";
     if (s.problem) { problems.push(`picture ${s.id}: ${s.problem}`); continue; }
     if (!comparing) continue;
     const ref = join(REFERENCE, `${s.id}.png`);
     if (!existsSync(ref)) { s.verdict = "new, not approved"; problems.push(`picture ${s.id}: new, not approved`); continue; }
-    const d = await compare(cdp, s.file, ref, join(dir, `${s.id}.diff.png`));
+    if (readFileSync(s.file).equals(readFileSync(ref))) { s.verdict = "same"; continue; }
+    let d;
+    try { d = await compare(cdp, s.file, ref, join(dir, `${s.id}.diff.png`), 0); }
+    catch (err) { s.verdict = "could not be compared with its reference"; s.problem = `${s.verdict}: ${err.message.split("\n")[0]}`; problems.push(`picture ${s.id}: ${s.problem}`); continue; }
     if (d.resized) s.verdict = `changed (size ${d.now.join("×")}, was ${d.was.join("×")})`;
     else if (d.changed > 0) s.verdict = `changed (${d.changed} pixel${d.changed > 1 ? "s" : ""})`;
     else { s.verdict = "same"; continue; }
@@ -1956,12 +1981,19 @@ img { max-width: 100%; border: 1px solid #999; display: block; } .three { displa
 ${order.map(block).join("\n")}\n`);
 
   if (approve) {
-    if (problems.length) notes.push("NOT approved: a picture was not taken");
+    // The reference becomes the pictures of the run the owner looked at, and only if the page still gives exactly those
+    // pictures now: otherwise something changed since (or a picture was caught in a passing state) and there is a new
+    // sheet to look at.
+    const seen = join(OUT_ROOT, approve, "pictures", "kspace");
+    const differ = shots.filter((s) => !s.problem && !(existsSync(join(seen, `${s.id}.png`)) && readFileSync(join(seen, `${s.id}.png`)).equals(readFileSync(s.file))));
+    if (!existsSync(join(OUT_ROOT, approve, "sheet-kspace.html"))) problems.push(`NOT approved: qc-out/${approve} has no sheet`);
+    else if (problems.length) problems.push("NOT approved: a picture was not taken");
+    else if (differ.length) problems.push(`NOT approved: ${differ.length} picture${differ.length > 1 ? "s are" : " is"} not the same as on the sheet of qc-out/${approve} (${differ.map((s) => s.id).join(", ")}): look at the new sheet`);
     else {
       mkdirSync(REFERENCE, { recursive: true });
       for (const f of refs) if (!shots.some((s) => `${s.id}.png` === f)) { rmSync(join(REFERENCE, f)); notes.push(`removed left-over reference ${f}`); }
-      for (const s of shots) cpSync(s.file, join(REFERENCE, `${s.id}.png`));
-      notes.push(`${shots.length} pictures saved as the reference in tools/reference/kspace`);
+      for (const s of shots) cpSync(join(seen, `${s.id}.png`), join(REFERENCE, `${s.id}.png`));
+      notes.push(`${shots.length} pictures of qc-out/${approve} saved as the reference in tools/reference/kspace`);
     }
   }
   return { name: "kspace-pictures", plots: shots.filter((s) => !s.problem).length, problems, warnings: notes, speed: [], diffs: {}, sheet };
@@ -1974,10 +2006,14 @@ const STRICT_SPEED = speedCounts();
 const only = args.filter((a) => !a.startsWith("--"));
 // pages marked slow (the k-space sweep) run only when named or with --full
 // --sheet: only the k-space explorer's pictures (no page checks); --full: every page, the sweep, then the pictures;
-// --approve (with --sheet, on the owner's word only): save this run's pictures as the reference
-const sheetOnly = args.includes("--sheet"), approve = args.includes("--approve");
+// --approve=<run> (with --sheet, on the owner's word only): save as the reference the pictures of the run the owner
+// looked at; <run> is the name of its folder in qc-out/, for example 2026-12-27-19-10-08
+const sheetOnly = args.includes("--sheet"), approveArg = args.find((a) => a === "--approve" || a.startsWith("--approve="));
+const approve = approveArg ? approveArg.slice("--approve=".length) : null;
 if (sheetOnly && only.some((n) => n !== "kspace")) { console.error("--sheet: pictures exist only for kspace"); process.exit(2); }
-if (approve && !sheetOnly) { console.error("--approve goes with --sheet"); process.exit(2); }
+if (approveArg && !sheetOnly) { console.error("--approve goes with --sheet"); process.exit(2); }
+if (approveArg && !/^[\w-]+$/.test(approve)) { console.error("--approve needs the run the owner looked at: --approve=<name of its folder in qc-out/>"); process.exit(2); }
+if (sheetOnly && saveBaseline) { console.error("--sheet does not go with --baseline (it takes no page screenshots)"); process.exit(2); }
 const pages = sheetOnly ? [] : only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES.filter((p) => !p.slow || args.includes("--full"));
 if (!sheetOnly && only.length && pages.length !== only.length) {
   console.error(`unknown page; choose from: ${PAGES.map((p) => p.name).join(", ")}`);

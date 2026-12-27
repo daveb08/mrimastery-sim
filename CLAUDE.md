@@ -33,8 +33,8 @@ node tools/smoke.mjs --full                      # every page, the k-space sweep
   of them in the unit tests; the browser part is left out of a plain `node tools/smoke.mjs` run. A plain run takes over
   10 minutes: run `kspace` and the other pages separately if a tool limit cuts it off.
 - K-space pictures: `tools/pictures.js` lists the states, `tools/reference/kspace/` holds the approved PNGs, and a run
-  writes `qc-out/<stamp>/sheet-kspace.html`. One differing pixel fails the run. **Only the owner approves a reference**:
-  `--sheet --approve` is run on the owner's word, after they have looked at the sheet. In `tools/pictures.js` the
+  writes `qc-out/<stamp>/sheet-kspace.html`. Any pixel that differs at all fails the run. **Only the owner approves a reference**:
+  `--sheet --approve=<run>` (the folder in `qc-out/` of the sheet they looked at) is run on the owner's word only. In `tools/pictures.js` the
   `time` step is a fraction of TR in thousandths (42 at TR 500 ms is 21 ms), not milliseconds.
 - `/qc` (project skill in `.claude/skills/qc`) runs the tests and the smoke test. GitHub Actions runs both on every push but
   does not stop Pages from publishing.

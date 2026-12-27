@@ -35,11 +35,22 @@ for (const s of SEQS) {
 for (const s of ["SE", "FSE"]) {
   for (const n of [3, 8]) for (const conc of ["auto", 2]) for (const order of ["sequential", "interleaved"])
     add("H", `?seq=${s}&matrix=32&inv=IR&slices=${n}&order=${order}&conc=${conc}`);
-  add("H", `?seq=${s}&matrix=32&inv=DIR&slices=3`);
+  add("H", `?seq=${s}&matrix=32&inv=IR&slices=5&gap=100`); // not two inversions: the page plays those with one slice only
 }
 
 export const NUMBER_CASES = [...groups.keys()];
 export const groupOf = (address) => groups.get(address);
+
+// The page cases that must show red messages, and how each message starts. Every other page case must show none.
+export const PAGE_MESSAGES = {
+  "?seq=EPI&matrix=256": ["TE too short"],
+  "?seq=SE&inv=IR": ["TR too short"],
+  "?seq=FSE&inv=DIR": ["TR too short"],
+  "?seq=SE&inv=IR&slices=8&conc=2": ["TR too short"],
+  "?seq=GRE&matrix=256&fov=120&bw=3000&gmax=20": ["Readout gradient", "TE too short"],
+  "?seq=SE&te=1": ["TE too short"],
+  "?seq=SE&tr=10": ["TR too short"],
+};
 
 export const PAGE_CASES = [
   // matrix 32 and 256

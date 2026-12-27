@@ -4,7 +4,7 @@
 const FILL = ["click", "fillAll"];
 const tr = (n) => ["set", "trJump", n], time = (v) => ["set", "time", v];
 const ZOOM = ["do", `document.querySelector('input[name=view][value=echo]').click()`];
-const LARGE_TEXT = ["do", `document.documentElement.style.setProperty("--ts", "1.3"); window.dispatchEvent(new Event("textsizechange"))`];
+const LARGE_TEXT = ["do", `document.querySelector("button.text-size-xlarge").click()`]; // the A++ button, as a reader presses it
 const FIVE = { title: "Spin echo, 5 slices, filled", address: "?seq=SE&slices=5", steps: [FILL] };
 
 export const KSPACE_PICTURES = [
@@ -31,7 +31,7 @@ export const KSPACE_PICTURES = [
   { id: "dixon-fat", title: "Dixon, fat", address: "?seq=DIXON", steps: [FILL, ["click", "dix_fat"]],
     look: "The fat image, with the Fat button pressed." },
   { id: "dixon-b0", title: "Dixon, B0 map at 300 Hz", address: "?seq=DIXON&b0=300", steps: [FILL, ["click", "dix_b0"]],
-    look: "The B0 map and its scale." },
+    look: "The B0 map, with the B0 map button pressed." },
   { id: "slices-5", ...FIVE,
     look: "The strip of five slices, the small k-space under each, and the slice profiles." },
   { id: "slices-5-narrow", ...FIVE, title: "Spin echo, 5 slices, filled, window 1100 pixels wide", width: 1100,
@@ -48,8 +48,8 @@ export const KSPACE_PICTURES = [
     look: "The red message, and the sequence drawn at the nearest possible TE." },
   { id: "gradient-over", title: "Read-out gradient over the limit", address: "?seq=GRE&matrix=256&fov=120&bw=3000&gmax=20", steps: [],
     look: "Two red messages, and the gradient values under the Gss and Gfe labels." },
-  { id: "zoom-echo", title: "Spin echo, zoomed to the centre echo", address: "?seq=SE", steps: [ZOOM, time(600)],
-    look: "The zoomed diagram: labels outside the window are not drawn." },
+  { id: "zoom-echo", title: "Spin echo, zoomed to the centre echo", address: "?seq=SE", steps: [tr(65), ZOOM, time(42)],
+    look: "The zoomed diagram around the echo of the centre line, with the cursor in the read-out: labels outside the window are not drawn." },
   { id: "text-large", title: "Dixon, 2 slices, largest text size", address: "?seq=DIXON&slices=2", steps: [LARGE_TEXT, FILL],
     look: "No label is cut off and no captions overlap." },
   { id: "generated", title: "Spin echo, generated phantom", address: "?seq=SE&phantom=generated", steps: [FILL],
