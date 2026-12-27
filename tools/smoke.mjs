@@ -52,11 +52,18 @@ const PAGES = [
     ["expect","wait for third setting","document.getElementById('check').hidden"],
     ["click","flair"], ["click","check"], ["click","gone"],
     ["expect","retry hint","!!document.getElementById('hint').textContent"],
-    ["click","signal"], ["click","helpful"],
+    ["click","signal"],
+    ["expect","feedback appears on completion","!document.getElementById('feedback').hidden"], ["click","helpful"],
     ["expect","feedback","document.getElementById('helpful').disabled && !document.getElementById('done').hidden"],
-    ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden"]
+    ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
   { name: "landing", path: "", plots: false, steps: [
+    ["expect", "Learn and Explore link to the lesson and simulator list", `document.querySelector('#lesson-one').getAttribute('href') === 'learn/'
+      && document.querySelector('#explore').getAttribute('href') === '#modules'`],
+    ["expect", "both paths show a preview", `['learn-art','explore-art'].every(id => {
+      const c = document.getElementById(id);
+      return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i) => i % 4 === 0 && v > 40);
+    })`],
     ["expect", "every card links to a page that loads", `(async () => {
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin));
       const bad = [];
@@ -1199,6 +1206,7 @@ const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 const cdp = await launch();
 await cdp.send("Runtime.enable"); await cdp.send("Page.enable"); await cdp.send("Network.enable");
+await cdp.send("Network.setBlockedURLs", { urls: ["*://*.cloudflareinsights.com/*", "*://*.clarity.ms/*"] });
 await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
 
 const results = [];

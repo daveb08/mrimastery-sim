@@ -7,10 +7,16 @@ import {LABELS} from '../phantom/phantom.js';
 const read=file=>readFileSync(new URL(file,import.meta.url));
 const slice=read('../data/colin27/home-axial-slice.u8.gz');
 const html=read('./index.html').toString();
+test('the homepage offers both Learn and Explore',()=>{
+  const home=read('../index.html').toString();
+  const cards=[...home.matchAll(/<a class="path-choice" id="([^"]+)" href="([^"]+)">([\s\S]*?)<\/a>/g)];
+  assert.deepEqual(cards.map(([,id,href])=>[id,href]),[['lesson-one','learn/'],['explore','#modules']]);
+  assert.match(cards[0][3],/Start Lesson 1/);
+  assert.match(cards[1][3],/Browse 7 simulators/);
+});
 test('the markers identify CSF and the contrast matches the lesson',()=>{
   assert.match(html, /<svg id="marks" viewBox="0 0 256 256" aria-hidden="true">/);
   assert.match(html, /id="mark" aria-pressed="true">Hide markers/);
-  assert.match(read('../index.html').toString(), /id="lesson-one" href="learn\/">Lesson 1 · The MRI Image/);
   const raw=gunzipSync(slice);
   const points=[...html.matchAll(/<circle cx="(\d+)" cy="(\d+)"/g)];
   assert.equal(points.length,2);
@@ -42,8 +48,8 @@ test('prediction, comparison, retry, feedback and replay with simulated page con
   click('flair'); assert.equal(nodes.check.hidden,false);
   assert.ok(samples[1]>samples[0] && samples[1]>samples[2]);
   click('check');click('gone');assert.ok(nodes.hint.textContent);
-  click('signal');click('helpful');assert.equal(nodes.done.hidden,false);
+  click('signal');assert.equal(nodes.feedback.hidden,false);click('helpful');assert.equal(nodes.done.hidden,false);
   assert.ok(events.includes('ptp01_first_retry') && !events.includes('ptp01_first_correct'));
   assert.ok(events.includes('ptp01_complete') && events.includes('ptp01_rating_helpful'));
-  click('repeat');assert.equal(nodes.predict.hidden,false);assert.ok(nodes.check.hidden);
+  click('repeat');assert.equal(nodes.feedback.hidden,true);assert.equal(nodes.predict.hidden,false);assert.ok(nodes.check.hidden);
 });

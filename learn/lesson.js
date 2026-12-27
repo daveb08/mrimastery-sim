@@ -67,6 +67,7 @@ for (const id of ["gone","slice","signal"]) $(id).onclick = () => {
   show("done");
 };
 $("repeat").onclick = () => {
+  $("feedback").hidden = true;
   visited.clear();
   draw("t1");
   $("hint").textContent = "";
