@@ -8,7 +8,7 @@ const LARGE_TEXT = ["do", `document.documentElement.style.setProperty("--ts", "1
 const FIVE = { title: "Spin echo, 5 slices, filled", address: "?seq=SE&slices=5", steps: [FILL] };
 
 export const KSPACE_PICTURES = [
-  { id: "se-mid", title: "Spin echo, mid-scan", address: "?seq=SE", steps: [tr(64), time(600)],
+  { id: "se-mid", title: "Spin echo, mid-scan", address: "?seq=SE", steps: [tr(64), time(42)],
     look: "The cursor in the diagram, the path and its dot in mid read-out, and a half-built image." },
   { id: "se-full", title: "Spin echo, filled", address: "?seq=SE", steps: [FILL],
     look: "The finished image and a full k-space." },
@@ -18,7 +18,7 @@ export const KSPACE_PICTURES = [
     look: "The echo train's path, with a jump across k-space at each 180° pulse." },
   { id: "fse-full", title: "Fast spin echo, filled", address: "?seq=FSE", steps: [FILL],
     look: "The finished image and the echo train in the diagram." },
-  { id: "epi-mid", title: "EPI, mid-scan", address: "?seq=EPI", steps: [time(700)],
+  { id: "epi-mid", title: "EPI, mid-scan", address: "?seq=EPI", steps: [time(13)],
     look: "The part of the zigzag drawn so far, and the blips in the diagram." },
   { id: "epi-full", title: "EPI, filled", address: "?seq=EPI", steps: [FILL],
     look: "The whole zigzag and the finished image." },
