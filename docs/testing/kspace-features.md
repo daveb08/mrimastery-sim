@@ -256,3 +256,23 @@ What the sweep does not prove:
 - The browser part checks that pictures are not blank, not that they are right (stage 3).
 - The table varies one group of settings at a time from the defaults; it does not cross every setting with every other.
 - D2, the dot's position, is not part of the sweep.
+
+## Stage 3 pictures (built 2026-12-27)
+
+`node tools/smoke.mjs kspace --sheet` photographs 22 states of the page (23 pictures: one state is also taken at a width of 1100 px), listed in `tools/pictures.js`, and compares each with the approved picture in `tools/reference/kspace/`. It writes one sheet, `qc-out/<stamp>/sheet-kspace.html`, with any changed picture first, shown as reference, new picture and difference. `node tools/smoke.mjs --full` includes it. The run takes about one minute.
+
+- A picture counts as changed if one pixel differs (a channel by more than 24) or its size differs. Five runs in a row gave identical files for all 23 pictures, so no tolerance is needed.
+- The owner approved all 23 pictures on 2026-12-27, after looking at the sheet. Only the owner approves a reference.
+- The comparison is skipped when `CI` is set (GitHub), because fonts differ there. A page showing BrainWeb is not photographed.
+- The set is 6.6 MB (144 to 661 KB a picture).
+
+Found during the owner's review: in the first sheet "EPI, mid-scan" showed the same state as "EPI, filled", and "Spin echo, mid-scan" had its cursor after the read-out. The fault was in the picture list (the time step is a fraction of TR, not milliseconds), not in the page; both were retaken inside the read-out before approval.
+
+The comparison was made to fail by breaking the page on purpose, against a temporary reference, then the files were restored: text under Gss moved 3 px (all 23 changed), a larger dot on the path (18), water and fat swapped (5), curves drawn with 2 pieces instead of 8 (16, `epi-turns` the most). A missing reference is reported "new, not approved" and a stray one "left over".
+
+What the pictures do not prove:
+
+- They show that the page looks as it did when the owner approved it, in these 22 states only. A fault in a state that is not photographed is not seen.
+- A fault that was already in a picture when it was approved stays approved.
+- Motion (playback), hover text and anything below one pixel are not covered.
+- `zoom-echo` is taken with the cursor outside the zoomed window; it shows the zoomed diagram and its labels, not the cursor in the echo.

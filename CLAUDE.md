@@ -15,7 +15,8 @@ node --test --test-concurrency=1 "**/*.test.js"  # every unit test; keep the quo
 node tools/smoke.mjs [page]                      # every page (or one) in headless Chrome, screenshots in qc-out/
 node tools/smoke.mjs --baseline                  # run, then save the screenshots as the reference
 node tools/smoke.mjs kspace-sweep                # the k-space sweep alone: 40 settings opened in the browser (2-3 min)
-node tools/smoke.mjs --full                      # every page and the k-space sweep; before a push to main
+node tools/smoke.mjs kspace --sheet              # the k-space pictures alone: 23 photographs compared with the approved reference (1 min)
+node tools/smoke.mjs --full                      # every page, the k-space sweep and the pictures; before a push to main
 ```
 
 - Pass `--test-concurrency=1`: the speed measurements are noisy in parallel runs. On Node 24, pass a file or a
@@ -31,6 +32,10 @@ node tools/smoke.mjs --full                      # every page and the k-space sw
 - K-space sweep: `tools/sweepcases.js` lists the cases as page addresses; `kspace/sweep.test.js` applies five rules to 414
   of them in the unit tests; the browser part is left out of a plain `node tools/smoke.mjs` run. A plain run takes over
   10 minutes: run `kspace` and the other pages separately if a tool limit cuts it off.
+- K-space pictures: `tools/pictures.js` lists the states, `tools/reference/kspace/` holds the approved PNGs, and a run
+  writes `qc-out/<stamp>/sheet-kspace.html`. One differing pixel fails the run. **Only the owner approves a reference**:
+  `--sheet --approve` is run on the owner's word, after they have looked at the sheet. In `tools/pictures.js` the
+  `time` step is a fraction of TR in thousandths (42 at TR 500 ms is 21 ms), not milliseconds.
 - `/qc` (project skill in `.claude/skills/qc`) runs the tests and the smoke test. GitHub Actions runs both on every push but
   does not stop Pages from publishing.
 
