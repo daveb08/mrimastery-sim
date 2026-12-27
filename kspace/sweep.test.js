@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { NUMBER_CASES, groupOf } from "../tools/sweepcases.js";
 import { initialState, explorerParams } from "./settings.js";
 import { buildShots } from "./scan.js";
-import { adcSamples } from "../shared/ktraj.js";
+import { adcSamples, adcTimes, traceTrajectory } from "../shared/ktraj.js";
 import { gradEnd } from "../shared/sequence.js";
 
 // The scan the page builds for an address, with slice sel selected (as kspace/ui.js does).
@@ -94,4 +94,87 @@ test("rule 4: in every case no two events on one axis overlap and nothing lies o
     }
   }
   console.log(`rule 4: ${checked} TRs checked`);
+});
+
+// ---- rule 3 ----
+const ONE_SLICE = NUMBER_CASES.filter((c) => "ABCDEF".includes(groupOf(c))); // with several slices the page draws the same single-slice path
+// The path as the page draws it for one TR (kspace/ui.js).
+const drawn = (shot) => traceTrajectory(shot.seq, 0, shot.activeEnd, shot.prep);
+const adcsOf = (seq) => seq.events.filter((e) => e.kind === "adc").sort((a, b) => a.tc - b.tc);
+// First and last sample time of a read-out.
+const sampleSpan = (adc) => { const t = adcTimes(adc); return [Math.min(t[0], t[t.length - 1]), Math.max(t[0], t[t.length - 1])]; };
+const spread = (n) => [...new Set([0, ...Array.from({ length: 6 }, (_, k) => Math.round(((k + 1) * (n - 1)) / 7)), n - 1])];
+
+// Findings of 2026-12-27, reported to the owner and not yet settled: cases whose drawn path is over the limit on the page
+// as it is. The limit is not loosened for them: the test fails if any other case goes over, and also if one of these
+// stops going over (then its line is removed). Largest gap measured: 0.069 grid step against 0.064, in the EPI turns.
+const OVER_3A = ["?seq=EPI&matrix=64&fov=120&bw=3000"];
+
+test("rule 3a and 3b: the drawn path stays on the exact path", () => {
+  const worst = { read: { v: 0 }, rest: { v: 0 } }, over = new Map(); // over: per case and kind, the largest gap above its limit
+  for (const c of ONE_SLICE) {
+    const { s, scan } = scanOf(c, 0), epi = s.seq === "EPI";
+    for (const i of spread(scan.shots.length)) {
+      const shot = scan.shots[i], { nx, dkx, dky } = shot.seq.info, p = drawn(shot), adcs = adcsOf(shot.seq);
+      const spans = epi ? [[sampleSpan(adcs[0])[0], sampleSpan(adcs[adcs.length - 1])[1]]] : adcs.map(sampleSpan);
+      const width = (Math.max(...p.kx) - Math.min(...p.kx)) / dkx, height = (Math.max(...p.ky) - Math.min(...p.ky)) / dky;
+      const limit = { read: Math.max(0.05, 0.001 * nx), rest: 0.0025 * Math.max(nx, width, height) };
+      for (let k = 1; k < p.t.length; k++) {
+        const a = p.t[k - 1], b = p.t[k];
+        if (b - a <= 1e-8) continue; // the jump at an RF centre
+        for (let m = 1; m < 8; m++) {
+          const f = m / 8, t = a + (b - a) * f, [kx, ky] = shot.prep.kAt(t);
+          const gap = Math.hypot((p.kx[k - 1] + (p.kx[k] - p.kx[k - 1]) * f - kx) / dkx, (p.ky[k - 1] + (p.ky[k] - p.ky[k - 1]) * f - ky) / dky);
+          const kind = spans.some(([t0, t1]) => t >= t0 && t <= t1) ? "read" : "rest";
+          if (gap > worst[kind].v) worst[kind] = { v: gap, c, pct: (100 * gap) / Math.max(nx, width, height) };
+          if (gap > limit[kind] && gap > (over.get(c + kind)?.gap ?? 0)) over.set(c + kind, { gap, text: `${c}, TR ${i + 1}, at ${t.toFixed(4)} ms (${kind === "read" ? "in a read-out" : "outside the read-outs"}): the drawn path is ${gap.toFixed(4)} grid steps from the exact one (limit ${limit[kind].toFixed(4)})` });
+        }
+      }
+    }
+  }
+  console.log(`rule 3a: worst in a read-out ${worst.read.v.toFixed(3)} grid step (${worst.read.c}); rule 3b: worst elsewhere ${worst.rest.v.toFixed(3)} grid step = ${worst.rest.pct.toFixed(3)} % of the extent (${worst.rest.c})`);
+  const known = (text) => OVER_3A.some((c) => text.startsWith(`${c}, `) && text.includes("in a read-out"));
+  assert.deepEqual([...over.values()].map((v) => v.text).filter((text) => !known(text)), [], "a case not among the known findings is over the limit");
+  for (const c of OVER_3A) assert.ok(over.has(c + "read"), `${c} is listed as a known finding but is now within the limit: remove it from OVER_3A`);
+  for (const v of over.values()) console.log(`rule 3a, known finding: ${v.text}`);
+});
+
+test("rule 3c: every EPI turn is drawn from the same points", () => {
+  let turns = 0;
+  for (const c of ONE_SLICE.filter((v) => v.startsWith("?seq=EPI"))) {
+    const shot = scanOf(c, 0).scan.shots[0], { dkx, dky } = shot.seq.info, p = drawn(shot), tc = adcsOf(shot.seq).map((a) => a.tc);
+    // the points after one read-out centre up to the next: one turn of the zigzag
+    const turn = (j) => { const idx = []; for (let k = 0; k < p.t.length; k++) if (p.t[k] > tc[j] && p.t[k] <= tc[j + 1]) idx.push(k); return idx; };
+    const shape = (idx) => idx.map((k) => [Math.abs(p.kx[k] - p.kx[idx[0]]) / dkx, (p.ky[k] - p.ky[idx[0]]) / dky]);
+    const ref = shape(turn(1));
+    assert.ok(ref.length >= 4, `${c}: a turn has only ${ref.length} points`);
+    for (let j = 2; j < tc.length - 2; j++) {
+      const sh = shape(turn(j));
+      assert.equal(sh.length, ref.length, `${c}: the turn after read-out ${j + 1} is drawn from ${sh.length} points, the first from ${ref.length}`);
+      sh.forEach(([x, y], k) => assert.ok(Math.abs(x - ref[k][0]) <= 1e-9 && Math.abs(y - ref[k][1]) <= 1e-9,
+        `${c}: point ${k} of the turn after read-out ${j + 1} is (${x}, ${y}) grid steps from its start, in the first turn (${ref[k][0]}, ${ref[k][1]})`));
+      turns++;
+    }
+  }
+  console.log(`rule 3c: ${turns} EPI turns compared`);
+});
+
+test("rule 3c: TRs of the same kind are drawn with the same number of points", () => {
+  for (const c of ONE_SLICE) {
+    const { s, scan } = scanOf(c, 0), ny = scan.shots[0].seq.info.ny, kinds = new Map();
+    scan.shots.forEach((shot, i) => {
+      const p = drawn(shot), adcs = adcsOf(shot.seq), key = `${adcs.length} read-outs${adcs.some((a) => a.row === ny / 2) ? ", centre line" : ""}`;
+      if (!kinds.has(key)) kinds.set(key, { n: p.t.length, i });
+      assert.equal(p.t.length, kinds.get(key).n, `${c}: TR ${i + 1} is drawn from ${p.t.length} points, TR ${kinds.get(key).i + 1} (also ${key}) from ${kinds.get(key).n}`);
+      if (s.seq !== "FSE") return;
+      const ref = shot.seq.events.filter((e) => e.kind === "rf" && e.role === "refocus").map((e) => e.center).sort((a, b) => a - b);
+      let first = null;
+      for (let j = 0; j + 1 < ref.length; j++) {
+        if (adcs.some((a) => a.tc >= ref[j] && a.tc < ref[j + 1] && a.row === ny / 2)) continue;
+        const n = p.t.filter((t) => t >= ref[j] && t < ref[j + 1]).length;
+        first ??= { n, j };
+        assert.equal(n, first.n, `${c}, TR ${i + 1}: echo interval ${j + 1} is drawn from ${n} points, interval ${first.j + 1} from ${first.n}`);
+      }
+    });
+  }
 });
