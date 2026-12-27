@@ -109,7 +109,7 @@ const adcsOf = (seq) => seq.events.filter((e) => e.kind === "adc").sort((a, b) =
 const sampleSpan = (adc) => { const t = adcTimes(adc); return [Math.min(t[0], t[t.length - 1]), Math.max(t[0], t[t.length - 1])]; };
 const spread = (n) => [...new Set([0, ...Array.from({ length: 6 }, (_, k) => Math.round(((k + 1) * (n - 1)) / 7)), n - 1])];
 
-// Findings of 2026-12-27, reported to the owner and not yet settled: cases whose drawn path is over the limit on the page
+// Findings of 2026-12-27, which the owner decided the same day to leave as known cases: the drawn path is over the limit on the page
 // as it is. The limit is not loosened for them: the test fails if any other case goes over, and also if one of these
 // stops going over (then its line is removed). Largest gap measured: 0.069 grid step against 0.064, in the EPI turns.
 const OVER_3A = ["?seq=EPI&matrix=64&fov=120&bw=3000"];

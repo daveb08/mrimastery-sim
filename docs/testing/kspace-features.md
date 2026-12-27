@@ -243,7 +243,7 @@ The plan is `docs/superpowers/plans/2026-12-27-kspace-sweep.md`. Every combinati
 
 69 of the scans built carry a timing message (TE or TR too short, a gradient over the limit); the rules hold for what the page draws in those too.
 
-**The one finding (not fixed, the owner's decision):** in the EPI turns of `?seq=EPI&matrix=64&fov=120&bw=3000` the drawn path is 0.069 grid step from the exact one; the limit agreed for read-outs is 0.064 (0.1 % of 64 steps). On the 560-pixel picture that is about 0.60 pixel against a limit of about 0.56 pixel, so nothing can be seen. The case is named in the test (`OVER_3A`) so the suite stays green without the limit being loosened: the test fails if any other case goes over, and also if this one stops going over.
+**The one finding (the owner decided on 2026-12-27 to leave it as a known case; the page is not changed):** in the EPI turns of `?seq=EPI&matrix=64&fov=120&bw=3000` the drawn path is 0.069 grid step from the exact one; the limit agreed for read-outs is 0.064 (0.1 % of 64 steps). On the 560-pixel picture that is about 0.60 pixel against a limit of about 0.56 pixel, so nothing can be seen. The case is named in the test (`OVER_3A`) so the suite stays green without the limit being loosened: the test fails if any other case goes over, and also if this one stops going over.
 
 **Browser part** (`node tools/smoke.mjs kspace-sweep`, about 2 minutes 20 seconds, left out of a plain run; `--full` runs every page and this): 40 combinations opened and filled. For each: no page error, the k-space picture and the image are not blank, the time slider reaches the end of the last TR, the strip has every slice with one selected, every red message says what is drawn. All 40 pass.
 
