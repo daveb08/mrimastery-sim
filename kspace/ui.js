@@ -12,7 +12,7 @@ import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
 import { atlasAvailable, makePhantom, ATLASES } from "../phantom/brainweb.js";
 import { buildShots, stackCrossTalk, trReadout } from "./scan.js";
-import { toQuery, contrastNote, applies, clampSel, initialState, explorerParams, SEQ_DEFAULTS, RANGES, INVERSION_SEQS,
+import { toQuery, contrastNote, applies, clampSel, selAfterCount, emptySliceNote, initialState, explorerParams, SEQ_DEFAULTS, RANGES, INVERSION_SEQS,
   dixonBw, dixonTimes, dixonHandTimes, dixonGeometry, DIXON_FIELD } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
@@ -275,7 +275,10 @@ function set(key, value, rebuildControls = true) {
   }
   else if (key === "matrix") state.nx = state.ny = Number(value);
   else if (key === "inversion") { state.inversion = value; if (value !== "none") state.TR = Math.max(state.TR, INVERSION_TR[value]); }
-  else if (key === "slices") state.slices = Math.max(RANGES.slices[0], Math.min(RANGES.slices[1], Math.round(Number(value))));
+  else if (key === "slices") {
+    state.slices = Math.max(RANGES.slices[0], Math.min(RANGES.slices[1], Math.round(Number(value))));
+    state.sel = selAfterCount(state, state.slices); // the middle slice until the visitor has picked one
+  }
   else if (key === "gapPct") state.gapPct = Math.round(Number(value) / 10) * 10;
   else state[key] = typeof value === "string" && !isNaN(value) ? Number(value) : value;
   // Dixon starts at the lowest bandwidth that gives the earliest, closest echo pair on these gradients
@@ -649,7 +652,10 @@ function renderInfo() {
   $("passEndWrap").hidden = scan.C <= 1; // playing through the passes only means something when there are several
   $("passEnd").value = state.allPasses ? "all" : "stop";
   renderDixNote();
-  $("messages").innerHTML = note + from + passes + scan.errors.map((e) => `<div class="alert">${e}. ${errorNote(e)}</div>`).join("");
+  // a slice in air (the ends of a tall stack): say why the panels are empty and what to do
+  const air = emptySliceNote((scan.KE ?? [scan.K]).every((K) => !(K.max > 0)), state.sel, scan.N);
+  const empty = air ? `<div class="info" id="emptySlice">${air}</div>` : "";
+  $("messages").innerHTML = note + from + passes + empty + scan.errors.map((e) => `<div class="alert">${e}. ${errorNote(e)}</div>`).join("");
 }
 
 // Dixon: why these echo times, what the two k-spaces are, and what B0 does to the result.
@@ -728,7 +734,7 @@ function drawProfiles() {
       const p = e.points?.[0], px = scan.xt?.passes[scan.pass];
       if (!px || !p || p.curveNumber >= px.profiles.excite.length + px.profiles.refocus.length) return;
       const N2 = px.slices.length;
-      selectSlice(px.slices[p.curveNumber < N2 ? p.curveNumber : p.curveNumber - N2].index);
+      selectSlice(px.slices[p.curveNumber < N2 ? p.curveNumber : p.curveNumber - N2].index, false, true);
     });
   }
 }
@@ -763,7 +769,7 @@ function buildStrip() {
     const fig = document.createElement("figure");
     fig.dataset.j = j;
     fig.innerHTML = `<canvas class="thumb" width="${m}" height="${m}"></canvas><figcaption></figcaption>`;
-    fig.addEventListener("click", () => selectSlice(j));
+    fig.addEventListener("click", () => selectSlice(j, false, true));
     el.appendChild(fig);
   }
   tiles.set = []; tiles.now = undefined;
@@ -962,8 +968,10 @@ function imageRgba(rec, wl) {
 
 // choose which slice's k-space and image are shown (no new sequence or cross-talk calculation)
 // keepPlaying: playback has reached the end of a pass and carries on in the pass that holds slice j
-function selectSlice(j, keepPlaying = false) {
+// picked: the visitor chose it (a click), so it is kept when the number of slices changes and named in the address
+function selectSlice(j, keepPlaying = false, picked = false) {
   state.sel = clampSel(j, scan.N);
+  if (picked) state.selPicked = true;
   history.replaceState(null, "", `?${toQuery(state)}`);
   if (!keepPlaying) stop();
   if (scan.xt && scan.xt.slices[state.sel].pass !== scan.pass) { // another pass: its own sequence (cross-talk is cached)

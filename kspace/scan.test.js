@@ -4,7 +4,7 @@ import { speedCheck } from "../tools/speedcheck.js";
 import { buildShots, shotRows, stackCrossTalk, trReadout } from "./scan.js";
 import { excitesOf } from "./strip.js";
 import { crossTalk, TISSUE_T1 } from "../shared/crosstalk.js";
-import { initialState, explorerParams, explorerUrl } from "./settings.js";
+import { initialState, explorerParams, explorerUrl, clampSel } from "./settings.js";
 import { protocolTiming, PROTOCOL_DEFAULTS } from "../contrast/protocol.js";
 import { defaultParams, computeModel } from "../contrast/physics.js";
 import { BUILDERS, DEFAULTS } from "../shared/sequence.js";
@@ -210,8 +210,10 @@ test("FLAIR stack opened from the contrast page: the explorer's middle-slice CSF
   const p = { ...defaultParams("FLAIR", "3.0T"), ...PROTOCOL_DEFAULTS, freqMatrix: 256, phaseMatrix: 256, fovRead: 280, fovPhase: 280, slices: 12, gapPct: 20, invThick: 2 };
   const shift = middleSliceIrShift(p), want = labelSignals(computeModel(p, { irShift: shift }), p);
   const st = initialState("?" + explorerUrl("../kspace/", p, protocolTiming(p)).split("?")[1]), P = explorerParams(st);
-  assert.deepEqual([P.inversion, P.slices, P.invThick, st.sel], ["IR", 12, 2, 5]);
-  const xt = stackCrossTalk("FSE", P, TISSUE_T1()), sl = xt.slices[st.sel];
+  // the link names no slice, so the explorer shows the middle one (as the page does: clampSel)
+  const sel = clampSel(st.sel, P.slices);
+  assert.deepEqual([P.inversion, P.slices, P.invThick, st.sel, sel], ["IR", 12, 2, undefined, 5]);
+  const xt = stackCrossTalk("FSE", P, TISSUE_T1()), sl = xt.slices[sel];
   const mine = irShiftOf(sl);
   assert.ok(Math.abs(mine.CSF - shift.CSF) < 1e-6, `explorer shift ${mine.CSF}, contrast page ${shift.CSF}`);
   const got = sliceLabelSignals(p, sl, true);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromQuery, toQuery, fromContrast, contrastNote, nearestMatrix, explorerUrl, clampSel, initialState, explorerParams } from "./settings.js";
+import { fromQuery, toQuery, fromContrast, contrastNote, nearestMatrix, explorerUrl, clampSel, initialState, explorerParams, selAfterCount, emptySliceNote } from "./settings.js";
 import { defaultParams } from "../contrast/physics.js";
 import { protocolTiming, PROTOCOL_DEFAULTS } from "../contrast/protocol.js";
 
@@ -74,7 +74,7 @@ test("the contrast settings carry over: TE, TR, flip, ETL, matrix, FOV, bandwidt
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 test("multi-slice settings round-trip and vanish when there is one slice", () => {
-  const s = { seq: "SE", slices: 7, gapPct: 30, sliceOrder: "sequential", sel: 2 };
+  const s = { seq: "SE", slices: 7, gapPct: 30, sliceOrder: "sequential", sel: 2, selPicked: true };
   assert.deepEqual(pick(fromQuery(`?${toQuery(s)}`), ["slices", "gapPct", "sliceOrder", "sel"]), pick(s, ["slices", "gapPct", "sliceOrder", "sel"]));
   assert.equal(toQuery({ seq: "SE", slices: 1, gapPct: 30, sliceOrder: "sequential", sel: 0 }), "seq=SE");
   assert.equal(fromQuery("?slices=99").slices, 32);
@@ -102,7 +102,8 @@ test("fromContrast carries the slice settings and the resolved concatenations of
   const s = fromContrast(p, timing);
   assert.deepEqual([s.slices, s.gapPct, s.sliceOrder, s.conc, s.sel], [20, 30, "sequential", timing.concatenations, 9]);
   const back = fromQuery(explorerUrl("../kspace/", p, timing).split("?")[1]);
-  assert.deepEqual([back.slices, back.conc, back.sel], [20, timing.concatenations, 9]);
+  // the link names no slice (nobody picked one): the explorer shows the middle one
+  assert.deepEqual([back.slices, back.conc, back.sel, clampSel(back.sel, 20)], [20, timing.concatenations, undefined, 9]);
   // one slice, or no timing, or double inversion: one slice as before
   assert.equal(fromContrast(p).slices, undefined);
   assert.equal(fromContrast({ ...p, slices: 1 }, protocolTiming({ ...p, slices: 1 })).slices, undefined);
@@ -170,7 +171,7 @@ test("fromContrast carries a FLAIR or STIR stack with its inversion thickness", 
   const t = protocolTiming(flair), s = fromContrast(flair, t);
   assert.deepEqual([s.seq, s.inversion, s.TI, s.slices, s.gapPct, s.conc, s.sel, s.invThick], ["FSE", "IR", 2500, 12, 20, t.concatenations, 5, 2]);
   const back = fromQuery(explorerUrl("../kspace/", flair, t).split("?")[1]);
-  assert.deepEqual([back.inversion, back.slices, back.invThick, back.sel], ["IR", 12, 2, 5]);
+  assert.deepEqual([back.inversion, back.slices, back.invThick, back.sel, clampSel(back.sel, 12)], ["IR", 12, 2, undefined, 5]);
   const stir = { ...defaultParams("STIR", "3.0T"), ...PROTOCOL_DEFAULTS, slices: 6 };
   assert.equal(fromContrast(stir, protocolTiming(stir)).invThick, 1);
   assert.equal(fromContrast({ ...flair, invThick: undefined }, t).invThick, 2);
@@ -283,4 +284,28 @@ test("playing through every pass is kept in the address only when on and with se
   assert.ok(!toQuery({ seq: "SE", slices: 1, allPasses: true }).includes("passes"));
   assert.equal(fromQuery("slices=6&passes=all").allPasses, true);
   assert.equal(fromQuery("slices=6&passes=yes").allPasses, undefined);
+});
+
+test("the selected slice is in the address only when the visitor picked it, and an address that names one counts as a pick", () => {
+  assert.equal(toQuery({ seq: "SE", slices: 16, sel: 7 }), "seq=SE&slices=16");
+  assert.equal(toQuery({ seq: "SE", slices: 16, sel: 3, selPicked: true }), "seq=SE&slices=16&sel=3");
+  assert.equal(fromQuery("?seq=SE&slices=16&sel=3").selPicked, true);
+  assert.equal(fromQuery("?seq=SE&slices=16").selPicked, undefined);
+  assert.equal(initialState("?seq=SE&slices=16").selPicked, undefined);
+});
+
+test("a new number of slices: the middle slice until the visitor has picked one, then their slice while it exists", () => {
+  assert.equal(selAfterCount({ sel: 0 }, 16), 7);            // one slice before: slice 1 was the only choice, not a pick
+  assert.equal(selAfterCount({ sel: 7 }, 32), 15);           // still following the middle
+  assert.equal(selAfterCount({ sel: 7 }, 1), 0);
+  assert.equal(selAfterCount({ sel: 2, selPicked: true }, 16), 2);
+  assert.equal(selAfterCount({ sel: 20, selPicked: true }, 16), 7); // their slice is gone: the middle one
+});
+
+test("a selected slice with no tissue is said to be empty, with a way out", () => {
+  assert.equal(emptySliceNote(false, 0, 16), "");
+  assert.equal(emptySliceNote(true, 0, 1), ""); // one slice: there is no other slice to point to
+  const note = emptySliceNote(true, 0, 16);
+  assert.match(note, /^No tissue in slice 1 of 16/);
+  assert.match(note, /another slice/);
 });

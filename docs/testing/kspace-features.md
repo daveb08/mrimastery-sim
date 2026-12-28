@@ -131,6 +131,8 @@ checked for all five sequences, for one and several slices, and for one and two 
 | H9 | Tissue menu on the profile plot | Mz curve for white matter, grey matter, CSF or fat | **Yes** (page: "tissue menu on the profile plot ...", against 1 − exp(−TR/T1)) | |
 | H10 | Click a profile curve to select that slice | As H3 | **Yes** (page: "a click on a slice's gold curve ...", with mouse events made by the check, not a real mouse) | |
 | H11 | One window and level across thumbnails | A dimmer slice has lost signal | **Yes** (page: "thumbnails share one window and level ...") | |
+| H12 | The middle slice is shown until the visitor picks one (added 2026-12-28) | Changing the number of slices selects the middle slice; after a click on a slice, or with `sel=` in the address, that slice is kept while it exists. Only a picked slice is named in the address | **Yes** (unit: `selAfterCount`, address rule; page: "slices raised to 32, nothing picked…", "slices lowered to 16 after the pick…") | |
+| H13 | "No tissue in slice n" (added 2026-12-28) | When the selected slice holds no tissue (the ends of a tall stack), a line under the settings says so and points to the row of slices | **Yes** (unit: `emptySliceNote`; page: "selected slice in air: the page says so", "a click on slice 1 of 32…") | |
 
 ## I. Phantom
 

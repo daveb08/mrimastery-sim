@@ -33,6 +33,12 @@ export const INV_THICK_DEFAULT = 2; // a Siemens-like default for head FLAIR, wh
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 // The selected slice (an index into the stack of n): an integer in 0..n-1, else the middle one.
 export const clampSel = (sel, n) => (Number.isInteger(sel) && sel >= 0 && sel < n ? sel : Math.floor((n - 1) / 2));
+// The selected slice after the number of slices changed to n. Until the visitor has picked a slice (a click, or an
+// address that names one: s.selPicked), the middle slice is shown, because the ends of a tall stack lie outside the head.
+export const selAfterCount = (s, n) => clampSel(s.selPicked ? s.sel : undefined, n);
+// What the page says when the selected slice (index sel of n) holds no tissue; nothing with one slice.
+export const emptySliceNote = (empty, sel, n) => (empty && n > 1
+  ? `No tissue in slice ${sel + 1} of ${n}: it lies outside the head, so its k-space and image stay empty. Click another slice under “Slices in spatial order” to show it.` : "");
 export const nearestMatrix = (n) => MATRICES.reduce((best, m) => (Math.abs(Math.log(m / n)) < Math.abs(Math.log(best / n)) ? m : best), 128);
 
 // Settings found in a query string (unknown or out-of-range values are ignored or clamped).
@@ -53,7 +59,7 @@ export function fromQuery(search) {
   const conc = q.get(KEYS.conc);
   if (conc === "auto") out.conc = "auto";
   else if (conc !== null && /^\d+$/.test(conc) && Number(conc) >= 1) out.conc = Math.min(Number(conc), RANGES.slices[1]);
-  if (q.has(KEYS.sel) && Number.isFinite(Number(q.get(KEYS.sel)))) out.sel = clamp(Math.round(Number(q.get(KEYS.sel))), [0, 31]);
+  if (q.has(KEYS.sel) && Number.isFinite(Number(q.get(KEYS.sel)))) { out.sel = clamp(Math.round(Number(q.get(KEYS.sel))), [0, 31]); out.selPicked = true; }
   if (q.has(KEYS.ny)) { const n = nearestMatrix(Number(q.get(KEYS.ny)) || 128); out.nx = out.ny = n; }
   if (["20", "40", "80"].includes(q.get(KEYS.gMax))) out.gMax = Number(q.get(KEYS.gMax));
   if (["70", "150", "200"].includes(q.get(KEYS.slew))) out.slew = Number(q.get(KEYS.slew));
@@ -88,6 +94,7 @@ export function toQuery(s) {
   const q = new URLSearchParams();
   for (const [key, name] of Object.entries(KEYS)) {
     if (s[key] === undefined || s[key] === null || !applies(key, s)) continue;
+    if (key === "sel" && !s.selPicked) continue; // the middle slice by default: only a picked slice is named
     if (key === "dixAuto") { if (s.dixAuto === false) q.set(name, "0"); continue; } // automatic is the default
     if (key === "allPasses") { if (s.allPasses === true) q.set(name, "all"); continue; } // stopping is the default
     q.set(name, String(s[key]));

@@ -848,7 +848,7 @@ const PAGES = [
       return v.bottom <= s.top + 1; })()`],
     ["expect", "FLAIR with 12 slices: the explorer link carries the stack, the inversion and its thickness", `(() => {
       const q = new URL(document.getElementById("kExplorer").href).searchParams;
-      return (q.get("slices") === "12" && q.get("inv") === "IR" && q.get("invt") === "2" && q.get("sel") === "5") || document.getElementById("kExplorer").href; })()`],
+      return (q.get("slices") === "12" && q.get("inv") === "IR" && q.get("invt") === "2" && !q.has("sel")) || document.getElementById("kExplorer").href; })()`],
     ["expect", "the strip's words TI, invert, read and idle each have a '?' explanation; focusing TI's opens it", `(() => {
       const btn = (id) => document.getElementById(id).nextElementSibling;
       const all = ["trhTI", "trhInv", "trhRead", "trhIdle"].every((id) => btn(id)?.classList.contains("hint-btn") && btn(id).checkVisibility());
@@ -961,8 +961,9 @@ const PAGES = [
     // the link to the explorer carries the stack and the resolved concatenations; the explorer opens on the middle slice
     ["set", "seq", "GRE"], ["click", "tabBtnGeometry"], ["set", "c_slices", 32], ["set", "c_TR", 500], ["set", "c_TE", 100], ["click", "tabBtnKspace"],
     ["expect", "the explorer link carries 32 slices and the concatenations", `(() => { const q = new URL(document.getElementById("kExplorer").href).searchParams;
-      return (q.get("slices") === "32" && Number(q.get("conc")) > 1 && q.get("sel") === "15") || document.getElementById("kExplorer").href; })()`],
+      return (q.get("slices") === "32" && Number(q.get("conc")) > 1 && !q.has("sel")) || document.getElementById("kExplorer").href; })()`],
     ["open", `document.getElementById("kExplorer").href`],
+    ["expect", "explorer from the link: the middle slice (16 of 32) is shown", `document.querySelector(".kpanels .slice-of").textContent.includes("slice 16 of 32") || document.querySelector(".kpanels .slice-of").textContent`],
     ["expect", "explorer from the link: 'Pass k of C' with the linked C, and the strip dims the other passes", `(() => {
       const C = new URLSearchParams(location.search).get("conc"), t = document.getElementById("passNote").innerText;
       return (document.getElementById("passNote").checkVisibility() && t.startsWith("Pass ") && t.includes(" of " + C + " · slices played in the order ")
@@ -1147,6 +1148,21 @@ const PAGES = [
     ["url", "?seq=SE"], ["set", "k_slices", 5],
     ["expect", "slices 5: gap and order shown", `!!document.getElementById("k_gapPct")?.checkVisibility() && !!document.getElementById("k_sliceOrder")?.checkVisibility()`],
     ["expect", "slices 5: inversion still offered", `!!document.getElementById("k_inversion")?.checkVisibility()`],
+    // the middle slice is shown until the visitor picks one (slice 1 of a tall stack is outside the head)
+    ["set", "k_slices", 32], ["wait", 2500],
+    ["expect", "slices raised to 32, nothing picked: slice 16 is shown, the address names no slice, nothing says 'no tissue'", `(() => {
+      const of = document.querySelector(".kpanels .slice-of").textContent, air = document.getElementById("emptySlice");
+      return (of.includes("slice 16 of 32") && !/sel=/.test(location.search) && !air) || of + " | " + location.search + " | " + air?.textContent; })()`],
+    ["set", "k_slices", 12], ["wait", 1500],
+    ["expect", "slices lowered to 12, nothing picked: slice 6 is shown", `document.querySelector(".kpanels .slice-of").textContent.includes("slice 6 of 12") || document.querySelector(".kpanels .slice-of").textContent`],
+    ["set", "k_slices", 32], ["wait", 2500],
+    ["expect", "a click on slice 1 of 32: it is shown, named in the address, and said to hold no tissue", `(async () => {
+      document.querySelector("#strip figure").click();
+      await new Promise((r) => setTimeout(r, 1500));
+      const of = document.querySelector(".kpanels .slice-of").textContent, air = document.getElementById("emptySlice")?.textContent ?? "";
+      return (of.includes("slice 1 of 32") && /sel=0(&|$)/.test(location.search) && air.startsWith("No tissue in slice 1 of 32")) || of + " | " + location.search + " | " + air; })()`],
+    ["set", "k_slices", 16], ["wait", 1500],
+    ["expect", "slices lowered to 16 after the pick: slice 1 stays selected", `(document.querySelector(".kpanels .slice-of").textContent.includes("slice 1 of 16") && /sel=0(&|$)/.test(location.search)) || document.querySelector(".kpanels .slice-of").textContent + " | " + location.search`],
     ["set", "k_slices", 1],
     ["expect", "slices 1: inversion shown, gap hidden", `!!document.getElementById("k_inversion")?.checkVisibility() && !document.getElementById("k_gapPct")?.checkVisibility()`],
     // one inversion per slice with several slices (FLAIR): interleaved inversions, residual CSF under every thumbnail
@@ -1183,6 +1199,7 @@ const PAGES = [
     ["expect", "tall stack: four legend entries (selected, other slices, refocusing, Mz)", `document.querySelectorAll("#profilePlot .legend .traces").length === 4`],
     ["url", "?seq=FSE&slices=32&slice=10&gap=100&sel=0"], ["click", "fillAll"],
     ["expect", "selected slice in air: no NaN in the diagram", `!document.getElementById("diagram").innerHTML.includes("NaN")`],
+    ["expect", "selected slice in air: the page says so", `document.getElementById("emptySlice")?.textContent.startsWith("No tissue in slice 1 of 32") || "note: " + document.getElementById("emptySlice")?.textContent`],
     ["expect", "selected slice in air: image is black", `(() => { const d = document.getElementById("rCanvas").getContext("2d").getImageData(0, 0, 1, 1).data; return d[0] === 0 && d[1] === 0 && d[2] === 0; })()`],
     // two-point Dixon: two k-spaces, one image with four buttons, B0 non-uniformity
     ["url", "?seq=GRE"],

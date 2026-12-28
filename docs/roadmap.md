@@ -207,4 +207,5 @@ artifacts).
   contrast pages, which use the same data. Options when it is picked up: (1) set everything outside the head above the
   scalp top to air (read `data/colin27/LICENSE` first: is a modified copy allowed, and how must it be marked);
   (2) keep slices from being placed above the head; (3) explain it in the anatomy note. Related: slices in air (the
-  bottom of a tall stack) are acquired but stay empty, and nothing on the page says "no tissue in this slice".
+  bottom of a tall stack) are acquired but stay empty. Built 2026-12-28 for the k-space explorer (branch `kspace-middle-slice`): the
+  middle slice is shown until the visitor picks one, and a selected slice without tissue says "No tissue in slice n".
