@@ -32,6 +32,15 @@
 <small id="count">Explore the scanner &nbsp; · &nbsp; 0 of 6</small>
 <h3 id="name">What does each part do?</h3>
 <p id="description">Select a colored dot or a component name to explore the six parts in any order.</p>
+<aside id="fields" class="note" hidden>
+<strong>Why do we need both?</strong>
+<p>Shim coils correct unwanted variations in the magnetic field. Gradient coils introduce controlled variations to tell us where signals originate.</p>
+</aside>
+<aside id="sound" class="note" hidden>
+<strong>Why does an MRI scanner make so much noise?</strong>
+<p>Rapidly switching the electrical currents in the gradient coils creates rapidly changing magnetic fields. These relatively small magnetic fields interact with the strong main magnetic field (B₀), producing physical forces that cause the gradient coil assembly and surrounding bore structure to vibrate and generate sound, much like an audio speaker.</p>
+<b>You can think of the MRI scanner bore as a giant loudspeaker!</b>
+</aside>
 </div>
 <div id="next" hidden><button class="primary" data-go="experiment">Try the experiment ↓</button></div>
 </div>
@@ -39,7 +48,12 @@
 <section id="experiment" tabindex="-1">
 <small>02 &nbsp; Virtual experiment</small>
 <h2>What happens if one part is missing?</h2>
-<p>Choose a part to leave out of the test scan. Start with the gradient coils. Can you still record a signal?</p>
+<p>Try these three comparisons or leave out any part below. Predict the result before you select each one.</p>
+<div id="investigate" role="group" aria-label="Suggested experiments">
+<button data-part="gradients"><strong>1 &nbsp; Without gradient coils</strong>Can I record a signal without knowing its location?</button>
+<button data-part="receive"><strong>2 &nbsp; Without the RF receive coil</strong>Can I collect any MRI data?</button>
+<button data-part="computer"><strong>3 &nbsp; Without the computer</strong>What remains before image reconstruction?</button>
+</div>
 <div class="split">
 <div>
 <div class="screens">
@@ -64,10 +78,35 @@
 </div>
 </section>
 <section id="quiz" tabindex="-1">
-<small>03 &nbsp; Quick check</small>
+<small>03 &nbsp; Quick check · 1 of 2</small>
 <h2>The scanner records a strong signal, but its location is unknown. Which part encodes where the signal came from?</h2>
 <div id="choices" class="options"></div>
 <div id="hint" role="status"></div>
+<div id="second">
+<small>Quick check · 2 of 2</small>
+<h2 id="rf-question">Which two components work together to excite hydrogen nuclei and detect the resulting MRI signal?</h2>
+<div id="pairs" class="options" role="group" aria-labelledby="rf-question">
+<button data-hint="The magnet provides the steady field and the gradients encode position. Which coil sends a pulse?">Main magnet and gradient coils</button>
+<button data-correct>Body RF transmit coil and RF receive coil</button>
+<button data-hint="Shims improve field uniformity and the computer reconstructs the image. Which coils send and detect radiofrequency signals?">Shim coils and computer</button>
+<button data-hint="The receive coil detects the signal. Which coil sends the radiofrequency pulse that starts it?">Gradient coils and RF receive coil</button>
+</div>
+<div id="pair-hint" role="status"></div>
+</div>
+</section>
+<section id="recap">
+<small>Lesson 2 &nbsp; / &nbsp; Review</small>
+<h2>What have you learned?</h2>
+<dl>
+<div><dt>Main magnet</dt><dd>Establishes the steady magnetic field.</dd></div>
+<div><dt>Shim coils</dt><dd>Make the field more uniform.</dd></div>
+<div><dt>Gradient coils</dt><dd>Encode where signals come from.</dd></div>
+<div><dt>Body RF transmit coil</dt><dd>Excites hydrogen nuclei.</dd></div>
+<div><dt>RF receive coil</dt><dd>Detects the MRI signal.</dd></div>
+<div><dt>Computer</dt><dd>Reconstructs the image.</dd></div>
+</dl>
+<p class="note"><strong>The key idea</strong><br>An MRI image requires a detectable signal, information about where that signal originated, and a way to reconstruct the image.</p>
+<small>Something to think about</small><h3>Why do hydrogen nuclei respond to magnetic fields and radiofrequency pulses in the first place?</h3>
 <div class="row"><button data-go="experiment">Compare scans again ↑</button><button id="restart">Restart lesson</button><a href="../">Return to Lesson 1</a></div>
 </section>
 <details><summary>About this model and the anatomy</summary>

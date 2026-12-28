@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const parts = {
   magnet: {
     name: "Main magnet (B₀)", color: "#48afff", geometry: [62.78,22.48, 78,5,10],
-    description: "The steady magnetic field, called B₀, gives hydrogen nuclei a slight preference for alignment along the field. Together they produce a small net magnetization.",
+    description: "Hydrogen nuclei behave like tiny magnets. In the strong magnetic field (B₀), slightly more align with the field than against it. Together, they produce a small overall magnetic effect called net magnetization.",
     outcome: "Without B₀ there’s no net magnetization for the radiofrequency pulse to tip in this scan."
   },
   shim: {
@@ -15,7 +15,7 @@ const parts = {
   },
   gradients: {
     name: "Gradient coils", color: "#79ee72", geometry: [55.71,37.1, 79,26,12],
-    description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal. Rapid electrical current switching makes the familiar knocking sound.",
+    description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal.",
     outcome: "The receive coil still picks up a signal. Without gradients, signals from different locations mix together and the computer can’t place them on the image."
   },
   transmit: {
@@ -31,7 +31,7 @@ const parts = {
   computer: {
     name: "Computer", color: "#49eff2", geometry: [79.75,63.71, 85,56,13],
     description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called image reconstruction.",
-    outcome: "The scanner still collects raw MRI data in what is called k-space. The computer converts these data into an image through a process called image reconstruction."
+    outcome: "The scanner has collected raw MRI data in k-space. Without image reconstruction, these data remain in k-space and cannot be displayed as an anatomical image."
   }
 };
 const visited = new Set();
@@ -59,6 +59,9 @@ function explore(id) {
   $("name").textContent = name;
   $("name").style.color = color;
   $("description").textContent = description;
+  $("sound").hidden = id !== "gradients";
+  $("fields").hidden = !(["shim","gradients"].includes(id) &&
+    visited.has("shim") && visited.has("gradients"));
   $("next").hidden = false;
   if (matchMedia("(max-width: 900px)").matches)
     $("info").scrollIntoView({block:"nearest"});
@@ -107,6 +110,8 @@ function run(id) {
   omission = id;
   const {signal,encoded,image} = scan(id);
   select("omit",id);
+  for (const prompt of document.querySelectorAll("#investigate button"))
+    prompt.setAttribute("aria-pressed", prompt.dataset.part === id);
   $("condition").textContent = id ? "Without " + parts[id].name : "Test · All parts";
   $("test").querySelector("b").textContent = signal ? "Signal recorded" : "No signal recorded";
   const kOnly = encoded && !image;
@@ -135,6 +140,8 @@ function compare(id) {
   if (matchMedia("(max-width: 900px)").matches)
     document.querySelector(".screens").scrollIntoView({block:"start"});
 }
+for (const prompt of document.querySelectorAll("#investigate button"))
+  prompt.onclick = () => compare(prompt.dataset.part);
 $("reset").onclick = () => compare(null);
 function check(id) {
   select("choices",id);
@@ -146,6 +153,18 @@ function check(id) {
     receive:"The receive coil already detected a signal. Which coils help distinguish one location from another?",
     magnet:"The main magnet provides a steady field. Which coils vary it with position?"
   }[id];
+  $("hint").scrollIntoView({block:"nearest"});
+}
+const pairs = document.querySelectorAll("#pairs button");
+for (const pair of pairs) {
+  pair.setAttribute("aria-pressed", false);
+  pair.onclick = () => {
+    for (const option of pairs) option.setAttribute("aria-pressed", option === pair);
+    $("pair-hint").textContent = pair.hasAttribute("data-correct")
+      ? "Exactly! The transmit coil delivers the radiofrequency pulse, and the receive coil detects the resulting signal."
+      : pair.dataset.hint;
+    $("pair-hint").scrollIntoView({block:"nearest"});
+  };
 }
 run(null);
 try {

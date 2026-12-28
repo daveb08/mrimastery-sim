@@ -31,7 +31,7 @@ p,#hint,#result {color:#c4cfe0;margin:12px 0 22px}
 #predict,#answer:not(:empty) {border-bottom:1px solid #303948;padding-bottom:24px;margin-bottom:24px}
 #answer:empty {display:none}
 section {scroll-margin-top:18px}
-#experiment,#quiz,details {border-top:1px solid #303948;padding-top:32px;margin-top:48px}
+#experiment,#quiz,#recap,details {border-top:1px solid #303948;padding-top:32px;margin-top:48px}
 #experiment .split {grid-template-columns:1.55fr 1fr}
 .screens {scroll-margin-top:10px;display:grid;grid-template-columns:1fr 1fr;background:#04070c;border:1px solid #303948;border-radius:12px;text-align:center}
 .screens>div {padding:10px 5% 18px;display:grid;grid-template-rows:1fr auto auto auto auto;align-items:center}
@@ -48,8 +48,7 @@ canvas:not([hidden]) {display:block}
 #omit {grid-template-columns:1fr 1fr}
 #reset {margin-left:auto}
 #result,#hint:not(:empty) {border-left:3px solid #74aaff;padding-left:14px}
-#quiz {min-height:70vh}
-#quiz .row {margin-top:32px}
+#recap .row {margin-top:32px}
 summary {cursor:pointer}
 details {color:#b9c6dc}
 @media(max-width:1050px){
@@ -81,3 +80,31 @@ main {max-width:720px;width:92%}
 }
 #resources:not([hidden]) {display:flex;flex-wrap:wrap;gap:12px 22px;margin-bottom:22px}
 #output span {padding:8px}
+.note,#pair-hint:not(:empty) {border-left:3px solid #74aaff;padding:4px 0 4px 14px;margin:16px 0;color:#c4cfe0}
+.note strong {color:#fff}
+.note p {margin:6px 0 0}
+#sound {border-color:#79ee72}
+#sound b {display:block;margin-top:10px;color:#afffaa}
+#fields {border-color:#ffe426}
+#info {scroll-margin-top:16px}
+#investigate,#recap dl {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 26px}
+#investigate button {text-align:left;color:#c4cfe0;font-size:15px;font-weight:500}
+#investigate strong {display:block;color:var(--accent);margin-bottom:4px}
+[data-part=gradients] {--accent:#79ee72}
+[data-part=receive] {--accent:#d08aff}
+[data-part=computer] {--accent:#49eff2}
+#second {margin-top:36px}
+#pairs {grid-template-columns:repeat(2,1fr)}
+#pairs button:before {border:1px solid #98abc7;background:transparent}
+#pairs button[aria-pressed=true]:before {background:#8abaff}
+#recap dt {font-weight:800}
+#recap dd {margin:2px 0;color:#c4cfe0}
+#recap h3 {margin-top:8px;max-width:42em}
+@media(max-width:900px){
+  #investigate {grid-template-columns:1fr;gap:8px}
+  #recap dl {grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:600px){
+  #pairs,#recap dl {grid-template-columns:1fr}
+  #recap {margin-top:30px}
+}
