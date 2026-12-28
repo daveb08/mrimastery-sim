@@ -26,12 +26,12 @@ const parts = {
   receive: {
     name: "RF receive coil", color: "#d08aff", geometry: [38.55,49.4, 1,39,11],
     description: "The changing magnetic field induces a tiny voltage in this coil. Placing it close to the body helps it pick up the signal from the area being scanned.",
-    outcome: "The magnetization still rotates, but without the RF receive coil we record no signal. That leaves us with no k-space data and no image."
+    outcome: "Without a recorded signal, there are no raw MRI data to fill k-space and no image to reconstruct."
   },
   computer: {
     name: "Computer", color: "#49eff2", geometry: [79.75,63.71, 85,56,13],
     description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called image reconstruction.",
-    outcome: "The bright spots show the strength of the recorded data in k-space. Each point describes a pattern across the whole slice. Image reconstruction combines these patterns to make the brain image."
+    outcome: "The scanner still collects raw MRI data in what is called k-space. The computer converts these data into an image through a process called image reconstruction."
   }
 };
 const visited = new Set();
@@ -112,12 +112,12 @@ function run(id) {
   const kOnly = encoded && !image;
   $("spectrum").hidden = !kOnly;
   $("resources").hidden = !kOnly;
-  $("position").textContent = kOnly ? "k-space only" : encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
+  $("position").textContent = kOnly ? "Raw data (k-space)" : encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
   testTrace.setAttribute("d",signal ? wave : "M0 33H300");
   test.hidden = !image;
   const empty = $("output").querySelector("span");
   empty.hidden = !!image || kOnly;
-  empty.textContent = signal ? "No image" : "No k-space data or image";
+  empty.textContent = signal ? "No image" : "No raw data or image";
   const ctx = test.getContext("2d");
   ctx.drawImage(reference,0,0);
   if (image === "uneven") {
