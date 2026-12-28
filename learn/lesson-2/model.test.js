@@ -15,3 +15,10 @@ for (const [missing, signal, encoded, image] of [
     assert.deepEqual(scan(missing), { signal, encoded, image });
   });
 }
+
+test("Only the missing computer leaves k-space without an image", () => {
+  for (const part of [null, "magnet", "shim", "gradients", "transmit", "receive", "computer"]) {
+    const { encoded, image } = scan(part);
+    assert.equal(encoded && !image, part === "computer");
+  }
+});

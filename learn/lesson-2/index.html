@@ -44,7 +44,7 @@
 <div class="screens">
 <div><h3>Full scanner</h3><canvas width="256" height="256" aria-label="Reference T2-weighted brain slice"></canvas>
 <svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b>Signal recorded</b><span>Position encoded</span></div>
-<div id="test"><h3 id="condition">Test scan</h3><div id="output"><canvas width="256" height="256" aria-label="Test brain slice"></canvas><span hidden>No image</span></div>
+<div id="test"><h3 id="condition">Test scan</h3><div id="output"><canvas width="256" height="256" aria-label="Test brain slice"></canvas><canvas id="spectrum" width="256" height="256" hidden aria-label="K-space magnitude of the reference brain slice"></canvas><span hidden>No image</span></div>
 <svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b></b><span id="position"></span></div>
 </div>
 <p id="load" role="status">Loading the brain slice…</p>
@@ -54,6 +54,10 @@
 <div class="row"><strong>Leave out one part</strong><button id="reset">Restore all</button></div>
 <div class="options" id="omit" role="group" aria-label="Omit one component"></div>
 <div id="result" role="status"></div>
+<div id="resources" hidden>
+<a href="../../explainers/k-space/" target="_blank" rel="noopener">Read the k-space explainer ↗</a>
+<a href="../../kspace/" target="_blank" rel="noopener">Try the k-space simulator ↗</a>
+</div>
 <button class="primary" data-go="quiz">Check your understanding ↓</button>
 </div>
 </div>
@@ -66,9 +70,8 @@
 <div class="row"><button data-go="experiment">Compare scans again ↑</button><button id="restart">Restart lesson</button><a href="../">Return to Lesson 1</a></div>
 </section>
 <details><summary>About this model and the anatomy</summary>
-<p>This thought experiment assumes conventional MRI with one effective receive channel. The computer represents only the image reconstruction step. The drawings and signal traces are schematic. The dark patch illustrates one possible effect of poor shimming. Its shape and severity depend on the scan.</p>
+<p>This thought experiment assumes conventional MRI with one effective receive channel. The computer represents only the image reconstruction step. The k-space display shows the magnitude of the Fourier transform of the reference slice on a logarithmic scale. The drawings and signal traces are schematic. The dark patch illustrates one possible effect of poor shimming. Its shape and severity depend on the scan.</p>
 <p>Simulated T2-weighted image using the same Colin27 slice as Lesson 1. Copyright (C) 1993–2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. <a href="../../data/colin27/LICENSE">License and citations</a></p></details>
 </main>
 <script type="module" src="lesson.js"></script>
 </body></html>
-

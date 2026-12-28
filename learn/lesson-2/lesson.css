@@ -77,5 +77,5 @@ main {max-width:720px;width:92%}
 #result {font-size:15px}
 .path {font-size:13px}
 }
-
-
+#resources:not([hidden]) {display:flex;flex-wrap:wrap;gap:12px 22px;margin-bottom:22px}
+#output span {padding:8px}

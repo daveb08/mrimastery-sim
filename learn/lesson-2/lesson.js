@@ -1,5 +1,5 @@
 import { scan } from "./model.js";
-import { WEIGHTINGS, labelLut } from "../../home/showcase.js";
+import { WEIGHTINGS, labelLut, imageFromLabels, kspaceOf } from "../../home/showcase.js";
 
 const $ = id => document.getElementById(id);
 const parts = {
@@ -15,7 +15,7 @@ const parts = {
   },
   gradients: {
     name: "Gradient coils", color: "#79ee72", geometry: [55.71,37.1, 79,26,12],
-    description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal. Rapid switching makes the familiar knocking sound.",
+    description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal. Rapid electrical current switching makes the familiar knocking sound.",
     outcome: "The receive coil still picks up a signal. Without gradients, signals from different locations mix together and the computer can’t place them on the image."
   },
   transmit: {
@@ -26,12 +26,12 @@ const parts = {
   receive: {
     name: "RF receive coil", color: "#d08aff", geometry: [38.55,49.4, 1,39,11],
     description: "The changing magnetic field induces a tiny voltage in this coil. Placing it close to the body helps it pick up the signal from the area being scanned.",
-    outcome: "The magnetization is still rotating, but there’s no receive coil to turn that changing field into a recorded signal."
+    outcome: "The magnetization still rotates, but without the RF receive coil we record no signal. That leaves us with no k-space data and no image."
   },
   computer: {
     name: "Computer", color: "#49eff2", geometry: [79.75,63.71, 85,56,13],
-    description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called reconstruction.",
-    outcome: "The recorded data still contain position information. Without reconstruction, those data never become a picture."
+    description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called image reconstruction.",
+    outcome: "The bright spots show the strength of the recorded data in k-space. Each point describes a pattern across the whole slice. Image reconstruction combines these patterns to make the brain image."
   }
 };
 const visited = new Set();
@@ -109,10 +109,15 @@ function run(id) {
   select("omit",id);
   $("condition").textContent = id ? "Without " + parts[id].name : "Test · All parts";
   $("test").querySelector("b").textContent = signal ? "Signal recorded" : "No signal recorded";
-  $("position").textContent = encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
+  const kOnly = encoded && !image;
+  $("spectrum").hidden = !kOnly;
+  $("resources").hidden = !kOnly;
+  $("position").textContent = kOnly ? "k-space only" : encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
   testTrace.setAttribute("d",signal ? wave : "M0 33H300");
   test.hidden = !image;
-  $("output").querySelector("span").hidden = !!image;
+  const empty = $("output").querySelector("span");
+  empty.hidden = !!image || kOnly;
+  empty.textContent = signal ? "No image" : "No k-space data or image";
   const ctx = test.getContext("2d");
   ctx.drawImage(reference,0,0);
   if (image === "uneven") {
@@ -153,11 +158,20 @@ try {
   const lut = labelLut(WEIGHTINGS.find(w=>w.id==="t2"), {field:"3.0T"});
   const ctx = reference.getContext("2d");
   const frame = ctx.createImageData(256,256);
-  raw.subarray(0,65536).forEach((label,i) => {
-    const v = lut[label]*255;
+  const slice = imageFromLabels(raw.subarray(0,65536), lut);
+  slice.forEach((value,i) => {
+    const v = value*255;
     frame.data.set([v,v,v,255],4*i);
   });
   ctx.putImageData(frame,0,0);
+  // Log magnitude makes the weaker outer frequencies visible alongside the center.
+  const {re, im} = kspaceOf(slice, 256);
+  const peak = Math.log1p(re[128*256+128]);
+  re.forEach((real,i) => {
+    const v = 255 * Math.log1p(Math.hypot(real, im[i])) / peak;
+    frame.data.set([v,v,v,255],4*i);
+  });
+  $("spectrum").getContext("2d").putImageData(frame,0,0);
   $("load").hidden = true;
   run(omission);
 } catch {
