@@ -718,7 +718,32 @@ const sweepCase = (address) => [
 ];
 
 const PAGES = [
+  { name: "learn", path: "learn/", plots: false, steps: [
+    ["expect", "lesson ready", "!document.getElementById('task').hidden"],
+    ["expect","markers visible on entry","document.getElementById('marks').getBoundingClientRect().width > 0"],
+    ["click","mark"], ["expect","markers hidden","document.getElementById('marks').getBoundingClientRect().width === 0"],
+    ["click","mark"], ["expect","markers restored","document.getElementById('marks').getBoundingClientRect().width > 0"],
+    ["click","unsure"], ["click","t2"],
+    ["expect","wait for third setting","document.getElementById('check').hidden"],
+    ["click","flair"], ["click","t2"], ["click","check"],
+    ["expect","quiz shows FLAIR even after T2","document.getElementById('mode').textContent === 'FLAIR'"],
+    ["click","gone"],
+    ["expect","retry hint","!!document.getElementById('hint').textContent"],
+    ["click","again"], ["click","t1"], ["click","check"],
+    ["expect","fresh quiz after comparing again","!document.getElementById('hint').textContent && document.getElementById('mode').textContent === 'FLAIR'"],
+    ["click","signal"],
+    ["expect","feedback appears on completion","!document.getElementById('feedback').hidden"],
+    ["expect","Google Form waits for consent and links to Lesson 1", `!document.getElementById('feedback-form').hasAttribute('src')
+      && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
+    ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
+  ]},
   { name: "landing", path: "", plots: false, steps: [
+    ["expect", "Learn and Explore link to the lesson and simulator list", `document.querySelector('#lesson-one').getAttribute('href') === 'learn/'
+      && document.querySelector('#explore').getAttribute('href') === '#modules'`],
+    ["expect", "both paths show a preview", `['learn-art','explore-art'].every(id => {
+      const c = document.getElementById(id);
+      return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i) => i % 4 === 0 && v > 40);
+    })`],
     ["expect", "every card links to a page that loads", `(async () => {
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin));
       const bad = [];
@@ -2045,6 +2070,7 @@ const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 const cdp = await launch();
 await cdp.send("Runtime.enable"); await cdp.send("Page.enable"); await cdp.send("Network.enable");
+await cdp.send("Network.setBlockedURLs", { urls: ["*://*.cloudflareinsights.com/*", "*://*.clarity.ms/*"] });
 await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
 
 const results = [];

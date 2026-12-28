@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The MRI image | From Proton to Pixel · MRI Physics Bench</title>
+<meta name="description" content="Compare T1, T2 and FLAIR on the same brain slice in this interactive MRI lesson.">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../shared/brand.css">
+<link rel="stylesheet" href="lesson.css">
+<script src="../shared/clarity.js"></script>
+<body>
+<header class="site-top"><div class="site-top-in">
+<a class="site-brand" href="../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+<nav aria-label="Main"><a href="../#modules">Simulators</a><a class="site-opt" href="../explainers/">Explainers</a></nav>
+</div></header>
+<main>
+<div class="path"><strong>From Proton to Pixel</strong><span>Lesson 1 &nbsp; / &nbsp; 3–5 min</span></div>
+<div class="lab">
+<figure>
+<div class="scan">
+<canvas width="256" height="256" role="img" aria-label="Simulated axial brain slice"></canvas>
+<svg id="marks" viewBox="0 0 256 256" aria-hidden="true">
+<g stroke="#68ffe0" stroke-width="1" fill="none"><path d="M67 73H89L120 118 M189 73H167L135 118"/>
+<circle cx="120" cy="118" r="4"/><circle cx="135" cy="118" r="4"/></g></svg>
+<span id="mode">T1-weighted</span><span class="plane">AXIAL · 3 T</span>
+<span id="load" role="status">Loading brain slice…</span>
+</div>
+<figcaption><span>Colin27 · simulated image</span><button id="mark" aria-pressed="true">Hide markers</button></figcaption>
+</figure>
+<article>
+<h1>The MRI image</h1>
+<div id="task" hidden>
+<section id="predict">
+<h2 tabindex="-1">Make a prediction</h2>
+<p>The same brain slice stays on screen. The circles mark the lateral ventricles, two spaces filled with cerebrospinal fluid (CSF).</p>
+<p><b>Can scan settings alone make the same fluid look bright in one image and dark in another?</b></p>
+<div class="buttons"><button id="yes">Yes</button><button id="no">No</button><button id="unsure">I’m not sure</button></div>
+</section>
+<section id="experiment" hidden>
+<h2 tabindex="-1">Try all three settings</h2>
+<p>T1, T2 and FLAIR are three ways to scan the same slice. For now, just watch the fluid.</p>
+<p><strong>Contrast</strong> is the difference in brightness between structures. Compare the fluid with the brain tissue beside it.</p>
+<div class="buttons" id="settings"><button id="t1" aria-pressed="true">T1</button><button id="t2" aria-pressed="false">T2</button><button id="flair" aria-pressed="false">FLAIR</button></div>
+<p id="seen" role="status"></p>
+<button class="primary" id="check" hidden>Check your understanding →</button>
+</section>
+<section id="quiz" hidden>
+<h2 tabindex="-1">What changed?</h2>
+<p>Why does the fluid look dark on FLAIR?</p>
+<div class="answers">
+<button id="gone">The ventricles emptied.</button>
+<button id="signal">The fluid gave less signal than on T2.</button>
+<button id="slice">The scanner switched to a new slice.</button>
+</div>
+<p role="status" id="hint"></p>
+<button id="again">Compare again</button>
+</section>
+<section id="done" hidden>
+<h2 tabindex="-1">Same anatomy, different contrast</h2>
+<p id="response"></p>
+<p>The fluid stayed in place. Changing the scan timing changed how much signal each tissue contributed.</p>
+<ul class="recap">
+  <li><strong>T1</strong> The fluid looked darker than nearby brain tissue.</li>
+  <li><strong>T2</strong> The fluid looked brighter.</li>
+  <li><strong>FLAIR</strong> An extra pulse and a timed delay suppressed the fluid signal, making it look very dark.</li>
+</ul>
+<p class="takeaway"><b>An MRI image maps signals from tissues.</b> Changing how we collect those signals can reveal different features of the same anatomy.</p>
+<div class="buttons"><button id="repeat">Replay experiment</button><a href="../contrast/">Explore the Contrast Simulator →</a></div>
+<p><b>Coming next · Inside an MRI Scanner</b><br>Which parts of the scanner make this possible?</p>
+</section>
+</div>
+<noscript>Enable JavaScript to compare images.</noscript>
+</article>
+</div>
+<section id="feedback" hidden>
+<h2>Was this lesson helpful?</h2>
+<p>Feedback is optional. The Google Form asks for a rating and an optional comment. Please leave out names, contact details and patient information.</p>
+<div class="buttons">
+  <button id="give-feedback" class="primary" aria-controls="feedback-form" aria-expanded="false">Give anonymous feedback</button>
+  <a id="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSd2VkjX8WZvKeE9TMSo2195LYJ7J_ztynpYmzQTmU0LKgaT6A/viewform?usp=pp_url&amp;entry.356725798=Lesson+1+-+The+MRI+Image" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
+</div>
+<iframe id="feedback-form" title="MRI Physics Bench student feedback for Lesson 1" referrerpolicy="no-referrer" hidden></iframe>
+</section>
+<details><summary>About this simulation and the anatomy</summary>
+<p>One fixed Colin27 slice at z = 22 mm, 250 mm field of view, 256 × 256 pixels. We use the bench’s 3 T tissue table, idealized signal equations and independent brightness scaling for each view. Compare tissues within each image. Pixel brightness is not an absolute signal measurement.</p>
+<p>Times in milliseconds (TR / TE). T1 uses 500 / 15, T2 uses 4000 / 100 and FLAIR uses 9000 / 100 with inversion time 2500. Educational model only.</p>
+<p>Copyright (C) 1993-2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. <a href="../data/colin27/LICENSE">License and citations</a></p></details>
+<p><a href="../phantom/">Explore the Head Phantom</a> &nbsp; · &nbsp; <a href="../explainers/t1-vs-t2-flair/">Read about T1, T2 and FLAIR</a></p>
+</main>
+<footer class="site-foot"><span class="site-foot-links"><a href="../">MRI Physics Bench home</a> · <a href="../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
+<script type="module" src="lesson.js"></script>
+</body></html>

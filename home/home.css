@@ -4,7 +4,7 @@
    PICTURE live Bloch bench beside the guide, under a soft blue glow like the personal site's hero
    COLOUR black #000, surface #0B0C0F, ink #F5F6F7, muted #9499A3, signal blue #4D8DFF, silver #C4CCDA, teal #3CC9B8; one light #F4F4F4 band
    TYPE Manrope throughout, weight 500 headings, tight tracking, as on the personal site
-   LAYOUT fixed blurred nav; left-aligned page head with dot label; bench 58% | guide 42%; sec-head rows (h2 left, lede right); phone stacks title, bench, guide */
+   LAYOUT fixed blurred nav; Learn and Explore cards; bench 58% | guide 42%; sec-head rows (h2 left, lede right); phone stacks title, bench, guide */
 :root{color-scheme:dark;--bg:#000;--surface:#0B0C0F;--ink:#F5F6F7;--muted:#9499A3;--line:#23252B;--signal:#4D8DFF;--cool:#C4CCDA;--teal:#3CC9B8;--violet:#B094FF;
  --card:var(--surface);--zone:#14161B;--mute:var(--muted);--cobt:var(--cool);--acc:var(--signal)}
 .light{--bg:#F4F4F4;--surface:#FFFFFF;--ink:#0A0A0B;--muted:#5C616B;--line:#DADCE0;--cool:#5B6474;--signal:#1F5FE0;--card:#fff;--zone:#EEF0F4;color-scheme:light}
@@ -20,13 +20,22 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font:500 .95rem Manrope,sans-serif;border-radius:4px;padding:0 26px;text-decoration:none;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg)}
 .pill.line{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);border-color:transparent}
 /* hero */
-.hero{position:relative;overflow:hidden;padding:132px 0 72px}
+.hero{position:relative;overflow:hidden;padding:104px 0 72px}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none;filter:blur(80px);background:radial-gradient(30% 40% at 30% 60%,rgba(41,98,255,.5),transparent 72%),radial-gradient(24% 32% at 70% 52%,rgba(124,92,255,.26),transparent 72%),radial-gradient(30% 18% at 50% 88%,rgba(0,194,255,.18),transparent 72%)}
 .hero .wrap{position:relative}
-.label{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:500;letter-spacing:.03em;color:var(--muted);margin-bottom:20px}
-.label::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--signal)}
-.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-bottom:40px}
-h1{font-size:clamp(2.2rem,4.6vw,3.8rem);letter-spacing:-.04em;line-height:1.02;max-width:18ch}
+h1{letter-spacing:-.04em;font-size:clamp(30px,4.15vw,54px);line-height:1.12;margin-bottom:30px}
+.home-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:32px}
+.path-choice{display:grid;grid-template-columns:1fr 30%;align-items:center;gap:16px;padding:clamp(20px,2.1vw,32px);background:#0b0e14;border:1px solid #323a49;text-decoration:none;border-radius:8px}
+.path-choice:hover,.path-choice:focus-visible{border-color:#76aaff;background:#101725}
+.path-choice>div{display:flex;flex-direction:column;align-items:flex-start;height:100%}
+.path-label{color:#91bcff;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.path-choice h2{font-size:clamp(21px,2.1vw,30px);margin:10px 0 12px;line-height:1.12}
+.path-choice p{color:#c4ccda;font-size:16px;line-height:1.45;margin-bottom:22px}
+.path-action{display:flex;align-items:center;justify-content:center;width:min(100%,220px);text-align:center;min-height:46px;margin-top:auto;padding:9px 10px;background:#f5f6f7;color:#0b0e14;font-size:15px;font-weight:600;border-radius:5px}
+.path-choice canvas{display:block;width:100%;aspect-ratio:1;border-radius:5px;background:black}
+@media(max-width:940px){.home-paths{gap:12px}.path-choice{grid-template-columns:1fr 24%;padding:16px;gap:8px}.path-choice p{font-size:14px}}
+@media(max-width:760px){.hero{padding-top:82px}.hero h1{margin-bottom:18px}.home-paths{grid-template-columns:1fr;margin-bottom:20px}.path-choice{grid-template-columns:1fr 26%}.path-choice h2{margin:5px 0 7px}.path-choice p{margin-bottom:12px}.path-action{font-size:14px;min-height:42px}.site-top nav{gap:10px}.site-top-in{padding-inline:12px;gap:8px}}
+@media(max-width:370px){.site-top .site-brand{font-size:14px}.site-top nav a{font-size:12px}.path-choice{grid-template-columns:1fr 22%}}
 .lede{color:var(--muted);max-width:56ch;font-size:1.08rem}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .bench{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:20px;align-items:stretch}
@@ -121,7 +130,7 @@ footer .cta{justify-content:center;margin-top:32px}
 .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px 32px;margin-top:120px;font-size:.88rem;color:var(--muted);text-align:left}
 .foot a{color:var(--ink)}
 @media(max-width:1000px){.bench{grid-template-columns:minmax(0,1fr)}.tour{min-height:0}.grid,.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.head,.sec-head{grid-template-columns:minmax(0,1fr)}.sessions,.grid,.how{grid-template-columns:minmax(0,1fr)}.sec{padding:80px 0}.hero{padding-top:104px}.wrap{padding:0 20px}.sess{padding:24px 22px}}
+@media(max-width:760px){.sec-head{grid-template-columns:minmax(0,1fr)}.sessions,.grid,.how{grid-template-columns:minmax(0,1fr)}.sec{padding:80px 0}.wrap{padding:0 20px}.sess{padding:24px 22px}}
 @media(max-width:600px){.paths{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr)}.fig{min-height:500px}.read b{font-size:1.3rem}}
 @media(prefers-reduced-motion:reduce){.sess,.card::after{transition:none}}
 /* rotating showcase: the slides share one grid cell, so the panel keeps the height of the tallest */

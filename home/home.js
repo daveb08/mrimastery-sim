@@ -324,8 +324,7 @@ $("wts").addEventListener("click", (e) => { const b = e.target.closest("[data-w]
 
 /* k-space slide: fill the T2-weighted slice's k-space centre-out and rebuild the image from the lines so far */
 let kTimer = 0, kData = null;
-function startKspace() {
-  clearInterval(kTimer);
+function getKspace() {
   if (!kData) {
     const k = kspaceOf(imageFromLabels(slice(), labelLut(WEIGHTINGS[1], { scale: "brain" })), N);
     const mag = new Float64Array(N * N);
@@ -333,6 +332,11 @@ function startKspace() {
     for (let p = 0; p < N * N; p++) { mag[p] = Math.log1p(Math.hypot(k.re[p], k.im[p])); max = Math.max(max, mag[p]); }
     kData = { k, mag, max, rows: centerOutRows(N) };
   }
+  return kData;
+}
+function startKspace() {
+  clearInterval(kTimer);
+  const kData = getKspace();
   let filled = reduced ? N : 0;
   const step = () => {
     const rows = kData.rows.slice(0, filled), shown = new Float64Array(N * N);
@@ -357,5 +361,12 @@ function startKspace() {
 
 showSlide(0);
 // build the phantom slices while the browser is idle, so the first switch to Contrast or K-space does not stall
-loadColin();
+loadColin().then(() => {
+  // Show one brain slice and its spatial-frequency representation.
+  const lut = labelLut(WEIGHTINGS[1], { scale: "brain" });
+  paint($("learn-art"), imageFromLabels(slice(NC), lut));
+  const { mag, max } = getKspace();
+  paint($("explore-art"), mag, max);
+});
 if (auto) requestAnimationFrame((t) => { last = t; tick(t); });
+document.getElementById("lesson-one")?.addEventListener("click", () => window.clarity?.("event", "ptp01_home_click"));
