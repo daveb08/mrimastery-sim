@@ -286,7 +286,7 @@
         never raises the signal. Only at wide gaps (about 30–70 %) can a 90° gradient echo or EPI gain a little, at most about +8 % (gradient echo, CSF, short TR) and about +1 % for EPI: just outside each
         slice the 90° profile keeps a small transverse part out of phase with its centre, and a neighbour's pulse that saturates it cancels less of the signal.
         The information panel shows the change as a signed percentage. Dashed red curves (spin echo and fast spin echo) are the refocusing pulses' profiles.
-        Not modelled: magnetisation transfer, stimulated echoes (SE and FSE), and relaxation during the pulses. Interleaved order starts with slice 1 (some scanners start with slice 2 when the number of slices is even).</p>
+        Not modelled: magnetisation transfer, stimulated echoes (SE and FSE), and relaxation during the pulses. Interleaved order only moves the excitations of a slice's neighbours further from its own within the TR: that lowers cross-talk when the time gained is comparable to T1 (a long TR) and changes little when the TR is short. With two or more concatenations, neighbouring slices are in different passes and their cross-talk nearly disappears. Interleaved order starts with slice 1 (some scanners start with slice 2 when the number of slices is even).</p>
     </div>
 
     </div>
