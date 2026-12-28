@@ -166,6 +166,21 @@ for (const pair of pairs) {
     $("pair-hint").scrollIntoView({block:"nearest"});
   };
 }
+// Contact Google only when the learner chooses to give feedback.
+function showFeedbackForm(open) {
+  const frame = $("feedback-form");
+  if (open && !frame.hasAttribute("src")) {
+    const url = new URL($("feedback-link").href);
+    url.searchParams.set("embedded", "true");
+    frame.src = url.href;
+  }
+  frame.hidden = !open;
+  $("give-feedback").setAttribute("aria-expanded", String(open));
+  $("give-feedback").textContent = open ? "Hide feedback form" : "Give anonymous feedback";
+  if (open) frame.scrollIntoView({ block: "center" });
+}
+$("give-feedback").onclick = () => showFeedbackForm($("feedback-form").hidden);
+
 run(null);
 try {
   const response = await fetch("../../data/colin27/home-axial-slice.u8.gz");

@@ -88,3 +88,15 @@ test('prediction, comparison, retry, feedback and replay with simulated page con
   click('repeat');assert.equal(nodes.feedback.hidden,true);assert.equal(nodes.predict.hidden,false);assert.ok(nodes.check.hidden);
   assert.equal(frame.src,undefined);assert.equal(frame.hidden,true);assert.equal(scrolls,2);
 });
+
+test('Lesson 2 uses the same feedback form with its own prefill and no initial iframe request',()=>{
+  const lesson2=read('./lesson-2/index.html').toString();
+  const feedbackURL=page=>new URL(page.match(/id="feedback-link" href="([^"]+)"/)[1].replaceAll('&amp;','&'));
+  const url=feedbackURL(lesson2);
+  assert.equal(url.origin, 'https://docs.google.com');
+  assert.equal(url.pathname, feedbackURL(html).pathname);
+  assert.equal(url.searchParams.get('entry.356725798'), 'Lesson 2 - Inside an MRI Scanner');
+  const frame=lesson2.match(/<iframe id="feedback-form"[^>]*>/)[0];
+  assert.match(frame, /referrerpolicy="no-referrer" hidden/);
+  assert.doesNotMatch(frame, /\bsrc=/);
+});
