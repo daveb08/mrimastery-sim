@@ -32,6 +32,10 @@ h1{letter-spacing:-.04em;font-size:clamp(30px,4.15vw,54px);line-height:1.12;marg
 .path-choice h2{font-size:clamp(21px,2.1vw,30px);margin:10px 0 12px;line-height:1.12}
 .path-choice p{color:#c4ccda;font-size:16px;line-height:1.45;margin-bottom:22px}
 .path-action{display:flex;align-items:center;justify-content:center;width:min(100%,220px);text-align:center;min-height:46px;margin-top:auto;padding:9px 10px;background:#f5f6f7;color:#0b0e14;font-size:15px;font-weight:600;border-radius:5px}
+#learn-path nav{display:grid;gap:8px;width:100%;margin-top:auto}
+#learn-path a{width:100%;text-decoration:none}
+#lesson-two{background:#182334;color:#c5deff;border:1px solid #53749f}
+#learn-path a:hover{text-decoration:underline}
 .path-choice canvas{display:block;width:100%;aspect-ratio:1;border-radius:5px;background:black}
 @media(max-width:940px){.home-paths{gap:12px}.path-choice{grid-template-columns:1fr 24%;padding:16px;gap:8px}.path-choice p{font-size:14px}}
 @media(max-width:760px){.hero{padding-top:82px}.hero h1{margin-bottom:18px}.home-paths{grid-template-columns:1fr;margin-bottom:20px}.path-choice{grid-template-columns:1fr 26%}.path-choice h2{margin:5px 0 7px}.path-choice p{margin-bottom:12px}.path-action{font-size:14px;min-height:42px}.site-top nav{gap:10px}.site-top-in{padding-inline:12px;gap:8px}}
