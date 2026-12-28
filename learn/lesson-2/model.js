@@ -7,3 +7,8 @@ export function scan(missing = null) {
     ? (missing === "shim" ? "uneven" : "reference") : null;
   return { signal, encoded, image };
 }
+
+// Schematic echo magnitude over a normalized readout window, not a pulse sequence model.
+export function echoEnvelope(t) {
+  return Math.exp(-0.5 * ((t - 0.5) / 0.13) ** 2);
+}

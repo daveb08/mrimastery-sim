@@ -1,4 +1,4 @@
-import { scan } from "./model.js";
+import { scan, echoEnvelope } from "./model.js";
 import { WEIGHTINGS, labelLut, imageFromLabels, kspaceOf } from "../../home/showcase.js";
 
 const $ = id => document.getElementById(id);
@@ -99,9 +99,9 @@ $("restart").onclick = () => { window.scrollTo(0,0); location.reload(); };
 
 const [reference, test] = document.querySelectorAll("canvas");
 const [baseTrace, testTrace] = document.querySelectorAll(".screens path");
-const wave = Array.from({length:301}, (_,i) =>
-  (i ? "L" : "M") + i + " " + (33 - 30*Math.exp(-i/150)*Math.sin(i*.32)).toFixed(2)).join("");
-baseTrace.setAttribute("d", wave);
+const echo = Array.from({length:301}, (_,i) =>
+  (i ? "L" : "M") + i + " " + (60 - 54 * echoEnvelope(i / 300)).toFixed(2)).join("");
+baseTrace.setAttribute("d", echo);
 let omission = null;
 function run(id) {
   omission = id;
@@ -113,7 +113,7 @@ function run(id) {
   $("spectrum").hidden = !kOnly;
   $("resources").hidden = !kOnly;
   $("position").textContent = kOnly ? "Raw data (k-space)" : encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
-  testTrace.setAttribute("d",signal ? wave : "M0 33H300");
+  testTrace.setAttribute("d",signal ? echo : "M0 60H300");
   test.hidden = !image;
   const empty = $("output").querySelector("span");
   empty.hidden = !!image || kOnly;

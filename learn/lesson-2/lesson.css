@@ -15,8 +15,9 @@ section:focus {outline:none}
 .primary {background:#2765d1;border-color:#538efa;color:white}
 .primary:hover {background:#2354b0}
 #diagram button,#diagram span {position:absolute;cursor:pointer}
-#diagram button {transform:translate(-50%,-50%);border-radius:50%;min-height:0;padding:0;width:4%;aspect-ratio:1;background:transparent;border:1.5px solid var(--accent);box-shadow:0 0 0 2px #0007}
-#diagram button:is(:hover,.light,[aria-pressed=true]) {background:var(--accent);border:3px solid white;box-shadow:0 0 22px var(--accent)}
+#diagram button {transform:translate(-50%,-50%);border-radius:50%;min-height:0;padding:0;width:4%;aspect-ratio:1;background:transparent;border:0}
+#diagram button::before {content:"";position:absolute;inset:14%;border-radius:50%;border:1.5px solid var(--accent);box-shadow:0 0 0 2px #0007}
+#diagram button:is(:hover,.light,[aria-pressed=true])::before {background:var(--accent);border:2px solid white;box-shadow:0 0 14px var(--accent)}
 .options {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
 .options button {text-align:left;display:flex;align-items:center;gap:9px;font-size:15px;padding:10px 12px}
 .options button:before {content:"";flex:none;width:10px;height:10px;background:var(--accent);border-radius:50%}
@@ -42,6 +43,7 @@ canvas:not([hidden]) {display:block}
 .screens svg {width:100%;margin:12px 0;background:repeating-linear-gradient(90deg,#16202d 0 1px,transparent 1px 10%)}
 .screens path {stroke:#6cf7dc;stroke-width:2;fill:none}
 .screens b {color:#6cf7dc}
+.cutaway-note {margin-bottom:0}
 .caption {font-size:14px;color:#adbcd2;margin-top:10px}
 #omit {grid-template-columns:1fr 1fr}
 #reset {margin-left:auto}
