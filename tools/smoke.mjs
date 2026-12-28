@@ -57,8 +57,9 @@ const PAGES = [
     ["click","again"], ["click","t1"], ["click","check"],
     ["expect","fresh quiz after comparing again","!document.getElementById('hint').textContent && document.getElementById('mode').textContent === 'FLAIR'"],
     ["click","signal"],
-    ["expect","feedback appears on completion","!document.getElementById('feedback').hidden"], ["click","helpful"],
-    ["expect","feedback","document.getElementById('helpful').disabled && !document.getElementById('done').hidden"],
+    ["expect","feedback appears on completion","!document.getElementById('feedback').hidden"],
+    ["expect","Google Form waits for consent and links to Lesson 1", `!document.getElementById('feedback-form').hasAttribute('src')
+      && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
   { name: "landing", path: "", plots: false, steps: [

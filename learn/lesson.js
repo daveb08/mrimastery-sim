@@ -17,7 +17,7 @@ function show(id) {
   if (id !== "done") document.querySelector("figure").scrollIntoView({block:"start"});
   else title.scrollIntoView({block:"start"});
 }
-let labels, prediction, rating;
+let labels, prediction;
 function draw(id) {
   const w = WEIGHTINGS.find(w => w.id === id);
   const lut = labelLut(w, {field:"3.0T"});
@@ -80,26 +80,28 @@ for (const id of ["gone","slice","signal"]) $(id).onclick = () => {
 };
 $("repeat").onclick = () => {
   $("feedback").hidden = true;
+  $("feedback-form").removeAttribute("src");
+  showFeedbackForm(false);
   if ($("marks").hasAttribute("hidden")) $("mark").click();
   visited.clear();
   draw("t1");
   $("hint").textContent = "";
   show("predict");
 };
-function draft() {
-  $("email").href = "mailto:dave@davidbennettphd.com?subject=From%20Proton%20to%20Pixel%20Lesson%201&body=" +
-    encodeURIComponent((rating ? "Helpful? " + rating + "\n" : "") + $("note").value);
+// Contact Google only when the learner chooses to give feedback.
+function showFeedbackForm(open) {
+  const frame = $("feedback-form");
+  if (open && !frame.hasAttribute("src")) {
+    const url = new URL($("feedback-link").href);
+    url.searchParams.set("embedded", "true");
+    frame.src = url.href;
+  }
+  frame.hidden = !open;
+  $("give-feedback").setAttribute("aria-expanded", String(open));
+  $("give-feedback").textContent = open ? "Hide feedback form" : "Give anonymous feedback";
+  if (open) frame.scrollIntoView({ block: "center" });
 }
-$("note").oninput = draft;
-for (const button of $("rating").children) button.onclick = () => {
-  if (rating) return;
-  rating = button.textContent;
-  button.setAttribute("aria-pressed",true);
-  for (const b of $("rating").children) b.disabled = true;
-  track("rating_" + button.id);
-  $("rated").textContent = "Thanks for trying the lesson. You can also email a comment below.";
-  draft();
-};
+$("give-feedback").onclick = () => showFeedbackForm($("feedback-form").hidden);
 try {
   const res = await fetch("../data/colin27/home-axial-slice.u8.gz");
   if (!res.ok) throw Error("Slice unavailable");

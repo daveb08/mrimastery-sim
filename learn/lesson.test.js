@@ -29,8 +29,11 @@ test('the markers identify CSF and the contrast matches the lesson',()=>{
 test('prediction, comparison, retry, feedback and replay with simulated page controls',async t=>{
   const nodes={};
   for(const [,id] of html.matchAll(/ id="([^"]+)"/g)) nodes[id]={id,focus(){},scrollIntoView(){},setAttribute(){},hasAttribute(){return false},value:''};
-  nodes.rating.children=[nodes.helpful,nodes.some,nodes.little];
-  nodes.helpful.textContent='Yes';
+  const frame=nodes['feedback-form'];
+  frame.hidden=true;
+  frame.hasAttribute=name=>name==='src' && !!frame.src;
+  frame.removeAttribute=name=>delete frame[name];
+  nodes['feedback-link'].href=html.match(/id="feedback-link" href="([^"]+)"/)[1].replaceAll('&amp;','&');
   const sections=['predict','quiz','experiment','done'].map(id=>Object.assign(nodes[id],{querySelector:()=>nodes[id]}));
   const samples=[],events=[];
   const canvas={setAttribute(){},getContext:()=>({
@@ -55,8 +58,24 @@ test('prediction, comparison, retry, feedback and replay with simulated page con
   click('t1');click('check');
   assert.equal(nodes.mode.textContent,'FLAIR');
   assert.equal(nodes.hint.textContent,'');
-  click('signal');assert.equal(nodes.feedback.hidden,false);click('helpful');assert.equal(nodes.done.hidden,false);
+  click('signal');assert.equal(nodes.feedback.hidden,false);assert.equal(nodes.done.hidden,false);
   assert.ok(events.includes('ptp01_first_retry') && !events.includes('ptp01_first_correct'));
-  assert.ok(events.includes('ptp01_complete') && events.includes('ptp01_rating_helpful'));
+  assert.ok(events.includes('ptp01_complete'));
+  assert.equal(frame.src,undefined);
+  let scrolls = 0;
+  frame.scrollIntoView = () => {
+    assert.equal(frame.hidden, false);
+    scrolls++;
+  };
+  click('give-feedback');
+  assert.equal(scrolls, 1);
+  const url=new URL(frame.src);
+  assert.equal(url.origin,'https://docs.google.com');
+  assert.equal(url.searchParams.get('embedded'),'true');
+  assert.equal(url.searchParams.get('entry.356725798'),'Lesson 1 - The MRI Image');
+  assert.equal(frame.hidden,false);
+  click('give-feedback');assert.equal(frame.hidden,true);assert.equal(scrolls,1);
+  click('give-feedback');assert.equal(scrolls,2);
   click('repeat');assert.equal(nodes.feedback.hidden,true);assert.equal(nodes.predict.hidden,false);assert.ok(nodes.check.hidden);
+  assert.equal(frame.src,undefined);assert.equal(frame.hidden,true);assert.equal(scrolls,2);
 });

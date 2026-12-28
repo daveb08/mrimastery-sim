@@ -12,7 +12,7 @@ const css = read('shared/brand.css').replace(/@font-face\s*\{[^}]+\}/g,'') + rea
 const html=read('learn/index.html')
   .replace(/<link .*?>/g,'').replace(/<script src=.*?<\/script>/,'')
   .replace('<body>','<style>'+css+'</style><body>')
-  .replace(/<footer[\s\S]*?<\/footer>/,'<footer class="site-foot">Offline preview · No analytics. Ratings stay in this page unless you send an email.</footer>')
+  .replace(/<footer[\s\S]*?<\/footer>/,'<footer class="site-foot">Offline preview · No analytics. Feedback requires an internet connection and opens Google Forms.</footer>')
   .replace(/<a href="..\/data\/colin27\/LICENSE".*?<\/a>/,'</p><pre style="white-space:pre-wrap">'+read('data/colin27/LICENSE')+'</pre><p>')
   .replaceAll('href="../','href="https://mriphysicsbench.com/')
   .replace(/<script type="module".*?<\/script>/,()=>'<script>'+script+'</script>');
@@ -59,7 +59,7 @@ frame.onload = () => {
     const link = e.target.closest('a[href]');
     if (!link) return;
     const dest = link.getAttribute('href');
-    if (dest.startsWith('mailto:')) return;
+    if (link.target === '_blank') return;
     e.preventDefault();
     if (dest === '#lesson-1' || dest === '#modules' || dest === '#home' || dest === './') {
       const hash = dest === './' ? '#home' : dest;

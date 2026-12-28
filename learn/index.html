@@ -74,11 +74,12 @@
 </div>
 <section id="feedback" hidden>
 <h2>Was this lesson helpful?</h2>
-<div class="buttons" id="rating"><button id="helpful">Yes</button><button id="some">Somewhat</button><button id="little">No</button></div>
-<p id="rated" role="status"></p>
-<label for="note">What could we explain better? (optional)</label>
-<textarea data-clarity-mask id="note" maxlength="600" rows="2"></textarea>
-<a id="email" href="mailto:dave@davidbennettphd.com?subject=Lesson%201">Open email draft →</a> Review and send in your email app.
+<p>Feedback is optional. The Google Form asks for a rating and an optional comment. Please leave out names, contact details and patient information.</p>
+<div class="buttons">
+  <button id="give-feedback" class="primary" aria-controls="feedback-form" aria-expanded="false">Give anonymous feedback</button>
+  <a id="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSd2VkjX8WZvKeE9TMSo2195LYJ7J_ztynpYmzQTmU0LKgaT6A/viewform?usp=pp_url&amp;entry.356725798=Lesson+1+-+The+MRI+Image" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
+</div>
+<iframe id="feedback-form" title="MRI Physics Bench student feedback for Lesson 1" referrerpolicy="no-referrer" hidden></iframe>
 </section>
 <details><summary>About this simulation and the anatomy</summary>
 <p>One fixed Colin27 slice at z = 22 mm, 250 mm field of view, 256 × 256 pixels. We use the bench’s 3 T tissue table, idealized signal equations and independent brightness scaling for each view. Compare tissues within each image. Pixel brightness is not an absolute signal measurement.</p>
