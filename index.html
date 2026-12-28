@@ -73,14 +73,17 @@
 <header class="hero" id="bench-top"><div class="wrap">
   <h1>Discover MRI physics through interactive experiments</h1>
   <div class="home-paths">
-    <a class="path-choice" id="lesson-one" href="learn/">
+    <div class="path-choice" id="learn-path">
       <div><span class="path-label">Learn</span>
         <h2>From Proton to Pixel</h2>
-        <p>Why can the same brain look so different in three MRI images? Find out in your first 3–5 minute experiment.</p>
-        <span class="path-action">Start Lesson 1 →</span>
+        <p>Explore MRI one 3–5 minute lesson at a time.</p>
+        <nav aria-label="From Proton to Pixel lessons">
+          <a class="path-action" id="lesson-one" href="learn/">Lesson 1 · The MRI Image →</a>
+          <a class="path-action" id="lesson-two" href="learn/lesson-2/">Lesson 2 · Inside an MRI Scanner →</a>
+        </nav>
       </div>
       <canvas id="learn-art" width="256" height="256" aria-hidden="true"></canvas>
-    </a>
+    </div>
     <a class="path-choice" id="explore" href="#modules">
       <div><span class="path-label">Explore</span>
         <h2>Interactive simulators</h2>

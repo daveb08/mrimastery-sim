@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside an MRI Scanner | From Proton to Pixel · MRI Physics Bench</title>
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../shared/brand.css">
+<link rel="stylesheet" href="lesson.css">
+<body>
+<header class="site-top"><div class="site-top-in">
+<a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+<nav aria-label="Main"><a href="../">← Lesson 1</a><a class="site-opt" href="../../#modules">Simulators</a></nav>
+</div></header>
+<main>
+<div class="path"><strong>From Proton to Pixel</strong> <span>Lesson 2 &nbsp; / &nbsp; 3–5 min</span></div>
+<h1>Inside an MRI Scanner</h1>
+<section class="split" id="tour">
+<div>
+<div id="diagram"><img src="scanner.png" alt="A patient inside the scanner. The main magnet surrounds the shim, gradient and transmit coils. A receive coil sits close to the patient. A separate computer displays the image."></div>
+<p class="caption cutaway-note">Most MRI scanners use a superconducting main magnet. For simplicity, this cutaway omits the cryogens (such as liquid helium) and the hardware that keeps the magnet cold.</p>
+<div id="parts" class="options" role="group" aria-label="Explore a component"></div>
+</div>
+<div class="guide">
+<div id="predict">
+<small>01 &nbsp; Make a prediction</small>
+<h2>Could a powerful magnet alone make an MRI image?</h2>
+<p>Think back to the brain slice in Lesson 1. What would it take to put each bright and dark spot in the right place?</p>
+<div class="row"><button>Yes</button><button>No</button><button>I’m not sure</button></div>
+</div>
+<p id="answer" role="status"></p>
+<div id="info" aria-live="polite">
+<small id="count">Explore the scanner &nbsp; · &nbsp; 0 of 6</small>
+<h3 id="name">What does each part do?</h3>
+<p id="description">Select a colored dot or a component name to explore the six parts in any order.</p>
+<aside id="fields" class="note" hidden>
+<strong>Why do we need both?</strong>
+<p>Shim coils correct unwanted variations in the magnetic field. Gradient coils introduce controlled variations to tell us where signals originate.</p>
+</aside>
+<aside id="sound" class="note" hidden>
+<strong>Why does an MRI scanner make so much noise?</strong>
+<p>Rapidly switching the electrical currents in the gradient coils creates rapidly changing magnetic fields. These relatively small magnetic fields interact with the strong main magnetic field (B₀), producing physical forces that cause the gradient coil assembly and surrounding bore structure to vibrate and generate sound, much like an audio speaker.</p>
+<b>You can think of the MRI scanner bore as a giant loudspeaker!</b>
+</aside>
+</div>
+<div id="next" hidden><button class="primary" data-go="experiment">Try the experiment ↓</button></div>
+</div>
+</section>
+<section id="experiment" tabindex="-1">
+<small>02 &nbsp; Virtual experiment</small>
+<h2>What happens if one part is missing?</h2>
+<p>Try these three comparisons or leave out any part below. Predict the result before you select each one.</p>
+<div id="investigate" role="group" aria-label="Suggested experiments">
+<button data-part="gradients"><strong>1 &nbsp; Without gradient coils</strong>Can I record a signal without knowing its location?</button>
+<button data-part="receive"><strong>2 &nbsp; Without the RF receive coil</strong>Can I collect any MRI data?</button>
+<button data-part="computer"><strong>3 &nbsp; Without the computer</strong>What remains before image reconstruction?</button>
+</div>
+<div class="split">
+<div>
+<div class="screens">
+<div><h3>Full scanner</h3><canvas width="256" height="256" aria-label="Reference T2-weighted brain slice"></canvas>
+<svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b>Signal recorded</b><span>Position encoded</span></div>
+<div id="test"><h3 id="condition">Test scan</h3><div id="output"><canvas width="256" height="256" aria-label="Test brain slice"></canvas><canvas id="spectrum" width="256" height="256" hidden aria-label="K-space magnitude of the reference brain slice"></canvas><span hidden>No image</span></div>
+<svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b></b><span id="position"></span></div>
+</div>
+<p id="load" role="status">Loading the brain slice…</p>
+<div class="caption">Colin27 · Simulated brain slice &nbsp; / &nbsp; Illustrative echo envelope (signal magnitude over time)</div>
+</div>
+<div>
+<div class="row"><strong>Leave out one part</strong><button id="reset">Restore all</button></div>
+<div class="options" id="omit" role="group" aria-label="Omit one component"></div>
+<div id="result" role="status"></div>
+<div id="resources" hidden>
+<a href="../../explainers/k-space/" target="_blank" rel="noopener">Read the k-space explainer ↗</a>
+<a href="../../kspace/" target="_blank" rel="noopener">Try the k-space simulator ↗</a>
+</div>
+<button class="primary" data-go="quiz">Check your understanding ↓</button>
+</div>
+</div>
+</section>
+<section id="quiz" tabindex="-1">
+<small>03 &nbsp; Quick check · 1 of 2</small>
+<h2>The scanner records a strong signal, but its location is unknown. Which part encodes where the signal came from?</h2>
+<div id="choices" class="options"></div>
+<div id="hint" role="status"></div>
+<div id="second">
+<small>Quick check · 2 of 2</small>
+<h2 id="rf-question">Which two components work together to excite hydrogen nuclei and detect the resulting MRI signal?</h2>
+<div id="pairs" class="options" role="group" aria-labelledby="rf-question">
+<button data-hint="The magnet provides the steady field and the gradients encode position. Which coil sends a pulse?">Main magnet and gradient coils</button>
+<button data-correct>Body RF transmit coil and RF receive coil</button>
+<button data-hint="Shims improve field uniformity and the computer reconstructs the image. Which coils send and detect radiofrequency signals?">Shim coils and computer</button>
+<button data-hint="The receive coil detects the signal. Which coil sends the radiofrequency pulse that starts it?">Gradient coils and RF receive coil</button>
+</div>
+<div id="pair-hint" role="status"></div>
+</div>
+</section>
+<section id="recap">
+<small>Lesson 2 &nbsp; / &nbsp; Review</small>
+<h2>What have you learned?</h2>
+<dl>
+<div><dt>Main magnet</dt><dd>Establishes the steady magnetic field.</dd></div>
+<div><dt>Shim coils</dt><dd>Make the field more uniform.</dd></div>
+<div><dt>Gradient coils</dt><dd>Encode where signals come from.</dd></div>
+<div><dt>Body RF transmit coil</dt><dd>Excites hydrogen nuclei.</dd></div>
+<div><dt>RF receive coil</dt><dd>Detects the MRI signal.</dd></div>
+<div><dt>Computer</dt><dd>Reconstructs the image.</dd></div>
+</dl>
+<p class="note"><strong>The key idea</strong><br>An MRI image requires a detectable signal, information about where that signal originated, and a way to reconstruct the image.</p>
+<small>Something to think about</small><h3>Why do hydrogen nuclei respond to magnetic fields and radiofrequency pulses in the first place?</h3>
+<div class="row"><button data-go="experiment">Compare scans again ↑</button><button id="restart">Restart lesson</button><a href="../">Return to Lesson 1</a></div>
+</section>
+<section id="feedback">
+<h2>Was this lesson helpful?</h2>
+<p>Feedback is optional. The Google Form asks for a rating and an optional comment. Please leave out names, contact details and patient information.</p>
+<div class="row">
+  <button id="give-feedback" class="primary" aria-controls="feedback-form" aria-expanded="false">Give anonymous feedback</button>
+  <a id="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSd2VkjX8WZvKeE9TMSo2195LYJ7J_ztynpYmzQTmU0LKgaT6A/viewform?usp=pp_url&amp;entry.356725798=Lesson+2+-+Inside+an+MRI+Scanner" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
+</div>
+<iframe id="feedback-form" title="MRI Physics Bench student feedback for Lesson 2" referrerpolicy="no-referrer" hidden></iframe>
+</section>
+<details><summary>About this model and the anatomy</summary>
+<p>The phased-array RF receive coil shown here uses multiple receive channels. For simplicity, the lesson shows a single representative signal trace and k-space display for each scan. The computer represents only the image reconstruction step. To reconstruct an image from k-space data, the computer applies an inverse Fourier transform. To simulate k-space for this lesson, we start with the reference image and apply a forward Fourier transform. The display shows the magnitude of the resulting k-space data on a logarithmic scale. The drawings and signal traces are schematic. The dark patch illustrates one possible effect of poor shimming. Its shape and severity depend on the scan.</p>
+<p>Simulated T2-weighted image using the same Colin27 slice as Lesson 1. Copyright (C) 1993–2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. <a href="../../data/colin27/LICENSE">License and citations</a></p></details>
+</main>
+<script type="module" src="lesson.js"></script>
+</body></html>

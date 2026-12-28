@@ -66,3 +66,5 @@ button{padding:10px 12px;min-height:44px}
   p{margin:6px 0}
   .answers{gap:5px}
 }
+.next-lesson{display:inline-block;padding:11px 16px;border-radius:8px;text-decoration:none;text-align:center}
+.next-lesson:hover{text-decoration:underline}
