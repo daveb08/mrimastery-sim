@@ -1,0 +1,165 @@
+import { scan } from "./model.js";
+import { WEIGHTINGS, labelLut } from "../../home/showcase.js";
+
+const $ = id => document.getElementById(id);
+const parts = {
+  magnet: {
+    name: "Main magnet (B₀)", color: "#48afff", geometry: [62.78,22.48, 78,5,10],
+    description: "The steady magnetic field, called B₀, gives hydrogen nuclei a slight preference for alignment along the field. Together they produce a small net magnetization.",
+    outcome: "Without B₀ there’s no net magnetization for the radiofrequency pulse to tip in this scan."
+  },
+  shim: {
+    name: "B₀ shim coil", color: "#ffe426", geometry: [58.86,30.14, 78,15,11],
+    description: "The main field can vary slightly across the body. Shim coils add small corrections to make it more uniform. This helps signals from nearby nuclei stay in step.",
+    outcome: "The image survives. In this example, uneven fields make some signals drift out of step and cancel. Look for the darker patch at the upper right."
+  },
+  gradients: {
+    name: "Gradient coils", color: "#79ee72", geometry: [55.71,37.1, 79,26,12],
+    description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal. Rapid switching makes the familiar knocking sound.",
+    outcome: "The receive coil still picks up a signal. Without gradients, signals from different locations mix together and the computer can’t place them on the image."
+  },
+  transmit: {
+    name: "Body RF Transmit Coil", color: "#ffac40", geometry: [52.93,46.77, 78,38,12],
+    description: "A brief radiofrequency (RF) pulse tips the net magnetization away from B₀. Its rotating sideways component produces the changing field the receive coil can detect.",
+    outcome: "The magnetization stays aligned with B₀. There’s no rotating sideways component to induce a signal in the receive coil."
+  },
+  receive: {
+    name: "RF receive coil", color: "#d08aff", geometry: [38.55,49.4, 1,39,11],
+    description: "The changing magnetic field induces a tiny voltage in this coil. Placing it close to the body helps it pick up the signal from the area being scanned.",
+    outcome: "The magnetization is still rotating, but there’s no receive coil to turn that changing field into a recorded signal."
+  },
+  computer: {
+    name: "Computer", color: "#49eff2", geometry: [79.75,63.71, 85,56,13],
+    description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called reconstruction.",
+    outcome: "The recorded data still contain position information. Without reconstruction, those data never become a picture."
+  }
+};
+const visited = new Set();
+const controls = {};
+function button(parent, label, color, action) {
+  const el = document.createElement("button");
+  el.textContent = label;
+  el.style.setProperty("--accent", color);
+  el.onclick = action;
+  el.setAttribute("aria-pressed", false);
+  $(parent).append(el);
+  return el;
+}
+function select(parent, key) {
+  for (const [id, group] of Object.entries(controls))
+    group[parent].setAttribute("aria-pressed", key === id);
+}
+function explore(id) {
+  const {name,color,description} = parts[id];
+  visited.add(id);
+  select("parts", id);
+  select("diagram", id);
+  controls[id].parts.classList.add("visited");
+  $("count").textContent = "Explored " + visited.size + " of 6";
+  $("name").textContent = name;
+  $("name").style.color = color;
+  $("description").textContent = description;
+  $("next").hidden = false;
+  if (matchMedia("(max-width: 900px)").matches)
+    $("info").scrollIntoView({block:"nearest"});
+}
+for (const [id,{name,color,geometry:[x,y,left,top,height]}] of Object.entries(parts)) {
+  const dot = button("diagram", "", color, () => explore(id));
+  dot.setAttribute("aria-label", "Locate " + name);
+  dot.tabIndex = -1;
+  dot.style.left = x + "%";
+  dot.style.top = y + "%";
+  const label = document.createElement("span");
+  Object.assign(label.style,{left:left+"%",top:top+"%",height:height+"%",width:(left===1?18:100-left)+"%"});
+  label.onclick = dot.onclick;
+  label.onmouseenter = () => dot.classList.add("light");
+  label.onmouseleave = () => dot.classList.remove("light");
+  $("diagram").append(label);
+  controls[id] = {
+    diagram:dot,
+    parts:button("parts",name,color,()=>explore(id)),
+    omit:button("omit",name,color,()=>compare(id)),
+    choices:button("choices",name,color,()=>check(id))
+  };
+}
+for (const btn of $("predict").querySelectorAll("button")) btn.onclick = () => {
+  $("predict").hidden = true;
+  $("answer").textContent = (btn.textContent === "No" ? "Exactly. " : "Let’s test that idea. ") +
+    "A magnet alone can’t make an image. It prepares the hydrogen nuclei. We also need to generate a detectable signal, locate it and build the image.";
+  $("next").hidden = false;
+  controls.magnet.parts.focus({preventScroll:true});
+  $("tour").scrollIntoView();
+};
+for (const btn of document.querySelectorAll("[data-go]")) btn.onclick = () => {
+  const target = $(btn.dataset.go);
+  target.focus({preventScroll:true});
+  target.scrollIntoView();
+};
+$("restart").onclick = () => { window.scrollTo(0,0); location.reload(); };
+
+const [reference, test] = document.querySelectorAll("canvas");
+const [baseTrace, testTrace] = document.querySelectorAll(".screens path");
+const wave = Array.from({length:301}, (_,i) =>
+  (i ? "L" : "M") + i + " " + (33 - 30*Math.exp(-i/150)*Math.sin(i*.32)).toFixed(2)).join("");
+baseTrace.setAttribute("d", wave);
+let omission = null;
+function run(id) {
+  omission = id;
+  const {signal,encoded,image} = scan(id);
+  select("omit",id);
+  $("condition").textContent = id ? "Without " + parts[id].name : "Test · All parts";
+  $("test").querySelector("b").textContent = signal ? "Signal recorded" : "No signal recorded";
+  $("position").textContent = encoded ? "Position encoded" : signal ? "Location unknown" : "No data";
+  testTrace.setAttribute("d",signal ? wave : "M0 33H300");
+  test.hidden = !image;
+  $("output").querySelector("span").hidden = !!image;
+  const ctx = test.getContext("2d");
+  ctx.drawImage(reference,0,0);
+  if (image === "uneven") {
+    const patch = ctx.createRadialGradient(182,81,4,182,81,70);
+    patch.addColorStop(0,"#000e");
+    patch.addColorStop(1,"#0000");
+    ctx.fillStyle = patch;
+    ctx.fillRect(0,0,256,256);
+  }
+  test.setAttribute("aria-label", image === "uneven" ? "Brain slice with regional signal loss" : "Reference brain slice");
+  $("result").textContent = id ? parts[id].outcome : "Both scans use all six parts. Compare the recorded signal and the reconstructed image as you remove one part at a time.";
+}
+function compare(id) {
+  run(id);
+  if (matchMedia("(max-width: 900px)").matches)
+    document.querySelector(".screens").scrollIntoView({block:"start"});
+}
+$("reset").onclick = () => compare(null);
+function check(id) {
+  select("choices",id);
+  $("hint").textContent = {
+    gradients:"Correct! Gradients encode position. To build an image, the computer needs both a recorded signal and information about where it came from.",
+    shim:"Shims reduce unwanted field variations. Which coils introduce a controlled variation on purpose?",
+    computer:"The computer reads location information. Which coils put it into the signal?",
+    transmit:"The transmit coil excites the nuclei. What changes the magnetic field with position?",
+    receive:"The receive coil already detected a signal. Which coils help distinguish one location from another?",
+    magnet:"The main magnet provides a steady field. Which coils vary it with position?"
+  }[id];
+}
+run(null);
+try {
+  const response = await fetch("../../data/colin27/home-axial-slice.u8.gz");
+  if (!response.ok) throw Error("Slice unavailable");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const raw = bytes[0] === 31 ? new Uint8Array(await new Response(new Blob([bytes]).stream()
+    .pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : bytes;
+  if (raw.length !== 81920 || raw.some(x=>x>7)) throw Error("Invalid slice");
+  const lut = labelLut(WEIGHTINGS.find(w=>w.id==="t2"), {field:"3.0T"});
+  const ctx = reference.getContext("2d");
+  const frame = ctx.createImageData(256,256);
+  raw.subarray(0,65536).forEach((label,i) => {
+    const v = lut[label]*255;
+    frame.data.set([v,v,v,255],4*i);
+  });
+  ctx.putImageData(frame,0,0);
+  $("load").hidden = true;
+  run(omission);
+} catch {
+  $("load").textContent = "Brain slice unavailable. Reload to try again.";
+}

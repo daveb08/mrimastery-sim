@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside an MRI Scanner | From Proton to Pixel · MRI Physics Bench</title>
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../shared/brand.css">
+<link rel="stylesheet" href="lesson.css">
+<body>
+<header class="site-top"><div class="site-top-in">
+<a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+<nav aria-label="Main"><a href="../">← Lesson 1</a><a class="site-opt" href="../../#modules">Simulators</a></nav>
+</div></header>
+<main>
+<div class="path"><strong>From Proton to Pixel</strong> <span>Lesson 2 &nbsp; / &nbsp; 3–5 min</span></div>
+<h1>Inside an MRI Scanner</h1>
+<section class="split" id="tour">
+<div>
+<div id="diagram"><img src="scanner.png" alt="A patient inside the scanner. The main magnet surrounds the shim, gradient and transmit coils. A receive coil sits close to the patient. A separate computer displays the image."></div>
+<div id="parts" class="options" role="group" aria-label="Explore a component"></div>
+</div>
+<div class="guide">
+<div id="predict">
+<small>01 &nbsp; Make a prediction</small>
+<h2>Could a powerful magnet alone make an MRI image?</h2>
+<p>Think back to the brain slice in Lesson 1. What would it take to put each bright and dark spot in the right place?</p>
+<div class="row"><button>Yes</button><button>No</button><button>I’m not sure</button></div>
+</div>
+<p id="answer" role="status"></p>
+<div id="info" aria-live="polite">
+<small id="count">Explore the scanner &nbsp; · &nbsp; 0 of 6</small>
+<h3 id="name">What does each part do?</h3>
+<p id="description">Select a colored dot or a component name to explore the six parts in any order.</p>
+</div>
+<div id="next" hidden><button class="primary" data-go="experiment">Try the experiment ↓</button></div>
+</div>
+</section>
+<section id="experiment" tabindex="-1">
+<small>02 &nbsp; Virtual experiment</small>
+<h2>What happens if one part is missing?</h2>
+<p>Choose a part to leave out of the test scan. Start with the gradient coils. Can you still record a signal?</p>
+<div class="split">
+<div>
+<div class="screens">
+<div><h3>Full scanner</h3><canvas width="256" height="256" aria-label="Reference T2-weighted brain slice"></canvas>
+<svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b>Signal recorded</b><span>Position encoded</span></div>
+<div id="test"><h3 id="condition">Test scan</h3><div id="output"><canvas width="256" height="256" aria-label="Test brain slice"></canvas><span hidden>No image</span></div>
+<svg viewBox="0 0 300 66" aria-hidden="true"><path/></svg><b></b><span id="position"></span></div>
+</div>
+<p id="load" role="status">Loading the brain slice…</p>
+<div class="caption">Colin27 · Simulated brain slice &nbsp; / &nbsp; Illustrative signal over time</div>
+</div>
+<div>
+<div class="row"><strong>Leave out one part</strong><button id="reset">Restore all</button></div>
+<div class="options" id="omit" role="group" aria-label="Omit one component"></div>
+<div id="result" role="status"></div>
+<button class="primary" data-go="quiz">Check your understanding ↓</button>
+</div>
+</div>
+</section>
+<section id="quiz" tabindex="-1">
+<small>03 &nbsp; Quick check</small>
+<h2>The scanner records a strong signal, but its location is unknown. Which part encodes where the signal came from?</h2>
+<div id="choices" class="options"></div>
+<div id="hint" role="status"></div>
+<div class="row"><button data-go="experiment">Compare scans again ↑</button><button id="restart">Restart lesson</button><a href="../">Return to Lesson 1</a></div>
+</section>
+<details><summary>About this model and the anatomy</summary>
+<p>This thought experiment assumes conventional MRI with one effective receive channel. The computer represents only the image reconstruction step. The drawings and signal traces are schematic. The dark patch illustrates one possible effect of poor shimming. Its shape and severity depend on the scan.</p>
+<p>Simulated T2-weighted image using the same Colin27 slice as Lesson 1. Copyright (C) 1993–2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. <a href="../../data/colin27/LICENSE">License and citations</a></p></details>
+</main>
+<script type="module" src="lesson.js"></script>
+</body></html>
+
