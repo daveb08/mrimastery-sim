@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, kspaceSlices, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceWindow, kspaceSlices, excitesOf, playingSlice, sliceSpan, nextPassSlice, passSlice } from "./strip.js";
 
 test("thumbRow maps central rows", () => {
   assert.equal(thumbMatrix(32), 32); assert.equal(thumbMatrix(256), 64);
@@ -78,6 +78,21 @@ test("the first slice played in the next pass, or null after the last pass", () 
   assert.equal(nextPassSlice(slices, -1), 0);
   assert.equal(nextPassSlice(slices, 0), 1);
   assert.equal(nextPassSlice(slices, 1), null);
+});
+
+test("the slice shown when the page moves to a pass: its middle slice, or its first played slice once the visitor has picked one", () => {
+  // 32 slices in 2 passes, interleaved within a pass: pass 0 holds slices 1, 3, ... 31 and plays slice 1 first (in air)
+  const slices = Array.from({ length: 32 }, (_, index) => ({ index, pass: index % 2, acq: (index >> 1) % 2 === 0 ? index >> 2 : 8 + (index >> 2) }));
+  assert.equal(passSlice(slices, 0, false), 14); // members 0, 2, ... 30: the middle one of 16 is the 8th
+  assert.equal(passSlice(slices, 1, false), 15);
+  assert.equal(passSlice(slices, 0, true), 0);
+  assert.equal(passSlice(slices, 1, true), 1);
+  assert.equal(passSlice(slices, 2, false), null);
+  assert.equal(passSlice(slices, 2, true), null);
+  // 5 slices in 2 passes: pass 0 holds 0, 2, 4, pass 1 holds 1, 3 (the lower of the two middle ones, as clampSel does)
+  const five = [0, 1, 2, 3, 4].map((index) => ({ index, pass: index % 2, acq: index >> 1 }));
+  assert.equal(passSlice(five, 0, false), 2);
+  assert.equal(passSlice(five, 1, false), 1);
 });
 
 test("kspaceSlices: all slices up to the cap; above it the neighbours with one pass, the shown pass's slices with several", () => {

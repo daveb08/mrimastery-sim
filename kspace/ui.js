@@ -6,7 +6,7 @@ import { defaultParams, computeModel, tissuesAt, csfNullTi, dirNullTi2 } from ".
 import { sampleSlice, composeSignal, labelSignals, toRgba, sampleB0, dixonLuts, dixonEchoImage } from "../contrast/image.js";
 import { kspaceOf, reconstruct, reconstructComplex, toInferno, autoWindowLevelObject, reconWindowLevel } from "../contrast/kspace.js";
 import { combineTwoPoint, fatShiftHz, dixonLimits, dixonBest, dixonTeRange, leak } from "../contrast/dixon.js";
-import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceSlices, excitesOf, playingSlice, sliceSpan, nextPassSlice } from "./strip.js";
+import { thumbMatrix, thumbRow, createSampleCache, pump, kspaceSlices, excitesOf, playingSlice, sliceSpan, passSlice } from "./strip.js";
 import { TISSUE_T1, labelFactors } from "../shared/crosstalk.js";
 import { sliceLabelSignals, sliceResidual } from "./slicesignal.js";
 import { createPhantom } from "../phantom/phantom.js";
@@ -995,8 +995,8 @@ function playedMs(shot) {
     .reduce((sum, s) => sum + Math.min(s.t1, shot.activeEnd) - s.t0, 0) || shot.activeEnd;
 }
 
-// With "continue to the next pass" chosen: the first slice played in the pass after the one shown (null: stop here).
-const passAfter = () => (state.allPasses && scan.C > 1 && scan.xt ? nextPassSlice(scan.xt.slices, scan.pass) : null);
+// With "continue to the next pass" chosen: the slice to show in the pass after the one shown (null: stop here).
+const passAfter = () => (state.allPasses && scan.C > 1 && scan.xt ? passSlice(scan.xt.slices, scan.pass + 1, !!state.selPicked) : null);
 
 function advance(dtSec) {
   const sp = $("speed").value, shot = shotNow();
@@ -1010,7 +1010,7 @@ function advance(dtSec) {
     if (play.shot < scan.shots.length - 1) { play.shot++; play.t = 0; renderDiagram(); }
     else {
       play.t = shot.seq.tr;
-      const next = passAfter(); // playing through every pass: the next pass's first slice, as if it had been clicked
+      const next = passAfter(); // playing through every pass: the next pass's slice (passSlice), as if it had been selected
       if (next !== null) selectSlice(next, true);
       else play.playing = false;
     }
@@ -1046,7 +1046,7 @@ $("play").addEventListener("click", () => {
   if (play.playing) { stop(); renderStatus(); return; }
   if (play.shot >= scan.shots.length - 1 && play.t >= shotNow().seq.tr) {
     // at the end: play this pass again, or with "continue" chosen go on to the next pass (after the last one, pass 1)
-    const next = state.allPasses && scan.C > 1 && scan.xt ? passAfter() ?? nextPassSlice(scan.xt.slices, -1) : null;
+    const next = state.allPasses && scan.C > 1 && scan.xt ? passAfter() ?? passSlice(scan.xt.slices, 0, !!state.selPicked) : null;
     if (next !== null && scan.xt.slices[next].pass !== scan.pass) selectSlice(next);
     else { play.shot = 0; play.t = 0; renderDiagram(); }
   }
@@ -1059,9 +1059,10 @@ $("passEnd").addEventListener("change", () => {
   markStrip();
 });
 $("reset").addEventListener("click", () => { stop(); play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true); });
-// the whole scan again: pass 1 from its first TR, on the first slice that pass plays (the large panels show the selected slice)
+// the whole scan again: pass 1 from its first TR, on that pass's middle slice (its first played slice once the visitor
+// has picked one); the large panels show the selected slice
 $("restartScan").addEventListener("click", () => {
-  const first = scan.xt ? nextPassSlice(scan.xt.slices, -1) : null;
+  const first = scan.xt ? passSlice(scan.xt.slices, 0, !!state.selPicked) : null;
   if (first === null) return;
   selectSlice(first); // stops playback; rebuilds when the slice is in another pass
   play.shot = 0; play.t = 0; renderDiagram(); renderFrame(true);

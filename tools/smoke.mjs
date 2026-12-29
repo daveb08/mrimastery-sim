@@ -1168,6 +1168,23 @@ const PAGES = [
     ["expect", "continue chosen, last pass shown: the strip note says Play stops here", `document.getElementById("passOrderNote").innerText.endsWith("This page is showing pass 2; Play stops at the end of this pass, the last.") || document.getElementById("passOrderNote").innerText`],
     ["click", "play"], ["wait", 400], ["click", "play"],
     ["expect", "Play at the end of the last pass, continue chosen: starts again in pass 1", `document.getElementById("passNote").innerText.startsWith("Pass 1 of 2") || document.getElementById("passNote").innerText`],
+    // nothing picked: when the page itself moves to a pass it shows that pass's middle slice (the first ones are in air)
+    ["url", "?seq=SE&slices=32&conc=2&matrix=32"], ["wait", 2500],
+    ["click", "restartScan"], ["wait", 2500],
+    ["expect", "Restart scan, nothing picked, 32 slices in 2 passes: pass 1 shows its middle slice (15), the address names no slice, nothing says 'no tissue'", `(() => {
+      const v = [document.getElementById("passNote").innerText.slice(0, 11), document.querySelector(".kpanels .slice-of").textContent.trim(), location.search.includes("sel="), !!document.getElementById("emptySlice")];
+      return v.join("|") === "Pass 1 of 2|· slice 15 of 32|false|false" || v.join("|"); })()`],
+    // Fill all puts pass 1 at its end, so Play steps into pass 2 at once (16 slices a TR is too long to play through here)
+    ["set", "passEnd", "all"], ["click", "fillAll"], ["click", "play"], ["wait", 2500], ["click", "play"],
+    ["expect", "continue to the next pass, nothing picked: Play at the end of pass 1 goes on in pass 2 on its middle slice (16), with no 'no tissue' line", `(async () => {
+      await new Promise((r) => setTimeout(r, 700));
+      const v = [document.getElementById("passNote").innerText.slice(0, 11), document.querySelector(".kpanels .slice-of").textContent.trim(), location.search.includes("sel="), !!document.getElementById("emptySlice")];
+      return v.join("|") === "Pass 2 of 2|· slice 16 of 32|false|false" || v.join("|"); })()`],
+    ["url", "?seq=SE&slices=32&conc=2&matrix=32&sel=3"], ["wait", 2500],
+    ["click", "restartScan"], ["wait", 2500],
+    ["expect", "Restart scan after a pick (slice 4, pass 2): slice 1, the first slice pass 1 plays, as before", `(() => {
+      const v = [document.getElementById("passNote").innerText.slice(0, 11), document.querySelector(".kpanels .slice-of").textContent.trim(), new URLSearchParams(location.search).get("sel")];
+      return v.join("|") === "Pass 1 of 2|· slice 1 of 32|0" || v.join("|"); })()`],
     ["url", "?seq=SE&slices=6&conc=2&sel=0&matrix=32&passes=all"],
     ["expect", "passes=all in the address: the control opens on continue, and the strip note says Play carries on", `(document.getElementById("passEnd").value === "all"
       && document.getElementById("passOrderNote").innerText === "On a scanner the passes run one after another: pass 1 is complete before pass 2 starts. This page is showing pass 1; Play carries on through the remaining passes.") || document.getElementById("passOrderNote").innerText`],

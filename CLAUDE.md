@@ -79,7 +79,9 @@ Units: ms, Hz, mT/m, mm. Add physics as pure functions with a test first.
   inversions; the small k-spaces in the strip reuse `drawKspace`, so a change to the large panel's drawing changes them too.
 - k-space explorer: with several concatenations, slices are split into passes (pass k holds slices k, k + C, ...), passes
   run one after another, and slice order only sets the order within a pass. The page shows one pass (the selected
-  slice's); "continue to the next pass" (`passes=all`) makes Play call `selectSlice` on the next pass's first slice.
+  slice's); "continue to the next pass" (`passes=all`) makes Play call `selectSlice` on the next pass's slice
+  (`passSlice` in `kspace/strip.js`: the pass's middle slice until the visitor has picked one, then its first played slice;
+  Restart scan uses the same rule for pass 1).
 - Explainers (`explainers/`): links to the simulators and to the contact form open in a new tab (`target="_blank" rel="noopener"`), so readers keep their place in the article.
 - Ideas that are paused (not to be started unprompted) are kept in the owner's memory notes: resizable k-space panes, the sequence
   designer, the B1 + E field panel for the Bloch page.

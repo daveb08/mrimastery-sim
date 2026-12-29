@@ -86,3 +86,12 @@ export function nextPassSlice(slices, pass) {
   const next = slices.filter((s) => s.pass === pass + 1).sort((a, b) => a.acq - b.acq)[0];
   return next ? next.index : null;
 }
+
+// The slice shown when the page itself moves to `pass` (Restart scan, or Play carrying on into the next pass), or null
+// when there is no such pass. Once the visitor has picked a slice: the first slice the pass plays. Until then: the
+// pass's middle slice, because the first slices of a tall stack lie outside the head and their k-space is empty.
+export function passSlice(slices, pass, picked) {
+  if (picked) return nextPassSlice(slices, pass - 1);
+  const members = slices.filter((s) => s.pass === pass).sort((a, b) => a.index - b.index);
+  return members.length ? members[Math.floor((members.length - 1) / 2)].index : null;
+}
