@@ -68,3 +68,5 @@ button{padding:10px 12px;min-height:44px}
 }
 .next-lesson{display:inline-block;padding:11px 16px;border-radius:8px;text-decoration:none;text-align:center}
 .next-lesson:hover{text-decoration:underline}
+/* footer: the same width as the lesson, not flush with the window edge */
+.site-foot {max-width:1180px;width:92%;margin:0 auto;padding:18px 0 28px;border-top:1px solid #303948;color:#adbcd2;font-size:14px}

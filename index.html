@@ -7,14 +7,14 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>MRI Physics Bench: Free Online MRI Physics Simulators</title>
-<meta name="description" content="Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with a guided tour. No sign-in.">
+<meta name="description" content="Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with short guided lessons. No sign-in.">
 <link rel="canonical" href="https://mriphysicsbench.com/">
 <meta name="author" content="David Bennett, PhD">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MRI Physics Bench">
 <meta property="og:title" content="MRI Physics Bench: Free Online MRI Physics Simulators">
-<meta property="og:description" content="Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with a guided tour. No sign-in.">
+<meta property="og:description" content="Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with short guided lessons. No sign-in.">
 <meta property="og:url" content="https://mriphysicsbench.com/">
 <meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,7 +27,7 @@
  "@type": "WebSite",
  "name": "MRI Physics Bench",
  "url": "https://mriphysicsbench.com/",
- "description": "Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with a guided tour. No sign-in.",
+ "description": "Free online MRI physics simulators for students, technologists and residents: Bloch equations, k-space, contrast, signal processing, RF coils and coil tuning, with short guided lessons. No sign-in.",
  "inLanguage": "en",
  "isAccessibleForFree": true,
  "image": "https://mriphysicsbench.com/shared/og-image.png",
@@ -64,7 +64,6 @@
   <nav aria-label="Main">
     <a href="learn/">Learn</a>
     <a href="#modules">Explore</a>
-    <a class="site-opt" href="#sessions">Guided sessions</a>
     <a class="site-opt" href="explainers/">Explainers</a>
     <a class="site-opt" href="guide/">Quick guide</a>
   </nav>
@@ -76,10 +75,10 @@
     <div class="path-choice" id="learn-path">
       <div><span class="path-label">Learn</span>
         <h2>From Proton to Pixel</h2>
-        <p>Explore MRI one 3–5 minute lesson at a time.</p>
+        <p>Learn MRI physics one 3–5 minute lesson at a time.</p>
         <nav aria-label="From Proton to Pixel lessons">
-          <a class="path-action" id="lesson-one" href="learn/">Lesson 1 · The MRI Image →</a>
-          <a class="path-action" id="lesson-two" href="learn/lesson-2/">Lesson 2 · Inside an MRI Scanner →</a>
+          <a class="path-action" id="lesson-start" href="learn/lesson-1/">Start Lesson 1 →</a>
+          <a class="path-action" id="lesson-all" href="learn/">See all lessons →</a>
         </nav>
       </div>
       <canvas id="learn-art" width="256" height="256" aria-hidden="true"></canvas>
@@ -145,39 +144,23 @@
         </div>
       </div>
     </section>
-
-    <section class="panel tour" id="tour" aria-labelledby="gh">
-      <div class="phead"><h2 id="gh">Site tour</h2><span id="tc">Stop 1 of 8</span></div>
-      <div class="dots" id="dots" aria-label="Tour stops"></div>
-      <div class="stop" id="stop" aria-live="polite"><p>The tour needs JavaScript. You can still open each simulator from the list below.</p></div>
-      <div class="benchnote" id="bn"></div>
-      <div class="nav2"><button class="back" id="prev" type="button">Back</button><span id="nx"></span><button id="next" type="button">Next</button></div>
-    </section>
   </div>
 </div></header>
 
 <main>
-<section class="sec light" id="sessions"><div class="wrap">
-  <div class="sec-head">
-    <h2>Guided sessions</h2>
-    <p class="lede">Short lab sequences that cross the simulators in a sensible order. Each step asks for a prediction first. Make your guess, try it, then open the answer.</p>
-  </div>
-  <div class="sessions" id="sl"></div>
-</div></section>
-
 <section class="sec" id="modules" tabindex="-1"><div class="wrap">
   <div class="sec-head">
     <h2>The simulators</h2>
-    <p class="lede">Seven simulators, all free, all in the browser. Laptops and tablets give the best view. <a href="#tour">Take the tour</a> or read the <a href="guide/">quick guide</a> (<a href="guide/MRI-Physics-Bench-Quick-Guide.pdf">PDF</a>). For the physics behind them, read the <a href="explainers/">explainers</a>: <a href="explainers/k-space/">what k-space is</a>, <a href="explainers/t1-vs-t2-flair/">T1 vs T2 and FLAIR</a>, <a href="explainers/rf-coils/">RF coils, transmit vs receive</a>, <a href="explainers/fourier-transform/">the Fourier transform</a> and <a href="explainers/low-field-snr/">why SNR falls at low field</a>.</p>
+    <p class="lede">Seven simulators, all free, all in the browser. Laptops and tablets give the best view. Each card lists three things to try first. For predict-then-check practice across the simulators, use the <a href="sessions/">guided sessions</a>, or read the <a href="guide/">quick guide</a> (<a href="guide/MRI-Physics-Bench-Quick-Guide.pdf">PDF</a>). For the physics behind them, read the <a href="explainers/">explainers</a>: <a href="explainers/k-space/">what k-space is</a>, <a href="explainers/t1-vs-t2-flair/">T1 vs T2 and FLAIR</a>, <a href="explainers/rf-coils/">RF coils, transmit vs receive</a>, <a href="explainers/fourier-transform/">the Fourier transform</a> and <a href="explainers/low-field-snr/">why SNR falls at low field</a>.</p>
   </div>
   <div class="grid">
-    <div class="mcard"><a href="bloch/"><h3>Bloch Simulator</h3><p>Watch the magnetization vector respond to RF pulses, off-resonance, T1 and T2. Spin echo and inversion recovery in 3D.</p></a><button class="tb" type="button" data-stop="bloch">See it in the tour</button></div>
-    <div class="mcard"><a href="signal/"><h3>Signal Processing</h3><p>Fourier transforms, sampling and aliasing, and how RF pulse shape sets the slice profile.</p></a><button class="tb" type="button" data-stop="signal">See it in the tour</button></div>
-    <div class="mcard"><a href="coil/"><h3>Coil Fields &amp; RF Excitation</h3><p>Biot-Savart fields of loops and Helmholtz pairs, B1+ and flip-angle maps, and how coil geometry sets excitation.</p></a><button class="tb" type="button" data-stop="coil">See it in the tour</button></div>
-    <div class="mcard"><a href="tuning/"><h3>Coil Tuning &amp; Matching</h3><p>Tune and match a loop coil to the Larmor frequency on a live S11 plot and Smith chart, then watch a patient detune it and lower its Q.</p></a><span class="tag">Preview</span><br><button class="tb" type="button" data-stop="tuning">See it in the tour</button></div>
-    <div class="mcard"><a href="contrast/"><h3>MRI Contrast Simulator</h3><p>Pick a sequence and field strength, then watch SNR, resolution and scan time trade off, with phantom images and pulse-sequence diagrams.</p></a><span class="tag">In progress</span><br><button class="tb" type="button" data-stop="contrast">See it in the tour</button></div>
-    <div class="mcard"><a href="kspace/"><h3>K-space Explorer</h3><p>A pulse sequence built from real gradients, drawn to scale. Play it and watch each gradient move through k-space while the image builds up.</p></a><button class="tb" type="button" data-stop="kspace">See it in the tour</button></div>
-    <div class="mcard"><a href="phantom/"><h3>Head Phantom</h3><p>A 3D head with real anatomy (the Colin27 brain) in a three-plane viewer. See how it looks on T1, T2, PD and FLAIR.</p></a><span class="tag">Preview</span><br><button class="tb" type="button" data-stop="phantom">See it in the tour</button></div>
+    <div class="mcard" id="card-bloch"><a href="bloch/"><h3>Bloch Simulator</h3><p>Watch the magnetization vector respond to RF pulses, off-resonance, T1 and T2. Spin echo and inversion recovery in 3D.</p></a><p class="try-h">Try this</p><ul class="try"><li>Apply a 90° pulse and watch Mxy decay while Mz recovers.</li><li>Add off-resonance and watch the spins fan out.</li><li>Run a spin echo and see the spins come back into phase.</li></ul><p class="good"><b>Good for:</b> Everyone; it is the foundation for every other module.</p><a class="open" href="bloch/">Open Bloch Simulator →</a></div>
+    <div class="mcard" id="card-signal"><a href="signal/"><h3>Signal Processing</h3><p>Fourier transforms, sampling and aliasing, and how RF pulse shape sets the slice profile.</p></a><p class="try-h">Try this</p><ul class="try"><li>Shorten a pulse and watch its spectrum widen.</li><li>Lower the sampling rate until aliasing appears.</li><li>Raise the time-bandwidth product and watch the slice profile sharpen.</li></ul><p class="good"><b>Good for:</b> Residents, grad students and engineers.</p><a class="open" href="signal/">Open Signal Processing →</a></div>
+    <div class="mcard" id="card-coil"><a href="coil/"><h3>Coil Fields &amp; RF Excitation</h3><p>Biot-Savart fields of loops and Helmholtz pairs, B1+ and flip-angle maps, and how coil geometry sets excitation.</p></a><p class="try-h">Try this</p><ul class="try"><li>Move away from a loop and watch the field fall off.</li><li>Switch to a coaxial pair at d/R = 1 (a Helmholtz pair) and compare the uniformity.</li><li>Look at the flip-angle map where B1+ is weak.</li></ul><p class="good"><b>Good for:</b> Engineering and physics students.</p><a class="open" href="coil/">Open Coil Fields &amp; RF Excitation →</a></div>
+    <div class="mcard" id="card-tuning"><a href="tuning/"><h3>Coil Tuning &amp; Matching</h3><p>Tune and match a loop coil to the Larmor frequency on a live S11 plot and Smith chart, then watch a patient detune it and lower its Q.</p></a><span class="tag">Preview</span><p class="try-h">Try this</p><ul class="try"><li>Tune until the S11 dip sits at the Larmor frequency.</li><li>Match until the point reaches the center of the Smith chart.</li><li>Add a patient load and see what moves.</li></ul><p class="good"><b>Good for:</b> Engineering students and anyone curious about RF hardware.</p><a class="open" href="tuning/">Open Coil Tuning &amp; Matching →</a></div>
+    <div class="mcard" id="card-contrast"><a href="contrast/"><h3>MRI Contrast Simulator</h3><p>Pick a sequence and field strength, then watch SNR, resolution and scan time trade off, with phantom images and pulse-sequence diagrams.</p></a><span class="tag">In progress</span><p class="try-h">Try this</p><ul class="try"><li>Switch between T1 and T2 weighting with TR and TE.</li><li>Halve the voxel size and watch SNR and scan time.</li><li>Change field strength and compare the images.</li></ul><p class="good"><b>Good for:</b> Registry candidates and residents.</p><a class="open" href="contrast/">Open MRI Contrast Simulator →</a></div>
+    <div class="mcard" id="card-kspace"><a href="kspace/"><h3>K-space Explorer</h3><p>A pulse sequence built from real gradients, drawn to scale. Play it and watch each gradient move through k-space while the image builds up.</p></a><p class="try-h">Try this</p><ul class="try"><li>Step one TR at a time and follow each gradient.</li><li>Switch the gradient heights to their true relative strength.</li><li>Play it and watch the image sharpen as the outer lines fill in.</li></ul><p class="good"><b>Good for:</b> Everyone who has wondered what k-space really is.</p><a class="open" href="kspace/">Open K-space Explorer →</a></div>
+    <div class="mcard" id="card-phantom"><a href="phantom/"><h3>Head Phantom</h3><p>A 3D head with real anatomy (the Colin27 brain) in a three-plane viewer. See how it looks on T1, T2, PD and FLAIR.</p></a><span class="tag">Preview</span><p class="try-h">Try this</p><ul class="try"><li>Compare gray and white matter on T1 and T2.</li><li>Find the ventricles on FLAIR.</li><li>Turn on the example lesions and see which weightings show them.</li></ul><p class="good"><b>Good for:</b> Registry candidates practising image appearance.</p><a class="open" href="phantom/">Open Head Phantom →</a></div>
   </div>
 </div></section>
 
@@ -188,7 +171,7 @@
   </div>
   <div class="how">
     <div><h3>Change it, watch it</h3><p>Every simulator is live. Move a parameter and the physics responds, so cause and effect are on the screen together.</p></div>
-    <div><h3>Predict first</h3><p>The guided sessions ask for your guess before you run anything. Committing to a guess and checking it is how the physics sticks.</p></div>
+    <div><h3>Predict first</h3><p>The lessons and guided sessions ask for your guess before you run anything. Committing to a guess and checking it is how the physics sticks.</p></div>
     <div><h3>Free, in the browser</h3><p>Nothing to install and no account. Open a simulator on a laptop or tablet and start.</p></div>
   </div>
   <p class="warn"><b>Early release.</b> These simulators have not been fully quality-checked and are for learning only, not clinical use. Check anything important against your course materials.</p>
@@ -197,7 +180,7 @@
 
 <footer><div class="wrap">
   <h2>Physics that finally clicks.</h2>
-  <div class="cta"><a class="pill" href="#tour">Take the tour</a><a class="pill line" href="https://davidbennettphd.com" rel="author">About David Bennett, Ph.D.</a></div>
+  <div class="cta"><a class="pill" href="learn/">Start learning</a><a class="pill line" href="https://davidbennettphd.com" rel="author">About David Bennett, Ph.D.</a></div>
   <div class="foot">
     <span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator.</span>
     <span>Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></span>

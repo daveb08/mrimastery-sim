@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Guided Sessions: Predict, Try, Check | MRI Physics Bench</title>
+<meta name="description" content="Sixteen predict-then-check MRI physics questions in four short sessions: where the signal comes from, from signal to image, making contrast, and the hardware. Try them on a live Bloch bench and the simulators.">
+<link rel="canonical" href="https://mriphysicsbench.com/sessions/">
+<meta name="author" content="David Bennett, PhD">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="Guided Sessions: Predict, Try, Check">
+<meta property="og:description" content="Sixteen predict-then-check MRI physics questions in four short sessions: where the signal comes from, from signal to image, making contrast, and the hardware. Try them on a live Bloch bench and the simulators.">
+<meta property="og:url" content="https://mriphysicsbench.com/sessions/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="../shared/fonts/manrope-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/brand.css">
+<link rel="stylesheet" href="../home/home.css">
+<link rel="stylesheet" href="sessions.css">
+<script src="../shared/clarity.js" async></script>
+</head>
+<body>
+<header class="site-top fixed"><div class="site-top-in">
+  <a class="site-brand" href="../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+  <nav aria-label="Main">
+    <a href="../learn/">Learn</a>
+    <a href="../#modules">Explore</a>
+    <a class="site-opt" href="../explainers/">Explainers</a>
+    <a class="site-opt" href="../guide/">Quick guide</a>
+  </nav>
+</div></header>
+
+<header class="hero" id="bench-top"><div class="wrap">
+  <h1>Guided sessions</h1>
+  <p class="lede sess-lede">Short lab sequences that cross the simulators in a sensible order. Each step asks for a prediction first. Make your guess, try it, then open the answer. For a full course, start with the <a href="../learn/">lessons</a>.</p>
+  <div class="bench">
+    <section class="panel" aria-labelledby="bh">
+      <div class="phead"><h2 id="bh">Bloch bench</h2><span>Lab frame, precession slowed so you can follow it</span></div>
+      <div class="fig" id="fig"><svg id="sv" role="img" aria-label="Magnetization vector after an RF pulse, with Mz and Mxy over time"></svg></div>
+      <div class="read">
+        <div>Time<b id="rt">0 ms</b></div><div>Mz<b id="rz">1.00</b></div><div>Mxy<b id="rxy">0.00</b></div>
+      </div>
+      <div class="ctl">
+        <div><label for="fa">Flip angle <output id="fao">90°</output></label><input type="range" id="fa" min="5" max="180" step="5" value="90"></div>
+        <div><label for="t1">T1 <output id="t1o">780 ms</output></label><input type="range" id="t1" min="200" max="4500" step="10" value="780"></div>
+        <div><label for="t2">T2 <output id="t2o">90 ms</output></label><input type="range" id="t2" min="20" max="2500" step="5" value="90"></div>
+        <div class="row">
+          <select id="ps" aria-label="Tissue preset">
+            <option value="">Tissue preset (about, 1.5 T)</option>
+            <option value="780,90">White matter</option>
+            <option value="1100,100">Gray matter</option>
+            <option value="260,80">Fat</option>
+            <option value="4000,2000">CSF</option>
+          </select>
+          <button class="pill" id="play" type="button">Pulse and play</button>
+        </div>
+      </div>
+      <div class="benchnote" id="bn" aria-live="polite"></div>
+      <div class="sfoot"><span class="klines">A simplified bench. The full simulator adds the rotating frame, off-resonance, spin echo and inversion recovery.</span><a class="pill line" href="../bloch/">Open the Bloch Simulator</a></div>
+    </section>
+  </div>
+</div></header>
+
+<main>
+<section class="sec light" id="sessions"><div class="wrap">
+  <div class="sessions" id="sl"><p>The sessions need JavaScript. You can still open each simulator from the <a href="../#modules">home page</a>.</p></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <h2>Physics that finally clicks.</h2>
+  <div class="cta"><a class="pill" href="../learn/">Start learning</a><a class="pill line" href="../#modules">Browse the simulators</a></div>
+  <div class="foot">
+    <span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator.</span>
+    <span>Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></span>
+  </div>
+</div></footer>
+<script type="module" src="sessions.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
