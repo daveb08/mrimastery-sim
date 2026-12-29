@@ -50,6 +50,8 @@
   .ask-btn { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 5px; background: #1456a8; color: #fff; font-weight: 600; text-decoration: none; }
   .ask-btn:hover, .ask-btn:focus { background: #0f447f; }
   @media print { .ask { display: none; } }
+  .formula.eq { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .eqn { color: #5a6675; }
 </style>
 <link rel="stylesheet" href="../../shared/brand.css">
 <script src="../../shared/clarity.js" async></script>
@@ -94,10 +96,12 @@
 
   <h2 id="noise">The noise: the coil and the patient</h2>
   <p>The noise in an MR image is thermal noise: the random motion of charges in anything resistive that the receive coil is connected to or can "see". There are two sources, and they add.</p>
-  <p class="formula">&sigma;<sub>noise</sub> = &radic;[ 4 k<sub>B</sub> &middot; BW &middot; ( T<sub>coil</sub> R<sub>coil</sub> + T<sub>sample</sub> R<sub>sample</sub> ) ]</p>
+  <p class="formula eq"><span>&sigma;<sub>noise</sub> = &radic;[ 4 k<sub>B</sub> &middot; BW &middot; ( T<sub>coil</sub> R<sub>coil</sub> + T<sub>sample</sub> R<sub>sample</sub> ) ]</span><span class="eqn" aria-label="Equation 1">(1)</span></p>
   <p>BW is the receiver bandwidth, T is temperature and R is an equivalent resistance. The two resistances depend on frequency in very different ways.</p>
-  <p><strong>The coil.</strong> The copper of the coil, its solder joints and its capacitors have resistance. At radio frequencies, current flows only in a thin skin at the conductor's surface, and that skin gets thinner as the frequency rises. Coil resistance therefore grows as the square root of frequency. Noise voltage goes as the square root of resistance, so coil noise is proportional to B<sub>0</sub><sup>1/4</sup>. It barely changes with field.</p>
-  <p><strong>The patient.</strong> Tissue is a weak conductor. Thermal currents in the body induce noise in the coil by the same mechanism that lets the coil detect signal. This loss grows as the square of frequency, so the patient's noise voltage is proportional to B<sub>0</sub>. It falls in step with the field.</p>
+  <p><strong>The coil.</strong> The copper of the coil, its solder joints and its capacitors have resistance. At radio frequencies the current does not use the whole cross-section of the conductor. The changing magnetic field inside the metal opposes current deeper in, so the current crowds into a thin layer at the surface, called the skin. The depth of that skin is proportional to 1 over the square root of frequency. In copper it is about 14 micrometers at 21&nbsp;MHz (0.5&nbsp;T) and about 8 micrometers at 64&nbsp;MHz (1.5&nbsp;T).</p>
+  <p>A conductor's resistance is inversely proportional to the cross-section its current flows through. Here that cross-section is the conductor's perimeter times the skin depth. Halve the skin depth and the current has half the copper to flow in, so the resistance doubles. Coil resistance is therefore proportional to 1 over the skin depth, which makes it proportional to the square root of frequency. From 0.5&nbsp;T to 1.5&nbsp;T the frequency triples and the coil's resistance rises by the square root of 3, about 1.7.</p>
+  <p>Resistance sets the noise through the thermal-noise formula, Equation 1. In that equation it is the noise voltage squared that is proportional to resistance, so the noise voltage itself goes as the square root of resistance: four times the resistance gives twice the noise voltage. Put the two steps together. Resistance goes as B<sub>0</sub><sup>1/2</sup>, so coil noise voltage goes as B<sub>0</sub><sup>1/4</sup>. Between 0.5&nbsp;T and 1.5&nbsp;T it changes by a factor of only 1.3. It barely changes with field.</p>
+  <p><strong>The patient.</strong> Tissue is a weak conductor. Thermal currents in the body induce noise in the coil by the same mechanism that lets the coil detect signal. This loss, expressed as an equivalent resistance, grows as the square of frequency. By the same square-root rule, the patient's noise voltage is proportional to B<sub>0</sub>. It falls in step with the field.</p>
   <table>
     <tr><th>Noise source</th><th>Equivalent resistance</th><th>Noise voltage</th><th>From 1.5&nbsp;T to 0.5&nbsp;T</th></tr>
     <tr><td>Coil</td><td>proportional to B<sub>0</sub><sup>1/2</sup></td><td>proportional to B<sub>0</sub><sup>1/4</sup></td><td>falls by 1.3</td></tr>
