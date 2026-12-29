@@ -1,35 +1,36 @@
 import { scan, echoEnvelope } from "./model.js";
+import { cutawaySvg } from "./cutaway.js";
 import { WEIGHTINGS, labelLut, imageFromLabels, kspaceOf } from "../../home/showcase.js";
 
 const $ = id => document.getElementById(id);
 const parts = {
   magnet: {
-    name: "Main magnet (B₀)", color: "#48afff", geometry: [62.78,22.48, 78,5,10],
+    name: "Main magnet (B₀)", color: "#48afff",
     description: "Hydrogen nuclei behave like tiny magnets. In the strong magnetic field (B₀), slightly more align with the field than against it. Together, they produce a small overall magnetic effect called net magnetization.",
     outcome: "Without B₀ there’s no net magnetization for the radiofrequency pulse to tip in this scan."
   },
   shim: {
-    name: "B₀ shim coil", color: "#ffe426", geometry: [58.86,30.14, 78,15,11],
+    name: "B₀ shim coil", color: "#ffe426",
     description: "The main field can vary slightly across the body. Shim coils add small corrections to make it more uniform. This helps signals from nearby nuclei stay in step.",
     outcome: "The image survives. In this example, uneven fields make some signals drift out of step and cancel. Look for the darker patch at the upper right."
   },
   gradients: {
-    name: "Gradient coils", color: "#79ee72", geometry: [55.71,37.1, 79,26,12],
+    name: "Gradient coils", color: "#79ee72",
     description: "Unlike shims, gradients deliberately vary the field with position. Hydrogen nuclei then rotate at slightly different rates in different places. The computer uses these differences to locate the signal.",
     outcome: "The receive coil still picks up a signal. Without gradients, signals from different locations mix together and the computer can’t place them on the image."
   },
   transmit: {
-    name: "Body RF Transmit Coil", color: "#ffac40", geometry: [52.93,46.77, 78,38,12],
+    name: "Body RF transmit coil", color: "#ffac40",
     description: "A brief radiofrequency (RF) pulse tips the net magnetization away from B₀. Its rotating sideways component produces the changing field the receive coil can detect.",
     outcome: "The magnetization stays aligned with B₀. There’s no rotating sideways component to induce a signal in the receive coil."
   },
   receive: {
-    name: "RF receive coil", color: "#d08aff", geometry: [38.55,49.4, 1,39,11],
+    name: "RF receive coil", color: "#d08aff",
     description: "The changing magnetic field induces a tiny voltage in this coil. Placing it close to the body helps it pick up the signal from the area being scanned.",
     outcome: "Without a recorded signal, there are no raw MRI data to fill k-space and no image to reconstruct."
   },
   computer: {
-    name: "Computer", color: "#49eff2", geometry: [79.75,63.71, 85,56,13],
+    name: "Computer", color: "#49eff2",
     description: "The computer uses the patterns encoded by the gradients to turn recorded signals into a grid of pixels. This step is called image reconstruction.",
     outcome: "The scanner has collected raw MRI data in k-space. Without image reconstruction, these data remain in k-space and cannot be displayed as an anatomical image."
   }
@@ -54,6 +55,8 @@ function explore(id) {
   visited.add(id);
   select("parts", id);
   select("diagram", id);
+  drawing.classList.add("chosen");
+  for (const el of drawing.querySelectorAll("[data-k]")) el.classList.toggle("on", el.dataset.k === id);
   controls[id].parts.classList.add("visited");
   $("count").textContent = "Explored " + visited.size + " of 6";
   $("name").textContent = name;
@@ -66,20 +69,20 @@ function explore(id) {
   if (matchMedia("(max-width: 900px)").matches)
     $("info").scrollIntoView({block:"nearest"});
 }
-for (const [id,{name,color,geometry:[x,y,left,top,height]}] of Object.entries(parts)) {
-  const dot = button("diagram", "", color, () => explore(id));
-  dot.setAttribute("aria-label", "Locate " + name);
-  dot.tabIndex = -1;
-  dot.style.left = x + "%";
-  dot.style.top = y + "%";
-  const label = document.createElement("span");
-  Object.assign(label.style,{left:left+"%",top:top+"%",height:height+"%",width:(left===1?18:100-left)+"%"});
-  label.onclick = dot.onclick;
-  label.onmouseenter = () => dot.classList.add("light");
-  label.onmouseleave = () => dot.classList.remove("light");
-  $("diagram").append(label);
+// The scanner drawing: each part is a group in the SVG. A click or Enter on a part, or a click on its label, explores it.
+$("diagram").innerHTML = cutawaySvg(parts);
+const drawing = $("diagram").querySelector("svg");
+const inDrawing = (id, kinds) => drawing.querySelectorAll(kinds.map(kind => `.${kind}[data-k="${id}"]`).join());
+for (const [id,{name,color}] of Object.entries(parts)) {
+  const [group] = inDrawing(id, ["part"]);
+  for (const el of inDrawing(id, ["part", "lab"])) {
+    el.onclick = () => explore(id);
+    el.onmouseenter = () => group.classList.add("light");
+    el.onmouseleave = () => group.classList.remove("light");
+  }
+  group.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); explore(id); } };
   controls[id] = {
-    diagram:dot,
+    diagram:group,
     parts:button("parts",name,color,()=>explore(id)),
     omit:button("omit",name,color,()=>compare(id)),
     choices:button("choices",name,color,()=>check(id))
@@ -110,6 +113,7 @@ function run(id) {
   omission = id;
   const {signal,encoded,image} = scan(id);
   select("omit",id);
+  for (const group of drawing.querySelectorAll(".part")) group.classList.toggle("off", group.dataset.k === id);
   for (const prompt of document.querySelectorAll("#investigate button"))
     prompt.setAttribute("aria-pressed", prompt.dataset.part === id);
   $("condition").textContent = id ? "Without " + parts[id].name : "Test · All parts";
@@ -198,6 +202,7 @@ try {
     frame.data.set([v,v,v,255],4*i);
   });
   ctx.putImageData(frame,0,0);
+  drawing.querySelector("#cut-screen").setAttribute("href", reference.toDataURL());
   // Log magnitude makes the weaker outer frequencies visible alongside the center.
   const {re, im} = kspaceOf(slice, 256);
   const peak = Math.log1p(re[128*256+128]);

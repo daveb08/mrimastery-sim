@@ -737,6 +737,31 @@ const PAGES = [
       && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
+  { name: "learn-2", path: "learn/lesson-2/", plots: false, steps: [
+    ["expect", "the scanner drawing has six parts and the computer screen shows the brain slice", `document.querySelectorAll("#cutaway .part").length === 6
+      && (document.getElementById("cut-screen").getAttribute("href") || "").startsWith("data:image/png")`],
+    ["expect", "clicking each part in the drawing explores that part", `(() => {
+      const want = { magnet: "Main magnet (B₀)", shim: "B₀ shim coil", gradients: "Gradient coils", transmit: "Body RF transmit coil", receive: "RF receive coil", computer: "Computer" };
+      for (const [k, name] of Object.entries(want)) {
+        document.querySelector('#cutaway .part[data-k="' + k + '"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        if (document.getElementById("name").textContent !== name) return k + " opened " + document.getElementById("name").textContent;
+      }
+      return document.getElementById("count").textContent === "Explored 6 of 6" || document.getElementById("count").textContent;
+    })()`],
+    ["expect", "a label in the drawing and the Enter key work too", `(() => {
+      document.querySelector('#cutaway .lab[data-k="shim"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const byLabel = document.getElementById("name").textContent;
+      document.querySelector('#cutaway .part[data-k="receive"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      return (byLabel === "B₀ shim coil" && document.getElementById("name").textContent === "RF receive coil"
+        && document.querySelector('#cutaway .part[data-k="receive"]').getAttribute("aria-pressed") === "true") || byLabel;
+    })()`],
+    ["expect", "leaving a part out of the experiment marks it in the drawing, and Restore all clears it", `(() => {
+      document.querySelector('#investigate [data-part="gradients"]').click();
+      const off = [...document.querySelectorAll("#cutaway .part.off")].map((e) => e.dataset.k).join();
+      document.getElementById("reset").click();
+      return (off === "gradients" && !document.querySelector("#cutaway .part.off")) || off;
+    })()`],
+  ]},
   { name: "landing", path: "", plots: false, steps: [
     ["expect", "Learn and Explore link to the lesson and simulator list", `document.querySelector('#lesson-one').getAttribute('href') === 'learn/'
       && document.querySelector('#explore').getAttribute('href') === '#modules'`],
