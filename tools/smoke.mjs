@@ -719,8 +719,8 @@ const sweepCase = (address) => [
 
 const PAGES = [
   { name: "course", path: "learn/", plots: false, steps: [
-    ["expect", "the outline lists 25 lessons, two of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
-      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/"
+    ["expect", "the outline lists 25 lessons, three of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
+      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/,lesson-3/"
       && document.getElementById("start").getAttribute("href") === "lesson-1/"`],
     ["expect", "every link on the outline loads", `(async () => {
       const bad = [];
@@ -758,6 +758,16 @@ const PAGES = [
       && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
+  { name: "learn-3", path: "learn/lesson-3/", plots: false, steps: [
+    ["expect", "equal baseline and matching signals at 100 ms", `(() => {
+      const el = id => document.getElementById(id);
+      if (el("valueA").textContent !== "20 units" || el("valueB").textContent !== "20 units") return false;
+      document.querySelector('[data-preset="2"]').click();
+      el("time").value = 100;
+      el("time").dispatchEvent(new Event("input"));
+      return el("valueA").textContent === "5 units" && el("valueB").textContent === "5 units";
+    })()`],
+  ] },
   { name: "learn-2", path: "learn/lesson-2/", plots: false, steps: [
     ["expect", "the scanner drawing has six parts and the computer screen shows the brain slice", `document.querySelectorAll("#cutaway .part").length === 6
       && (document.getElementById("cut-screen").getAttribute("href") || "").startsWith("data:image/png")`],

@@ -7,7 +7,7 @@ export const PARTS = [
   { title: "The big picture", lessons: [
     { n: 1, title: "The MRI image", url: "lesson-1/", ask: "Switch among T1, T2 and FLAIR. What changes when the anatomy stays fixed?", uses: "Head Phantom" },
     { n: 2, title: "Inside an MRI scanner", url: "lesson-2/", ask: "Identify the main magnet, gradient coils and RF coils. What does each contribute?", uses: "Scanner cross-section" },
-    { n: 3, title: "Why hydrogen?", ask: "Locate hydrogen in water and fat. Why is it a useful source of signal?", uses: "New visualization" },
+    { n: 3, title: "Why hydrogen?", url: "lesson-3/", ask: "How do proton density and signal decay affect the strength of the MRI signal?", uses: "Signal decay curves" },
   ] },
   { title: "The origin of the MRI signal", lessons: [
     { n: 4, title: "Nuclear spin and magnetic moments", ask: "Connect intrinsic spin to a magnetic moment. Discuss the limits of the tiny-magnet analogy.", uses: "New visualization" },
