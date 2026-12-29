@@ -790,8 +790,16 @@ const PAGES = [
     })()`],
   ]},
   { name: "landing", path: "", plots: false, steps: [
-    ["expect", "Learn links to Lesson 1 and the course outline, Explore to the simulator list", `document.querySelector('#lesson-start').getAttribute('href') === 'learn/lesson-1/'
-      && document.querySelector('#lesson-all').getAttribute('href') === 'learn/'
+    ["expect", "for a first-time visitor, Learn starts at Lesson 1", `(async () => {
+      // the Lesson 1 page check, run before this one in a full run, leaves that lesson marked as finished
+      localStorage.removeItem("mpb-lessons");
+      const f = document.createElement("iframe"); f.src = location.href; document.body.append(f);
+      await new Promise((r) => f.addEventListener("load", r)); await new Promise((r) => setTimeout(r, 600));
+      const a = f.contentDocument.getElementById("lesson-start"), out = a.getAttribute("href") + " | " + a.textContent;
+      f.remove();
+      return out.startsWith("learn/lesson-1/ | Start Lesson 1") || out;
+    })()`],
+    ["expect", "Learn links to the course outline, Explore to the simulator list", `document.querySelector('#lesson-all').getAttribute('href') === 'learn/'
       && document.querySelector('#explore').getAttribute('href') === '#modules'`],
     ["expect", "both paths show a preview", `['learn-art','explore-art'].every(id => {
       const c = document.getElementById(id);
