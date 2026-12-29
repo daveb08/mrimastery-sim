@@ -235,6 +235,9 @@ textarea{display:block;width:100%;max-width:640px;color:inherit;background:#151e
 #experiment .caption{margin:10px 0}
 #experiment #taskline{scroll-margin-top:8px}
 @media(max-width:600px){#experiment .screens>div{padding:8px 4%}#experiment .dots{gap:3px;max-width:152px}#experiment .sample-meta{font-size:12px}#experiment .screens b{font-size:16px}#experiment .row{gap:5px}#experiment .row button{font-size:13px;padding:6px 10px}#experiment label{margin-top:7px;font-size:14px}#experiment .track{height:9px}#experiment .caption{font-size:12px}#experiment .screens h3{margin:0}#experiment .dots{margin:7px auto}#curve{max-width:345px}}
+/* footer: the same width as the lesson */
+.site-foot {width:min(1400px,94%);margin:0 auto;padding:18px 0 28px;border-top:1px solid #303948;color:#adbcd2;font-size:14px}
+@media(max-width:900px){.site-foot{max-width:720px;width:92%}}
 </style></head>
 <body><header class="site-top"><div class="site-top-in">
 <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
@@ -433,7 +436,9 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 </pre></details></details>
-</main><script src="../../shared/clarity.js" async></script>
+</main>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../">All lessons</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
+<script src="../../shared/clarity.js" async></script>
 <script type="module">
 import {markDone} from "../progress.js";
 const $=id=>document.getElementById(id);
