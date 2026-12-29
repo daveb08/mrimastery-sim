@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Why SNR Falls at Low Field in MRI, and by How Much</title>
+<meta name="description" content="Why MRI signal-to-noise ratio falls faster than the field below 1 T: polarization, induction, coil noise versus patient noise, and what moving from 1.5 T to 0.5 T costs in scan time. With a free interactive simulator.">
+<link rel="canonical" href="https://mriphysicsbench.com/explainers/low-field-snr/">
+<meta name="author" content="David Bennett, PhD">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="Why SNR Falls at Low Field in MRI, and by How Much | MRI Physics Bench">
+<meta property="og:description" content="Why MRI signal-to-noise ratio falls faster than the field below 1 T: polarization, induction, coil noise versus patient noise, and what moving from 1.5 T to 0.5 T costs in scan time. With a free interactive simulator.">
+<meta property="og:url" content="https://mriphysicsbench.com/explainers/low-field-snr/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Why SNR Falls at Low Field in MRI, and by How Much", "description": "Why MRI signal-to-noise ratio falls faster than the field below 1 T: polarization, induction, coil noise versus patient noise, and what moving from 1.5 T to 0.5 T costs in scan time. With a free interactive simulator.", "datePublished": "2026-12-29", "dateModified": "2026-12-29", "mainEntityOfPage": "https://mriphysicsbench.com/explainers/low-field-snr/", "image": "https://mriphysicsbench.com/shared/og-image.png", "author": {"@type": "Person", "name": "David Bennett", "honorificSuffix": "PhD", "url": "https://davidbennettphd.com"}, "publisher": {"@type": "Organization", "name": "MRI Physics Bench", "url": "https://mriphysicsbench.com/"}, "about": ["Signal-to-noise ratio", "Low-field MRI", "Magnetic field strength", "RF coils", "Thermal noise"]}</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; background: #fff; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d5dbe3; }
+  h3 { font-size: 1rem; margin: 14px 0 2px; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 22px; margin: 4px 0; }
+  .sub { color: #5a6675; margin: 0 0 12px; }
+  .note { background: #fff6e0; border: 1px solid #e8c875; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .tip { color: #38506b; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid #e3e8ee; }
+  th { background: #f2f5f9; }
+  td:first-child { font-weight: 600; }
+  a { color: #1456a8; }
+  @media print { main { padding: 0; } h2 { break-after: avoid; } tr, .note { break-inside: avoid; } }
+  .site-foot { max-width: 760px; margin: 0 auto; padding: 14px 20px 28px; border-top: 1px solid #d5dbe3; color: #5a6675; font-size: .85rem; }
+  @media print { .site-foot { padding: 8px 0 0; } }
+  .formula { font: 1.05rem/1.6 "Cambria Math", "STIX Two Math", Georgia, serif; background: #f6f8fb; border-left: 3px solid #4D8DFF; padding: 8px 14px; margin: 10px 0; }
+  .try { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .short { font-size: 1.02rem; }
+  .crumb { font-size: .85rem; color: #5a6675; margin: 0 0 8px; }
+  .alist { list-style: none; padding: 0; }
+  .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
+  .alist a { font-weight: 600; font-size: 1.05rem; }
+  .ask { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 10px 14px; margin: 22px 0 12px; }
+  .ask-h { font-weight: 700; font-size: 1.05rem; margin: 0 0 4px; }
+  .ask-btn { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 5px; background: #1456a8; color: #fff; font-weight: 600; text-decoration: none; }
+  .ask-btn:hover, .ask-btn:focus { background: #0f447f; }
+  @media print { .ask { display: none; } }
+</style>
+<link rel="stylesheet" href="../../shared/brand.css">
+<script src="../../shared/clarity.js" async></script>
+</head>
+<body>
+<header class="site-top"><div class="site-top-in">
+  <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+  <nav aria-label="Site">
+    <a href="../../#modules">All simulators</a>
+    <a class="site-opt" href="../../guide/">Quick guide</a>
+    <a class="site-opt" href="../../explainers/">Explainers</a>
+    <a class="site-opt" href="https://davidbennettphd.com">davidbennettphd.com</a>
+    <a class="site-pill" href="../../#tour">Take the tour</a>
+  </nav>
+</div></header>
+<main>
+  <p class="crumb"><a href="../">Explainers</a></p>
+  <h1>Why SNR Falls at Low Field in MRI, and by How Much</h1>
+  <p class="sub">David Bennett, PhD · December 29, 2026 · First in a series on signal-to-noise ratio (SNR) below 1&nbsp;T</p>
+
+  <p class="short"><strong>The short answer:</strong> SNR falls faster than the field does. Go from 1.5&nbsp;T to 0.5&nbsp;T and the field drops by a factor of 3, but the SNR of the same scan drops by a factor of 3 to 7, depending on where the noise comes from.</p>
+  <p>Two things happen to the signal and one to the noise:</p>
+  <ul>
+    <li><strong>Fewer spins contribute.</strong> The excess of protons aligned with the field is proportional to B<sub>0</sub>.</li>
+    <li><strong>Each spin induces less voltage.</strong> The spins precess more slowly, and the voltage a coil picks up is proportional to how fast the magnetization rotates. That is also proportional to B<sub>0</sub>.</li>
+    <li><strong>The noise falls too, but not as fast.</strong> How fast it falls depends on whether the noise comes mostly from the patient or mostly from the coil.</li>
+  </ul>
+  <p>So the signal goes as B<sub>0</sub><sup>2</sup>, and the question that decides everything at low field is the third one: whose noise is it?</p>
+
+  <h2 id="signal">The signal: two factors of B<sub>0</sub></h2>
+  <p><strong>Polarization.</strong> In a magnetic field, slightly more protons line up with the field than against it. Only that small excess produces a net magnetization. At body temperature the excess is about 5 protons per million at 1.5&nbsp;T and about 1.6 per million at 0.5&nbsp;T. It is proportional to B<sub>0</sub>, so one third of the field gives one third of the magnetization.</p>
+  <p><strong>Induction.</strong> An MRI coil does not measure magnetization directly. It measures the voltage that the rotating magnetization induces in it, and by Faraday's law that voltage is proportional to how fast the magnetic flux through the coil changes. The magnetization rotates at the Larmor frequency: 63.9&nbsp;MHz at 1.5&nbsp;T, 21.3&nbsp;MHz at 0.5&nbsp;T. One third of the field gives one third of the frequency, and so one third of the voltage from the same magnetization.</p>
+  <p>Multiply the two and the signal voltage is proportional to B<sub>0</sub><sup>2</sup>. From 1.5&nbsp;T to 0.5&nbsp;T the signal from the same voxel falls by a factor of 9.</p>
+  <table>
+    <tr><th>Field</th><th>Larmor frequency</th><th>Excess protons per million</th><th>Signal relative to 1.5&nbsp;T</th></tr>
+    <tr><td>3&nbsp;T</td><td>127.7&nbsp;MHz</td><td>9.9</td><td>4</td></tr>
+    <tr><td>1.5&nbsp;T</td><td>63.9&nbsp;MHz</td><td>4.9</td><td>1</td></tr>
+    <tr><td>0.5&nbsp;T</td><td>21.3&nbsp;MHz</td><td>1.6</td><td>1/9</td></tr>
+    <tr><td>0.064&nbsp;T</td><td>2.7&nbsp;MHz</td><td>0.2</td><td>about 1/550</td></tr>
+  </table>
+  <p>If that were the whole story, low-field MRI would be hopeless. It is not, because the noise falls as well.</p>
+
+  <h2 id="noise">The noise: the coil and the patient</h2>
+  <p>The noise in an MR image is thermal noise: the random motion of charges in anything resistive that the receive coil is connected to or can "see". There are two sources, and they add.</p>
+  <p class="formula">&sigma;<sub>noise</sub> = &radic;[ 4 k<sub>B</sub> &middot; BW &middot; ( T<sub>coil</sub> R<sub>coil</sub> + T<sub>sample</sub> R<sub>sample</sub> ) ]</p>
+  <p>BW is the receiver bandwidth, T is temperature and R is an equivalent resistance. The two resistances depend on frequency in very different ways.</p>
+  <p><strong>The coil.</strong> The copper of the coil, its solder joints and its capacitors have resistance. At radio frequencies, current flows only in a thin skin at the conductor's surface, and that skin gets thinner as the frequency rises. Coil resistance therefore grows as the square root of frequency. Noise voltage goes as the square root of resistance, so coil noise is proportional to B<sub>0</sub><sup>1/4</sup>. It barely changes with field.</p>
+  <p><strong>The patient.</strong> Tissue is a weak conductor. Thermal currents in the body induce noise in the coil by the same mechanism that lets the coil detect signal. This loss grows as the square of frequency, so the patient's noise voltage is proportional to B<sub>0</sub>. It falls in step with the field.</p>
+  <table>
+    <tr><th>Noise source</th><th>Equivalent resistance</th><th>Noise voltage</th><th>From 1.5&nbsp;T to 0.5&nbsp;T</th></tr>
+    <tr><td>Coil</td><td>proportional to B<sub>0</sub><sup>1/2</sup></td><td>proportional to B<sub>0</sub><sup>1/4</sup></td><td>falls by 1.3</td></tr>
+    <tr><td>Patient</td><td>proportional to B<sub>0</sub><sup>2</sup></td><td>proportional to B<sub>0</sub></td><td>falls by 3</td></tr>
+  </table>
+  <p>At 1.5&nbsp;T and 3&nbsp;T with a body-sized coil, the patient is by far the larger source, which is why MR textbooks often say simply "the patient is the noise". At low field that stops being true.</p>
+
+  <h2 id="laws">Two scaling laws</h2>
+  <p>Divide the signal (B<sub>0</sub><sup>2</sup>) by each kind of noise and you get the two limits that every low-field discussion comes back to.</p>
+  <table>
+    <tr><th>If the noise is mostly from</th><th>Signal</th><th>Noise</th><th>SNR goes as</th><th>1.5&nbsp;T to 0.5&nbsp;T costs</th></tr>
+    <tr><td>The patient</td><td>B<sub>0</sub><sup>2</sup></td><td>B<sub>0</sub></td><td>B<sub>0</sub></td><td>a factor of 3.0</td></tr>
+    <tr><td>The coil</td><td>B<sub>0</sub><sup>2</sup></td><td>B<sub>0</sub><sup>1/4</sup></td><td>B<sub>0</sub><sup>7/4</sup></td><td>a factor of 6.8</td></tr>
+  </table>
+  <p>The 7/4 law is what Hoult and Richards derived in 1976 for a coil whose own resistance sets the noise; they note that Soutif and Gabillard had proposed the same dependence earlier. They also state its lower limit: the calculation breaks down below about 5&nbsp;MHz, where the skin depth becomes comparable with the wire radius. Protons at 0.5&nbsp;T (21&nbsp;MHz) are above that limit; at 0.064&nbsp;T (2.7&nbsp;MHz) they are below it. The linear law is what Hoult and Lauterbur (1979) and Edelstein and colleagues (1986) found for human-sized samples at clinical fields, where the patient sets the noise.</p>
+  <p>A real scan sits somewhere between the two, and where it sits is not fixed by the field alone. It depends on:</p>
+  <ul>
+    <li><strong>Coil size.</strong> A small coil sees less tissue, so it picks up less patient noise, and its own resistance matters more.</li>
+    <li><strong>How well the coil is loaded.</strong> A coil that fits the anatomy closely couples more strongly to the patient.</li>
+    <li><strong>Coil quality.</strong> Thicker conductors, better capacitors and good joints lower the coil's resistance.</li>
+    <li><strong>Everything after the coil.</strong> Cable loss and the preamplifier add noise of their own, which behaves like coil noise: it does not shrink when the field goes down.</li>
+  </ul>
+
+  <h2 id="half-tesla">Where 0.5&nbsp;T sits</h2>
+  <p>Half a tesla is in the crossover region. In their review of low-field physics, Marques, Simonis and Webb put it this way: between 0.25&nbsp;T and 1&nbsp;T the coil and the patient can contribute about equally, and a reasonable working assumption is that SNR goes as B<sub>0</sub><sup>3/2</sup>. They also note that coil losses dominate at the low end of that range, near 0.25&nbsp;T, and that the patient's contribution becomes significant toward 1&nbsp;T.</p>
+  <p>On that middle assumption, 1.5&nbsp;T to 0.5&nbsp;T costs a factor of 5.2 in SNR for the same scan.</p>
+  <p>The practical consequence is the main point of this article. At 1.5&nbsp;T, a modest increase in coil resistance or preamplifier noise is hidden under the patient's noise. At 0.5&nbsp;T it is not hidden. The receive chain is a first-order part of the SNR budget, so its condition shows directly in the image.</p>
+
+  <h2 id="practice">What the numbers mean in practice</h2>
+  <p>An SNR loss can be bought back in two ways, and both are expensive.</p>
+  <p><strong>With time.</strong> Averaging N acquisitions improves SNR by the square root of N. To recover a loss of factor k you need k<sup>2</sup> averages.</p>
+  <p><strong>With voxel size.</strong> Signal is proportional to voxel volume. To recover a loss of factor k at the same scan time, the voxel volume has to grow by k.</p>
+  <table>
+    <tr><th>1.5&nbsp;T to 0.5&nbsp;T, same scan</th><th>SNR loss</th><th>Averages to recover it</th><th>Or voxel volume</th><th>Or each voxel side</th></tr>
+    <tr><td>Patient noise dominates (B<sub>0</sub>)</td><td>3.0</td><td>9</td><td>3.0 times larger</td><td>1.44 times longer</td></tr>
+    <tr><td>Mixed (B<sub>0</sub><sup>3/2</sup>)</td><td>5.2</td><td>27</td><td>5.2 times larger</td><td>1.73 times longer</td></tr>
+    <tr><td>Coil noise dominates (B<sub>0</sub><sup>7/4</sup>)</td><td>6.8</td><td>47</td><td>6.8 times larger</td><td>1.90 times longer</td></tr>
+  </table>
+  <p>A 4-minute scan at 1.5&nbsp;T would take 36 minutes at 0.5&nbsp;T on the kindest assumption and about 3 hours on the harshest. Nobody scans that way. In practice a low-field protocol gives up some resolution, takes some extra time, and recovers the rest by redesigning the scan around what low field does well.</p>
+  <p>The gap between the top and bottom rows is the other lesson. For the same magnet, a receive chain that keeps the system near the top row needs 9 averages where one near the bottom row needs 47.</p>
+
+  <h2 id="overstates">Why the raw scaling overstates the loss</h2>
+  <p>The table above compares the same scan at two fields. A well-designed low-field scan is not the same scan, because the tissue itself behaves differently.</p>
+  <ul>
+    <li><strong>T1 is shorter.</strong> Using the fit that Rooney and colleagues made to brain T1 measured from 0.2&nbsp;T to 7&nbsp;T, white matter T1 is about 680&nbsp;ms at 1.5&nbsp;T and about 450&nbsp;ms at 0.5&nbsp;T. Magnetization recovers faster, so each TR yields more signal, or the TR can be shortened.</li>
+    <li><strong>T2 and T2* are longer.</strong> On a 0.55&nbsp;T research system, Campbell-Washburn and colleagues measured T1 32% shorter, T2 26% longer and T2* 40% longer than at 1.5&nbsp;T, on average. Signal lasts longer, so readouts can be longer and bandwidths lower, and lower bandwidth means less noise.</li>
+    <li><strong>Sequence settings can be re-optimized.</strong> When Marques and colleagues optimized a gradient-echo brain scan separately at each field, the gray-white contrast-to-noise per unit time followed B<sub>0</sub> to a power of about 0.9 to 1.0, not the 3/2 they started from.</li>
+  </ul>
+  <p>So the honest summary has two parts. The physics of detection costs a factor of 3 to 7 between 1.5&nbsp;T and 0.5&nbsp;T. The physics of relaxation gives part of it back, if the protocol is built to collect it. The second part is the subject of the next article in this series.</p>
+
+  <h2 id="try-it">Try it in the simulators</h2>
+  <div class="try"><strong>Try it:</strong> the <a href="../../contrast/" target="_blank" rel="noopener">Contrast Simulator</a> has a field-strength control that includes 0.5&nbsp;T. It models the patient-noise law (SNR proportional to B<sub>0</sub>) and changes the tissue T1 and T2 with field, so you can see both effects from this article at once.
+    <ol>
+      <li>Choose <strong>FSE</strong> at <strong>1.5&nbsp;T</strong>. Set TR 500&nbsp;ms, TE eff. 15&nbsp;ms, ETL 1 and NEX 1. Open the <strong>Signal &amp; SNR</strong> tab and note the SNR of white matter and of CSF (about 27 and 10 with the page's default geometry).</li>
+      <li>Change the field to <strong>0.5&nbsp;T</strong> and leave everything else alone. CSF falls by a factor of 3 (to about 3.4), exactly as the field did, because the simulator keeps CSF T1 the same at both fields.</li>
+      <li>Look at white matter. It falls only to about 12, a factor of 2.2. Its shorter T1 at 0.5&nbsp;T lets it recover more between pulses and gives back part of the loss.</li>
+      <li>Raise <strong>NEX</strong> to 4. SNR doubles and the scan time quadruples: the square-root law from the table above.</li>
+    </ol>
+  </div>
+  <p>What the simulator does not show is the coil-noise regime. Its SNR follows B<sub>0</sub> at every field, which is the kindest of the three rows in the table.</p>
+
+  <h2 id="questions">Questions students ask</h2>
+  <p><strong>Is "SNR is proportional to field strength" wrong?</strong><br>It is incomplete. It is the right rule when the patient is the main source of noise, which is the usual case at 1.5&nbsp;T and 3&nbsp;T. It is the answer registry exams expect. Below about 1&nbsp;T the coil's own noise starts to matter, and SNR falls faster than the field.</p>
+  <p><strong>Are there fewer protons at low field?</strong><br>No. The same protons are there. What shrinks is the excess aligned with the field, from about 5 per million at 1.5&nbsp;T to about 1.6 per million at 0.5&nbsp;T.</p>
+  <p><strong>Why not just average more?</strong><br>Because the cost is the square of the loss. A loss of 3 needs 9 averages; a loss of 5.2 needs 27.</p>
+  <p><strong>If the coil's noise barely changes with field, why is the coil not the problem at 3&nbsp;T?</strong><br>It is still there, but the patient's noise has grown in proportion to the field and now buries it. Going down in field uncovers it again.</p>
+  <p><strong>Does a smaller coil help or hurt at low field?</strong><br>Both. A small coil close to the anatomy picks up more signal and less patient noise, which is why arrays of small elements work so well at 3&nbsp;T. At low field the same small element may be limited by its own resistance, so low-field arrays tend to use fewer, larger elements.</p>
+  <p><strong>Is 0.5&nbsp;T low field or mid field?</strong><br>Usage varies. The review cited here calls 0.25&nbsp;T to 1&nbsp;T low field. Other authors and vendors call 0.5&nbsp;T mid field. The physics does not change with the label.</p>
+  <p><strong>Registry-style check.</strong> A scan is repeated at half the field strength with nothing else changed. If the patient is the main noise source, what happens to SNR, and how many averages restore it?<br><em>SNR halves. Four averages restore it, because SNR improves with the square root of the number of averages.</em></p>
+
+  <h2 id="sources">Sources</h2>
+  <ol>
+    <li>Hoult DI, Richards RE. The signal-to-noise ratio of the nuclear magnetic resonance experiment. <em>J Magn Reson</em> 1976;24:71&ndash;85. <a href="https://doi.org/10.1016/0022-2364%2876%2990233-X" target="_blank" rel="noopener">doi:10.1016/0022-2364(76)90233-X</a></li>
+    <li>Hoult DI, Lauterbur PC. The sensitivity of the zeugmatographic experiment involving human samples. <em>J Magn Reson</em> 1979;34:425&ndash;433. <a href="https://doi.org/10.1016/0022-2364%2879%2990019-2" target="_blank" rel="noopener">doi:10.1016/0022-2364(79)90019-2</a></li>
+    <li>Edelstein WA, Glover GH, Hardy CJ, Redington RW. The intrinsic signal-to-noise ratio in NMR imaging. <em>Magn Reson Med</em> 1986;3:604&ndash;618. <a href="https://doi.org/10.1002/mrm.1910030413" target="_blank" rel="noopener">doi:10.1002/mrm.1910030413</a></li>
+    <li>Marques JP, Simonis FFJ, Webb AG. Low-field MRI: an MR physics perspective. <em>J Magn Reson Imaging</em> 2019;49:1528&ndash;1542. <a href="https://doi.org/10.1002/jmri.26637" target="_blank" rel="noopener">doi:10.1002/jmri.26637</a></li>
+    <li>Campbell-Washburn AE, Ramasawmy R, Restivo MC, et al. Opportunities in interventional and diagnostic imaging by using high-performance low-field-strength MRI. <em>Radiology</em> 2019;293:384&ndash;393. <a href="https://doi.org/10.1148/radiol.2019190452" target="_blank" rel="noopener">doi:10.1148/radiol.2019190452</a></li>
+    <li>Rooney WD, Johnson G, Li X, et al. Magnetic field and tissue dependencies of human brain longitudinal <sup>1</sup>H<sub>2</sub>O relaxation in vivo. <em>Magn Reson Med</em> 2007;57:308&ndash;318. <a href="https://doi.org/10.1002/mrm.21122" target="_blank" rel="noopener">doi:10.1002/mrm.21122</a></li>
+  </ol>
+
+  <aside class="ask" aria-label="Questions and corrections">
+    <p class="ask-h">Question about this article, or spotted an error?</p>
+    <p>Send it through the contact form on davidbennettphd.com and mention &ldquo;Low-field SNR&rdquo; so I know which article you mean. Questions that would help other readers are added to the article.</p>
+    <a class="ask-btn" href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">Ask a question or report an error</a>
+  </aside>
+  <div class="note">The simulators are teaching tools: the physics is real, the scanner is idealized. Real scanners and vendors differ, so treat the numbers as illustrative.</div>
+</main>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
