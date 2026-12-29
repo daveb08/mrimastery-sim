@@ -100,7 +100,18 @@
   <p>BW is the receiver bandwidth, T is temperature and R is an equivalent resistance. The two resistances depend on frequency in very different ways.</p>
   <p><strong>The coil.</strong> The copper of the coil, its solder joints and its capacitors have resistance. At radio frequencies the current does not use the whole cross-section of the conductor. The changing magnetic field inside the metal opposes current deeper in, so the current crowds into a thin layer at the surface, called the skin. The depth of that skin is proportional to 1 over the square root of frequency. In copper it is about 14 micrometers at 21&nbsp;MHz (0.5&nbsp;T) and about 8 micrometers at 64&nbsp;MHz (1.5&nbsp;T).</p>
   <p>A conductor's resistance is inversely proportional to the cross-section its current flows through. Here that cross-section is the conductor's perimeter times the skin depth. Halve the skin depth and the current has half the copper to flow in, so the resistance doubles. Coil resistance is therefore proportional to 1 over the skin depth, which makes it proportional to the square root of frequency. From 0.5&nbsp;T to 1.5&nbsp;T the frequency triples and the coil's resistance rises by the square root of 3, about 1.7.</p>
-  <p>Resistance sets the noise through the thermal-noise formula, Equation 1. In that equation it is the noise voltage squared that is proportional to resistance, so the noise voltage itself goes as the square root of resistance: four times the resistance gives twice the noise voltage. Put the two steps together. Resistance goes as B<sub>0</sub><sup>1/2</sup>, so coil noise voltage goes as B<sub>0</sub><sup>1/4</sup>. Between 0.5&nbsp;T and 1.5&nbsp;T it changes by a factor of only 1.3. It barely changes with field.</p>
+  <p>Resistance sets the noise through the thermal-noise formula, Equation 1. In that equation it is the noise voltage squared that is proportional to resistance, so the noise voltage itself goes as the square root of resistance: four times the resistance gives twice the noise voltage. So getting from field strength to coil noise takes two steps, one after the other:</p>
+  <ol>
+    <li><strong>Step 1, from field to resistance.</strong> Coil resistance is proportional to the square root of frequency, and frequency is proportional to B<sub>0</sub>. So coil resistance is proportional to the square root of B<sub>0</sub>, written B<sub>0</sub><sup>1/2</sup>.</li>
+    <li><strong>Step 2, from resistance to noise.</strong> Coil noise voltage is proportional to the square root of coil resistance.</li>
+  </ol>
+  <p>Now chain them. Step 2 takes the square root of the resistance, and Step 1 says the resistance is itself a square root of B<sub>0</sub>. So coil noise voltage is the square root of the square root of B<sub>0</sub>. A square root of a square root is a fourth root, which is written B<sub>0</sub><sup>1/4</sup>. In exponents: 1/2 times 1/2 equals 1/4.</p>
+  <p>A worked example. Go from 0.5&nbsp;T up to 1.5&nbsp;T, so B<sub>0</sub> triples.</p>
+  <ul>
+    <li>Step 1: resistance rises by the square root of 3, which is 1.73.</li>
+    <li>Step 2: noise voltage rises by the square root of 1.73, which is 1.32.</li>
+  </ul>
+  <p>Tripling the field raises the coil's noise voltage by only about 30%. That is what "coil noise barely changes with field" means.</p>
   <p><strong>The patient.</strong> Tissue is a weak conductor. Thermal currents in the body induce noise in the coil by the same mechanism that lets the coil detect signal. This loss, expressed as an equivalent resistance, grows as the square of frequency. By the same square-root rule, the patient's noise voltage is proportional to B<sub>0</sub>. It falls in step with the field.</p>
   <table>
     <tr><th>Noise source</th><th>Equivalent resistance</th><th>Noise voltage</th><th>From 1.5&nbsp;T to 0.5&nbsp;T</th></tr>
@@ -134,6 +145,13 @@
   <p>An SNR loss can be bought back in two ways, and both are expensive.</p>
   <p><strong>With time.</strong> Averaging N acquisitions improves SNR by the square root of N. To recover a loss of factor k you need k<sup>2</sup> averages.</p>
   <p><strong>With voxel size.</strong> Signal is proportional to voxel volume. To recover a loss of factor k at the same scan time, the voxel volume has to grow by k.</p>
+  <p>The table below works this out for the three cases from the sections above. They are not three kinds of scanner. They are the two limits and one case in between, and they differ only in which term of Equation 1 is larger:</p>
+  <ul>
+    <li><strong>Patient noise dominates.</strong> The patient's term is much larger than the coil's, so SNR follows B<sub>0</sub>.</li>
+    <li><strong>Coil noise dominates.</strong> The coil's term is much larger than the patient's, so SNR follows B<sub>0</sub><sup>7/4</sup>.</li>
+    <li><strong>Mixed.</strong> The two terms are comparable. This row uses B<sub>0</sub><sup>3/2</sup>, the working assumption of Marques and colleagues for fields between 0.25&nbsp;T and 1&nbsp;T.</li>
+  </ul>
+  <p>Each SNR loss in the table is the field ratio, 3, raised to that row's power: 3<sup>1</sup> is 3.0, 3<sup>3/2</sup> is 5.2, and 3<sup>7/4</sup> is 6.8. Which row a real system is closest to depends on its coil and receive chain, as listed under "Two scaling laws".</p>
   <table>
     <tr><th>1.5&nbsp;T to 0.5&nbsp;T, same scan</th><th>SNR loss</th><th>Averages to recover it</th><th>Or voxel volume</th><th>Or each voxel side</th></tr>
     <tr><td>Patient noise dominates (B<sub>0</sub>)</td><td>3.0</td><td>9</td><td>3.0 times larger</td><td>1.44 times longer</td></tr>
@@ -142,13 +160,14 @@
   </table>
   <p>A 4-minute scan at 1.5&nbsp;T would take 36 minutes at 0.5&nbsp;T on the kindest assumption and about 3 hours on the harshest. Nobody scans that way. In practice a low-field protocol gives up some resolution, takes some extra time, and recovers the rest by redesigning the scan around what low field does well.</p>
   <p>The gap between the top and bottom rows is the other lesson. For the same magnet, a receive chain that keeps the system near the top row needs 9 averages where one near the bottom row needs 47.</p>
+  <p>One caveat: AI denoising can be an exception to some of these rules. It does not add signal to the measurement, but it can make an image acquired at lower SNR usable, so fewer averages or smaller voxels may be acceptable. It is the subject of a later article.</p>
 
   <h2 id="overstates">Why the raw scaling overstates the loss</h2>
-  <p>The table above compares the same scan at two fields. A well-designed low-field scan is not the same scan, because the tissue itself behaves differently.</p>
+  <p>The table above compares the same scan at two fields. A well-designed low-field scan is not the same scan, because the tissue itself behaves differently. Each of the three points below describes what changes when the field goes down, here from 1.5&nbsp;T to 0.5&nbsp;T. Going up in field, each one runs the other way.</p>
   <ul>
-    <li><strong>T1 is shorter.</strong> Using the fit that Rooney and colleagues made to brain T1 measured from 0.2&nbsp;T to 7&nbsp;T, white matter T1 is about 680&nbsp;ms at 1.5&nbsp;T and about 450&nbsp;ms at 0.5&nbsp;T. Magnetization recovers faster, so each TR yields more signal, or the TR can be shortened.</li>
-    <li><strong>T2 and T2* are longer.</strong> On a 0.55&nbsp;T research system, Campbell-Washburn and colleagues measured T1 32% shorter, T2 26% longer and T2* 40% longer than at 1.5&nbsp;T, on average. Signal lasts longer, so readouts can be longer and bandwidths lower, and lower bandwidth means less noise.</li>
-    <li><strong>Sequence settings can be re-optimized.</strong> When Marques and colleagues optimized a gradient-echo brain scan separately at each field, the gray-white contrast-to-noise per unit time followed B<sub>0</sub> to a power of about 0.9 to 1.0, not the 3/2 they started from.</li>
+    <li><strong>At the lower field, T1 is shorter.</strong> Using the fit that Rooney and colleagues made to brain T1 measured from 0.2&nbsp;T to 7&nbsp;T, white matter T1 is about 680&nbsp;ms at 1.5&nbsp;T and about 450&nbsp;ms at 0.5&nbsp;T. Magnetization recovers faster, so each TR yields more signal, or the TR can be shortened.</li>
+    <li><strong>At the lower field, T2 and T2* are longer.</strong> On a 0.55&nbsp;T research system, Campbell-Washburn and colleagues measured T1 32% shorter, T2 26% longer and T2* 40% longer than at 1.5&nbsp;T, on average. Signal lasts longer, so readouts can be longer and bandwidths lower, and lower bandwidth means less noise.</li>
+    <li><strong>Sequence settings can be re-optimized for the lower field.</strong> When Marques and colleagues optimized a gradient-echo brain scan separately at each field, the gray-white contrast-to-noise per unit time followed B<sub>0</sub> to a power of about 0.9 to 1.0, not the 3/2 they started from.</li>
   </ul>
   <p>So the honest summary has two parts. The physics of detection costs a factor of 3 to 7 between 1.5&nbsp;T and 0.5&nbsp;T. The physics of relaxation gives part of it back, if the protocol is built to collect it. The second part is the subject of the next article in this series.</p>
 
