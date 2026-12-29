@@ -740,6 +740,12 @@ const PAGES = [
   { name: "learn-2", path: "learn/lesson-2/", plots: false, steps: [
     ["expect", "the scanner drawing has six parts and the computer screen shows the brain slice", `document.querySelectorAll("#cutaway .part").length === 6
       && (document.getElementById("cut-screen").getAttribute("href") || "").startsWith("data:image/png")`],
+    ["expect", "the experiment keeps its layout: the two scans side by side, the signal trace a line and not a filled shape", `(() => {
+      if (innerWidth < 700) return true;
+      const [a, b] = [...document.querySelectorAll(".screens > div")].map((e) => e.getBoundingClientRect());
+      const trace = getComputedStyle(document.querySelector(".screens path"));
+      return (Math.abs(a.top - b.top) < 2 && b.left >= a.right - 2 && trace.fill === "none") || "tops " + a.top + " and " + b.top + ", trace fill " + trace.fill;
+    })()`],
     ["expect", "clicking each part in the drawing explores that part", `(() => {
       const want = { magnet: "Main magnet (B₀)", shim: "B₀ shim coil", gradients: "Gradient coils", transmit: "Body RF transmit coil", receive: "RF receive coil", computer: "Computer" };
       for (const [k, name] of Object.entries(want)) {

@@ -28,6 +28,32 @@ section:focus {outline:none}
 .options {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
 .options button {text-align:left;display:flex;align-items:center;gap:9px;font-size:15px;padding:10px 12px}
 .options button:before {content:"";flex:none;width:10px;height:10px;background:var(--accent);border-radius:50%}
+.visited:after {content:"✓";color:var(--accent);margin-left:auto}
+main small {font-size:13px;letter-spacing:.11em;text-transform:uppercase;font-weight:800;color:#81b5ff}
+h2,h3 {margin:10px 0;line-height:1.22;letter-spacing:-.035em}
+h2 {font-size:clamp(26px,2.2vw,36px);max-width:36em}
+h3 {font-size:22px}
+p,#hint,#result {color:#c4cfe0;margin:12px 0 22px}
+.guide {padding-top:12px}
+#predict,#answer:not(:empty) {border-bottom:1px solid #303948;padding-bottom:24px;margin-bottom:24px}
+#answer:empty {display:none}
+section {scroll-margin-top:18px}
+#experiment,#quiz,#recap,details {border-top:1px solid #303948;padding-top:32px;margin-top:48px}
+#experiment .split {grid-template-columns:1.55fr 1fr}
+.screens {scroll-margin-top:10px;display:grid;grid-template-columns:1fr 1fr;background:#04070c;border:1px solid #303948;border-radius:12px;text-align:center}
+.screens>div {padding:10px 5% 18px;display:grid;grid-template-rows:1fr auto auto auto auto;align-items:center}
+.screens>div+div {border-left:1px solid #303948}
+.screens h3 {font-size:18px}
+canvas,#output {width:100%;max-width:280px;margin:auto;aspect-ratio:1;background:black}
+#output {display:grid;place-items:center;color:#bac6dc}
+canvas:not([hidden]) {display:block}
+.screens svg {width:100%;margin:12px 0;background:repeating-linear-gradient(90deg,#16202d 0 1px,transparent 1px 10%)}
+.screens path {stroke:#6cf7dc;stroke-width:2;fill:none}
+.screens b {color:#6cf7dc}
+.cutaway-note {margin-bottom:0}
+.caption {font-size:14px;color:#adbcd2;margin-top:10px}
+#omit {grid-template-columns:1fr 1fr}
+#reset {margin-left:auto}
 #result,#hint:not(:empty) {border-left:3px solid #74aaff;padding-left:14px}
 #recap .row {margin-top:32px}
 summary {cursor:pointer}
