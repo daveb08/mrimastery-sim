@@ -767,6 +767,19 @@ const PAGES = [
       el("time").dispatchEvent(new Event("input"));
       return el("valueA").textContent === "5 units" && el("valueB").textContent === "5 units";
     })()`],
+    ["expect", "free exploration explains the two ways to get no signal: no protons, or nothing left at readout", `(() => {
+      const el = id => document.getElementById(id), set = (id, v) => { el(id).value = v; el(id).dispatchEvent(new Event("input")); };
+      el("reset").click();
+      set("n", 0); const none = el("result").textContent;
+      set("n", 20); set("fraction", 0); const gone = el("result").textContent;
+      set("fraction", 50); const equal = el("result").textContent;
+      return (none.includes("Without protons") && gone.includes("None of B") && equal.includes("Both measured signals are equal")) || [none, gone, equal].join(" | ");
+    })()`],
+    ["expect", "a label on the brain image takes focus without the browser's outline box, and selects its tissue", `(() => {
+      const g = document.querySelector('g[data-i="2"]'); g.focus(); g.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const style = getComputedStyle(g);
+      return (style.outlineStyle === "none" && g.classList.contains("selected") && document.getElementById("name").textContent.includes("skull")) || style.outlineStyle + " " + g.className.baseVal;
+    })()`],
   ] },
   { name: "learn-2", path: "learn/lesson-2/", plots: false, steps: [
     ["expect", "the scanner drawing has six parts and the computer screen shows the brain slice", `document.querySelectorAll("#cutaway .part").length === 6

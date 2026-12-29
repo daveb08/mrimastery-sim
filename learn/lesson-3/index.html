@@ -177,7 +177,7 @@ main {max-width:720px;width:92%}
 #diagram svg text{font:600 16px Manrope,Arial,sans-serif}
 g[data-i]{cursor:pointer}
 g[data-i]:is(:hover,:focus-visible,.selected) rect{stroke:currentColor;stroke-width:2;fill:#172941}
-g[data-i]:focus-visible{outline:none}
+g[data-i]:focus{outline:none}
 #parts{grid-template-columns:repeat(3,1fr)}
 #parts button:before{background:var(--accent)}
 #parts button{justify-content:center}
@@ -433,7 +433,8 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 </pre></details></details>
-</main><script type="module">
+</main><script src="../../shared/clarity.js" async></script>
+<script type="module">
 import {markDone} from "../progress.js";
 const $=id=>document.getElementById(id);
 const all=q=>[...document.querySelectorAll(q)];
@@ -549,7 +550,7 @@ function draw(){
  if(mode===0){density();return}
  if(mode===1||mode===2){plot();at(0);return}
  const s=signal(n,p);
- const msg=(s===10?"Both measured signals are equal.":"B gives "+(s<10?"less":"more")+" signal than A.");
+ const msg=n===0?"Without protons, B produces no signal, whatever fraction would remain.":p===0?"None of B’s initial signal is left at readout, so nothing is measured, however many protons B has.":s===10?"Both measured signals are equal.":"B gives "+(s<10?"less":"more")+" signal than A.";
  $("result").textContent="B: "+n+" × "+p+"% = "+units(s)+". "+msg;
 }
 function preset(i){
@@ -606,4 +607,6 @@ function showFeedbackForm(open) {
   if (open) frame.scrollIntoView({ block: "center" });
 }
 $("give-feedback").onclick = () => showFeedbackForm($("feedback-form").hidden);
-</script></body></html>
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body></html>

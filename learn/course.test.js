@@ -44,3 +44,11 @@ test("progress is safe without browser storage and round-trips with it", (t) => 
   store.set("mpb-lessons", "not json");
   assert.equal(finished().size, 0);
 });
+
+test("the outline and every live lesson page are counted: each loads Clarity and the Cloudflare beacon", () => {
+  for (const file of ["index.html", ...LIVE.map((l) => l.url + "index.html")]) {
+    const html = readFileSync(here + file, "utf8");
+    assert.match(html, /<script src="(\.\.\/)+shared\/clarity\.js"/, file + ": Clarity");
+    assert.match(html, /static\.cloudflareinsights\.com\/beacon\.min\.js/, file + ": Cloudflare");
+  }
+});
