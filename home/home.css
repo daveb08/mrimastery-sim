@@ -34,7 +34,7 @@ h1{letter-spacing:-.04em;font-size:clamp(30px,4.15vw,54px);line-height:1.12;marg
 .path-action{display:flex;align-items:center;justify-content:center;width:min(100%,220px);text-align:center;min-height:46px;margin-top:auto;padding:9px 10px;background:#f5f6f7;color:#0b0e14;font-size:15px;font-weight:600;border-radius:5px}
 #learn-path nav{display:grid;gap:8px;width:100%;margin-top:auto}
 #learn-path a{width:100%;text-decoration:none}
-#lesson-two{background:#182334;color:#c5deff;border:1px solid #53749f}
+#lesson-all{background:#182334;color:#c5deff;border:1px solid #53749f}
 #learn-path a:hover{text-decoration:underline}
 .path-choice canvas{display:block;width:100%;aspect-ratio:1;border-radius:5px;background:black}
 @media(max-width:940px){.home-paths{gap:12px}.path-choice{grid-template-columns:1fr 24%;padding:16px;gap:8px}.path-choice p{font-size:14px}}
@@ -42,7 +42,7 @@ h1{letter-spacing:-.04em;font-size:clamp(30px,4.15vw,54px);line-height:1.12;marg
 @media(max-width:370px){.site-top .site-brand{font-size:14px}.site-top nav a{font-size:12px}.path-choice{grid-template-columns:1fr 22%}}
 .lede{color:var(--muted);max-width:56ch;font-size:1.08rem}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
-.bench{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:20px;align-items:stretch}
+.bench{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:stretch}
 .panel{background:color-mix(in srgb,var(--surface) 86%,transparent);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;backdrop-filter:blur(8px)}
 .phead{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px;border-bottom:1px solid var(--line)}
 .phead h2{font-size:1.15rem;letter-spacing:-.02em}
@@ -59,33 +59,6 @@ svg text{font:14px Manrope,sans-serif;fill:var(--muted);paint-order:stroke;strok
 input[type=range]{width:100%;height:44px;accent-color:var(--signal);margin:0}
 .ctl .row{display:flex;gap:10px;flex-wrap:wrap;grid-column:1/-1}
 select{font:16px Manrope,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)}
-.tour{min-height:560px}
-.dots{display:flex;flex-wrap:wrap;gap:6px;padding:12px 18px 0}
-.dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:600 .78rem Manrope,sans-serif;cursor:pointer;padding:0}
-.dot.on{background:var(--signal);border-color:var(--signal);color:#fff}
-.dot.seen{border-color:var(--signal);color:var(--ink)}
-.stop{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
-.pv{height:110px;border-radius:4px;background:var(--zone);border:1px solid var(--line);position:relative;overflow:hidden}
-.pv svg{position:absolute;inset:0;width:100%;height:100%}
-.stop h3{font-size:1.5rem}
-.stop .kind{font-size:.85rem;color:var(--muted)}
-.stop p{color:var(--muted);font-size:.98rem}
-.stop h4{margin:4px 0 0;font-size:.9rem;font-weight:600}
-.stop ol{margin:0;padding-left:1.2em;color:var(--muted);font-size:.95rem}
-.stop ol li{padding:3px 0}
-.stop .for{font-size:.88rem;color:var(--muted);border-left:2px solid var(--signal);padding:2px 10px}
-.stop .for b{color:var(--ink);font-weight:600}
-.acts2{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
-.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.path{font:500 .92rem Manrope,sans-serif;min-height:52px;padding:8px 14px;border-radius:4px;border:1px solid color-mix(in srgb,var(--ink) 26%,transparent);background:transparent;color:var(--ink);cursor:pointer;text-align:left}
-.path:hover{border-color:var(--signal)}
-.path.on{border-color:var(--signal);background:color-mix(in srgb,var(--signal) 18%,transparent)}
-.path small{display:block;color:var(--muted);font-weight:400;font-size:.8rem}
-.nav2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line)}
-.nav2 span{font-size:.85rem;color:var(--muted)}
-.nav2 button{min-height:44px;min-width:96px;border-radius:4px;font:500 .95rem Manrope,sans-serif;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px}
-.nav2 button.back{background:transparent;color:var(--ink);border-color:var(--line)}
-.nav2 button:disabled{opacity:.35;cursor:not-allowed}
 .benchnote{font-size:.85rem;color:var(--signal);min-height:1.3em;padding:0 18px 10px}
 .ans{display:none;margin-top:8px;padding:10px 12px;border-radius:4px;background:var(--zone);font-size:.93rem;color:var(--ink)}
 .ans.open{display:block}
@@ -113,12 +86,20 @@ select{font:16px Manrope,sans-serif;min-height:44px;padding:0 12px;border:1px so
 .card:hover::after,.card:focus-visible::after{transform:scaleX(1)}
 .card h3{font-size:clamp(1.15rem,1.6vw,1.35rem)}
 .card p{color:var(--muted);margin-top:10px;font-size:1rem}
-.card .tb{display:inline-block;margin-top:10px;background:none;border:0;padding:8px 0;color:var(--signal);font:600 .9rem Manrope,sans-serif;cursor:pointer}
 .mcard{border-top:1px solid var(--line);padding-top:22px;position:relative}
 .mcard a{text-decoration:none;color:var(--ink)}
 .mcard a:hover h3{color:var(--signal)}
 .mcard h3{font-size:clamp(1.15rem,1.6vw,1.35rem)}
 .mcard p{color:var(--muted);margin-top:10px;font-size:1rem}
+.mcard .try-h{color:var(--ink);font-weight:600;font-size:.9rem;margin-top:16px}
+.mcard .try{margin:6px 0 0;padding-left:1.1em;color:var(--muted);font-size:.93rem}
+.mcard .try li{padding:2px 0}
+.mcard .good{font-size:.88rem;margin-top:10px}
+.mcard .good b{color:var(--ink);font-weight:600}
+.mcard a.open{display:inline-block;margin-top:12px;padding:8px 0;color:var(--signal);font-weight:600;font-size:.92rem}
+.mcard a.open:hover{text-decoration:underline}
+.mcard{display:flex;flex-direction:column;align-items:flex-start}
+.mcard .tag{margin-top:12px}
 .tag{display:inline-block;font-size:.82rem;padding:4px 10px;border-radius:4px;border:1px solid var(--line);margin-top:12px;color:var(--muted)}
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 40px}
 .how>div{border-top:1px solid var(--line);padding-top:22px}
@@ -133,9 +114,9 @@ footer h2{font-size:clamp(2.2rem,5.6vw,4.4rem);font-weight:300;letter-spacing:-.
 footer .cta{justify-content:center;margin-top:32px}
 .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px 32px;margin-top:120px;font-size:.88rem;color:var(--muted);text-align:left}
 .foot a{color:var(--ink)}
-@media(max-width:1000px){.bench{grid-template-columns:minmax(0,1fr)}.tour{min-height:0}.grid,.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.bench{grid-template-columns:minmax(0,1fr)}.grid,.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.sec-head{grid-template-columns:minmax(0,1fr)}.sessions,.grid,.how{grid-template-columns:minmax(0,1fr)}.sec{padding:80px 0}.wrap{padding:0 20px}.sess{padding:24px 22px}}
-@media(max-width:600px){.paths{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr)}.fig{min-height:500px}.read b{font-size:1.3rem}}
+@media(max-width:600px){.ctl{grid-template-columns:minmax(0,1fr)}.fig{min-height:500px}.read b{font-size:1.3rem}}
 @media(prefers-reduced-motion:reduce){.sess,.card::after{transition:none}}
 /* rotating showcase: the slides share one grid cell, so the panel keeps the height of the tallest */
 .stabs{justify-content:flex-start;align-items:center;gap:4px 22px;padding:6px 18px}

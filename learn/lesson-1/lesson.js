@@ -1,4 +1,5 @@
-import { WEIGHTINGS, labelLut } from "../home/showcase.js";
+import { WEIGHTINGS, labelLut } from "../../home/showcase.js";
+import { markDone } from "../progress.js";
 
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -75,6 +76,7 @@ for (const id of ["gone","slice","signal"]) $(id).onclick = () => {
   $("response").textContent = prediction === "yes" ? "Your prediction held up." :
     "Yes, scan settings alone can change the appearance of the fluid.";
   $("feedback").hidden = false;
+  markDone(1);
   track("complete");
   show("done");
 };
@@ -103,7 +105,7 @@ function showFeedbackForm(open) {
 }
 $("give-feedback").onclick = () => showFeedbackForm($("feedback-form").hidden);
 try {
-  const res = await fetch("../data/colin27/home-axial-slice.u8.gz");
+  const res = await fetch("../../data/colin27/home-axial-slice.u8.gz");
   if (!res.ok) throw Error("Slice unavailable");
   const bytes = new Uint8Array(await res.arrayBuffer());
   const raw = bytes[0] === 31 ? new Uint8Array(await new Response(new Blob([bytes]).stream()

@@ -718,7 +718,26 @@ const sweepCase = (address) => [
 ];
 
 const PAGES = [
-  { name: "learn", path: "learn/", plots: false, steps: [
+  { name: "course", path: "learn/", plots: false, steps: [
+    ["expect", "the outline lists 25 lessons, two of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
+      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/"
+      && document.getElementById("start").getAttribute("href") === "lesson-1/"`],
+    ["expect", "every link on the outline loads", `(async () => {
+      const bad = [];
+      for (const h of [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin))) { const r = await fetch(h); if (!r.ok) bad.push(h); }
+      return bad.length ? "broken: " + bad.join(", ") : true;
+    })()`],
+    ["expect", "a finished lesson is ticked on the next visit and the button offers the next one", `(async () => {
+      localStorage.setItem("mpb-lessons", "[1]");
+      const f = document.createElement("iframe"); f.src = location.href; document.body.append(f);
+      await new Promise((r) => f.addEventListener("load", r)); await new Promise((r) => setTimeout(r, 400));
+      const d = f.contentDocument, start = d.getElementById("start");
+      const out = [d.querySelector('li[data-n="1"]').classList.contains("done"), d.querySelector('li[data-n="2"]').classList.contains("done"), start.getAttribute("href"), start.textContent];
+      localStorage.removeItem("mpb-lessons"); f.remove();
+      return (out[0] && !out[1] && out[2] === "lesson-2/" && out[3].includes("Continue")) || out.join(" | ");
+    })()`],
+  ]},
+  { name: "learn", path: "learn/lesson-1/", plots: false, steps: [
     ["expect", "lesson ready", "!document.getElementById('task').hidden"],
     ["expect","markers visible on entry","document.getElementById('marks').getBoundingClientRect().width > 0"],
     ["click","mark"], ["expect","markers hidden","document.getElementById('marks').getBoundingClientRect().width === 0"],
@@ -733,6 +752,8 @@ const PAGES = [
     ["expect","fresh quiz after comparing again","!document.getElementById('hint').textContent && document.getElementById('mode').textContent === 'FLAIR'"],
     ["click","signal"],
     ["expect","feedback appears on completion","!document.getElementById('feedback').hidden"],
+    ["expect", "finishing the lesson is remembered for the course outline", `localStorage.getItem("mpb-lessons") === "[1]"`],
+    ["expect", "the header links to Lesson 2 and to the course outline", `[...document.querySelectorAll(".site-top nav a")].map((a) => a.getAttribute("href")).slice(0, 2).join() === "../lesson-2/,../"`],
     ["expect","Google Form waits for consent and links to Lesson 1", `!document.getElementById('feedback-form').hasAttribute('src')
       && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
@@ -769,7 +790,8 @@ const PAGES = [
     })()`],
   ]},
   { name: "landing", path: "", plots: false, steps: [
-    ["expect", "Learn and Explore link to the lesson and simulator list", `document.querySelector('#lesson-one').getAttribute('href') === 'learn/'
+    ["expect", "Learn links to Lesson 1 and the course outline, Explore to the simulator list", `document.querySelector('#lesson-start').getAttribute('href') === 'learn/lesson-1/'
+      && document.querySelector('#lesson-all').getAttribute('href') === 'learn/'
       && document.querySelector('#explore').getAttribute('href') === '#modules'`],
     ["expect", "both paths show a preview", `['learn-art','explore-art'].every(id => {
       const c = document.getElementById(id);
@@ -796,26 +818,42 @@ const PAGES = [
     ["click", "tab-kspace"], ["wait", 2500],
     ["expect", "k-space fills line by line", `+document.getElementById("show").dataset.klines > 10`],
     ["click", "tab-bloch"],
-    ["expect", "the bench draws and the tour opens at its first stop", `document.querySelectorAll("#sv line").length > 4
-      && document.getElementById("stop").dataset.stop === "intro" && document.getElementById("prev").disabled`],
-    ["click", "path-registry"],
-    ["expect", "choosing the registry path moves the tour to the Bloch Simulator", `document.getElementById("stop").dataset.stop === "bloch"
-      && document.getElementById("tc").textContent === "Stop 2 of 8"`],
-    ["click", "showbench"],
-    ["expect", "Show me on the bench sets up a 180° inversion", `document.getElementById("fa").value === "180"
-      && document.getElementById("bn").textContent.includes("inversion")`],
-    ["click", "next"],
-    ["expect", "the registry path goes on to the Contrast Simulator", `document.getElementById("stop").dataset.stop === "contrast"`],
-    ["click", "prev"], ["click", "prev"],
-    ["expect", "Back returns to the start", `document.getElementById("stop").dataset.stop === "intro"`],
+    ["expect", "the bench draws, and the showcase is the full width of the page", `(() => {
+      const show = document.getElementById("show").getBoundingClientRect(), wrap = document.querySelector(".bench").getBoundingClientRect();
+      return (document.querySelectorAll("#sv line").length > 4 && Math.abs(show.width - wrap.width) < 2) || "showcase " + show.width + " of " + wrap.width;
+    })()`],
+    ["expect", "each of the seven simulator cards lists three things to try and opens its simulator", `(() => {
+      const cards = [...document.querySelectorAll("#modules .mcard")];
+      const bad = cards.filter((c) => c.querySelectorAll(".try li").length !== 3 || c.querySelector("a.open").getAttribute("href") !== c.querySelector("a").getAttribute("href"));
+      return (cards.length === 7 && !bad.length) || cards.length + " cards, wrong: " + bad.map((c) => c.id).join();
+    })()`],
+    ["expect", "the tour and the sessions are gone from the home page, which links to the sessions page", `!document.getElementById("tour") && !document.getElementById("sessions")
+      && !!document.querySelector('#modules a[href="sessions/"]')`],
+    ["expect", "a returning learner who finished Lesson 1 is offered Lesson 2", `(async () => {
+      localStorage.setItem("mpb-lessons", "[1]");
+      const f = document.createElement("iframe"); f.src = location.href; document.body.append(f);
+      await new Promise((r) => f.addEventListener("load", r)); await new Promise((r) => setTimeout(r, 600));
+      const a = f.contentDocument.getElementById("lesson-start"), out = a.getAttribute("href") + " | " + a.textContent;
+      localStorage.removeItem("mpb-lessons"); f.remove();
+      return out.startsWith("learn/lesson-2/ | Continue") || out;
+    })()`],
+  ] },
+  { name: "sessions", path: "sessions/", plots: false, steps: [
+    ["expect", "four sessions with sixteen steps, and the bench draws", `document.querySelectorAll("#sl .sess").length === 4
+      && document.querySelectorAll("#sl li").length === 16 && document.querySelectorAll("#sv line").length > 4`],
+    ["expect", "Try it on the bench sets the bench up for that step", `(() => {
+      const b = document.querySelectorAll("[data-try]")[1]; b.click();
+      return (document.getElementById("fa").value === "30" && document.getElementById("bn").textContent.includes("Small flip angles")) || document.getElementById("fa").value + " " + document.getElementById("bn").textContent;
+    })()`],
     ["expect", "Show answer opens and closes a session answer", `(() => {
       const b = document.querySelector("[data-ans]"), a = document.getElementById(b.getAttribute("aria-controls"));
       b.click(); const opened = a.checkVisibility() && b.getAttribute("aria-expanded") === "true";
       b.click(); return (opened && !a.checkVisibility()) || "answer did not toggle";
     })()`],
-    ["expect", "See it in the tour jumps to that stop", `(() => {
-      document.querySelector('[data-stop="kspace"]').click();
-      return document.getElementById("stop").dataset.stop === "kspace" || document.getElementById("stop").dataset.stop;
+    ["expect", "every link on the page loads", `(async () => {
+      const bad = [];
+      for (const h of [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => h.startsWith(location.origin))) { const r = await fetch(h); if (!r.ok) bad.push(h); }
+      return bad.length ? "broken: " + bad.join(", ") : true;
     })()`],
   ] },
   { name: "contrast", path: "contrast/", steps: [

@@ -5,16 +5,17 @@ import {WEIGHTINGS,labelLut} from '../home/showcase.js';
 const read = path => readFileSync(path,'utf8');
 const slice = gunzipSync(readFileSync('data/colin27/home-axial-slice.u8.gz')).toString('base64');
 const tables = WEIGHTINGS.map(w=>({...w,values:[...labelLut(w,{field:'3.0T'})]}));
-const script = read('learn/lesson.js')
-  .replace(/^import .*;/,'const WEIGHTINGS='+JSON.stringify(tables)+';const labelLut=w=>w.values;')
+const script = read('learn/lesson-1/lesson.js')
+  .replace(/^import .*showcase.*;/m,'const WEIGHTINGS='+JSON.stringify(tables)+';const labelLut=w=>w.values;')
+  .replace(/^import .*progress.*;/m,'const markDone=()=>{};')
   .replace(/const res = await fetch[\s\S]+? : bytes;/,'const raw=Uint8Array.from(atob("'+slice+'"),c=>c.charCodeAt(0));');
-const css = read('shared/brand.css').replace(/@font-face\s*\{[^}]+\}/g,'') + read('learn/lesson.css');
-const html=read('learn/index.html')
+const css = read('shared/brand.css').replace(/@font-face\s*\{[^}]+\}/g,'') + read('learn/lesson-1/lesson.css');
+const html=read('learn/lesson-1/index.html')
   .replace(/<link .*?>/g,'').replace(/<script src=.*?<\/script>/,'')
   .replace('<body>','<style>'+css+'</style><body>')
   .replace(/<footer[\s\S]*?<\/footer>/,'<footer class="site-foot">Offline preview · No analytics. Feedback requires an internet connection and opens Google Forms.</footer>')
-  .replace(/<a href="..\/data\/colin27\/LICENSE".*?<\/a>/,'</p><pre style="white-space:pre-wrap">'+read('data/colin27/LICENSE')+'</pre><p>')
-  .replaceAll('href="../','href="https://mriphysicsbench.com/')
+  .replace(/<a href="..\/..\/data\/colin27\/LICENSE".*?<\/a>/,'</p><pre style="white-space:pre-wrap">'+read('data/colin27/LICENSE')+'</pre><p>')
+  .replaceAll('href="../../','href="https://mriphysicsbench.com/').replaceAll('href="../','href="https://mriphysicsbench.com/learn/')
   .replace(/<script type="module".*?<\/script>/,()=>'<script>'+script+'</script>');
 mkdirSync('qc-out',{recursive:true});
 writeFileSync('qc-out/Lesson-1.html',html);
@@ -23,8 +24,9 @@ writeFileSync('qc-out/Lesson-1.html',html);
 const homeTables = WEIGHTINGS.map(w=>({...w,values:[...labelLut(w,{scale:"brain"})]}));
 const localModule = (path,names) => 'const {'+names+'}=(()=>{\n'+
   read(path).replace(/^export /gm,'')+'\nreturn {'+names+'};})();\n';
-const homeScript = localModule('home/tour-data.js','MODS,TOUR,PATHS,SESS')+
-  localModule('home/bench.js','magnetization,windowMs,clampBench,niceStep')+
+const strip = path => read(path).replace(/^import .*;/gm,'').replace(/^export /gm,'');
+const homeScript = localModule('home/bench.js','magnetization,windowMs,clampBench,niceStep')+
+  strip('home/benchview.js')+strip('learn/course.js')+strip('learn/progress.js')+
   localModule('shared/fft.js','fft2,fftshift2')+
   'const WEIGHTINGS='+JSON.stringify(homeTables)+';const labelLut=w=>w.values;\n'+
   read('home/showcase.js').slice(read('home/showcase.js').indexOf('export function imageFromLabels')).replace(/^export /gm,'')+
@@ -34,7 +36,7 @@ const domain='https://mriphysicsbench.com/';
 const home=read('index.html').replace(/<link .*?>/g,'')
   .replace(/<script src=.*?<\/script>|<!-- Cloudflare Web Analytics -->.*$/gm,'')
   .replace('</head>',()=>'<style>'+read('shared/brand.css').replace(/@font-face\s*\{[^}]+\}/g,'')+read('home/home.css')+'</style></head>')
-  .replaceAll('href="learn/"','href="#lesson-1"')
+  .replaceAll('href="learn/lesson-1/"','href="#lesson-1"')
   .replace(/<script type="module" src="home\/home.js"><\/script>/,()=>'<script type="module">'+homeScript+'</script>');
 const pages=[home,html.replace('class="site-brand" href="'+domain+'"','class="site-brand" href="#home"')
   .replace('href="'+domain+'#modules"', 'href="#modules"')];

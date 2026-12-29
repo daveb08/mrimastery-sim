@@ -1,5 +1,6 @@
 import { scan, echoEnvelope } from "./model.js";
 import { cutawaySvg } from "./cutaway.js";
+import { markDone } from "../progress.js";
 import { WEIGHTINGS, labelLut, imageFromLabels, kspaceOf } from "../../home/showcase.js";
 
 const $ = id => document.getElementById(id);
@@ -164,6 +165,7 @@ for (const pair of pairs) {
   pair.setAttribute("aria-pressed", false);
   pair.onclick = () => {
     for (const option of pairs) option.setAttribute("aria-pressed", option === pair);
+    if (pair.hasAttribute("data-correct")) markDone(2);
     $("pair-hint").textContent = pair.hasAttribute("data-correct")
       ? "Exactly! The transmit coil delivers the radiofrequency pulse, and the receive coil detects the resulting signal."
       : pair.dataset.hint;

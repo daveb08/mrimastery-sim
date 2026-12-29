@@ -2,92 +2,84 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The MRI image | From Proton to Pixel · MRI Physics Bench</title>
-<meta name="description" content="Compare T1, T2 and FLAIR on the same brain slice in this interactive MRI lesson.">
+<title>From Proton to Pixel: MRI Physics Lessons | MRI Physics Bench</title>
+<meta name="description" content="From Proton to Pixel: a free MRI physics course in 25 short interactive lessons, from the MRI image and the scanner to signal, spatial encoding, k-space and contrast.">
+<link rel="canonical" href="https://mriphysicsbench.com/learn/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="From Proton to Pixel: MRI Physics in Short Interactive Lessons">
+<meta property="og:description" content="From Proton to Pixel: a free MRI physics course in 25 short interactive lessons, from the MRI image and the scanner to signal, spatial encoding, k-space and contrast.">
+<meta property="og:url" content="https://mriphysicsbench.com/learn/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../shared/brand.css">
-<link rel="stylesheet" href="lesson.css">
+<link rel="stylesheet" href="course.css">
 <script src="../shared/clarity.js"></script>
 <body>
 <header class="site-top"><div class="site-top-in">
 <a class="site-brand" href="../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
-<nav aria-label="Main"><a href="lesson-2/">Lesson 2 →</a><a href="../#modules">Simulators</a><a class="site-opt" href="../explainers/">Explainers</a></nav>
+<nav aria-label="Main"><a href="../#modules">Simulators</a><a class="site-opt" href="../explainers/">Explainers</a></nav>
 </div></header>
 <main>
-<div class="path"><strong>From Proton to Pixel</strong><span>Lesson 1 &nbsp; / &nbsp; 3–5 min</span></div>
-<div class="lab">
-<figure>
-<div class="scan">
-<canvas width="256" height="256" role="img" aria-label="Simulated axial brain slice"></canvas>
-<svg id="marks" viewBox="0 0 256 256" aria-hidden="true">
-<g stroke="#68ffe0" stroke-width="1" fill="none"><path d="M67 73H89L120 118 M189 73H167L135 118"/>
-<circle cx="120" cy="118" r="4"/><circle cx="135" cy="118" r="4"/></g></svg>
-<span id="mode">T1-weighted</span><span class="plane">AXIAL · 3 T</span>
-<span id="load" role="status">Loading brain slice…</span>
-</div>
-<figcaption><span>Colin27 · simulated image</span><button id="mark" aria-pressed="true">Hide markers</button></figcaption>
-</figure>
-<article>
-<h1>The MRI image</h1>
-<div id="task" hidden>
-<section id="predict">
-<h2 tabindex="-1">Make a prediction</h2>
-<p>The same brain slice stays on screen. The circles mark the lateral ventricles, two spaces filled with cerebrospinal fluid (CSF).</p>
-<p><b>Can scan settings alone make the same fluid look bright in one image and dark in another?</b></p>
-<div class="buttons"><button id="yes">Yes</button><button id="no">No</button><button id="unsure">I’m not sure</button></div>
+<p class="eyebrow">Learn &nbsp; / &nbsp; 25 lessons in five parts</p>
+<h1>From Proton to Pixel</h1>
+<p class="lede">Start with a brain image. Follow the signal from hydrogen nuclei to the receiver, learn how the scanner encodes position, then reconstruct the original slice. Each lesson takes 3–5 minutes and asks you to predict before you experiment.</p>
+<div class="start"><a class="primary" id="start" href="lesson-1/">Start Lesson 1 →</a><span id="status">2 lessons are ready. More arrive in small releases.</span></div>
+<section aria-labelledby="part-1">
+<h2 id="part-1"><small>Part I</small>The big picture</h2>
+<ol>
+<li class="live" data-n="1"><span class="n">01</span><a class="t" href="lesson-1/">The MRI image</a><span class="state">3–5 min</span><p class="ask">Switch among T1, T2 and FLAIR. What changes when the anatomy stays fixed?</p><span class="uses">Head Phantom</span></li>
+<li class="live" data-n="2"><span class="n">02</span><a class="t" href="lesson-2/">Inside an MRI scanner</a><span class="state">3–5 min</span><p class="ask">Identify the main magnet, gradient coils and RF coils. What does each contribute?</p><span class="uses">Scanner cross-section</span></li>
+<li class="planned" data-n="3"><span class="n">03</span><span class="t">Why hydrogen?</span><span class="state">Planned</span><p class="ask">Locate hydrogen in water and fat. Why is it a useful source of signal?</p><span class="uses">New visualization</span></li>
+</ol>
 </section>
-<section id="experiment" hidden>
-<h2 tabindex="-1">Try all three settings</h2>
-<p>T1, T2 and FLAIR are three ways to scan the same slice. For now, just watch the fluid.</p>
-<p><strong>Contrast</strong> is the difference in brightness between structures. Compare the fluid with the brain tissue beside it.</p>
-<div class="buttons" id="settings"><button id="t1" aria-pressed="true">T1</button><button id="t2" aria-pressed="false">T2</button><button id="flair" aria-pressed="false">FLAIR</button></div>
-<p id="seen" role="status"></p>
-<button class="primary" id="check" hidden>Check your understanding →</button>
+<section aria-labelledby="part-2">
+<h2 id="part-2"><small>Part II</small>The origin of the MRI signal</h2>
+<ol>
+<li class="planned" data-n="4"><span class="n">04</span><span class="t">Nuclear spin and magnetic moments</span><span class="state">Planned</span><p class="ask">Connect intrinsic spin to a magnetic moment. Discuss the limits of the tiny-magnet analogy.</p><span class="uses">New visualization</span></li>
+<li class="planned" data-n="5"><span class="n">05</span><span class="t">Equilibrium magnetization</span><span class="state">Planned</span><p class="ask">See how a small population imbalance produces a net magnetization along the field.</p><span class="uses">Bloch Simulator</span></li>
+<li class="planned" data-n="6"><span class="n">06</span><span class="t">Precession and resonance</span><span class="state">Planned</span><p class="ask">Change the main field and predict how the proton precession frequency changes.</p><span class="uses">Bloch Simulator</span></li>
+<li class="planned" data-n="7"><span class="n">07</span><span class="t">RF excitation</span><span class="state">Planned</span><p class="ask">Compare 30° and 90° pulses. Is the initial transverse signal one third as large?</p><span class="uses">Coil Fields and Bloch Simulator</span></li>
+<li class="planned" data-n="8"><span class="n">08</span><span class="t">Relaxation</span><span class="state">Planned</span><p class="ask">Separate T1 recovery from T2 decay. Add frequency spread to explore T2* and the FID.</p><span class="uses">Bloch Simulator</span></li>
+<li class="planned" data-n="9"><span class="n">09</span><span class="t">The spin echo</span><span class="state">Planned</span><p class="ask">Apply a 180° pulse. What refocuses at the echo, and what signal loss remains?</p><span class="uses">Bloch Simulator</span></li>
+<li class="planned" data-n="10"><span class="n">10</span><span class="t">Signal detection</span><span class="state">Planned</span><p class="ask">Follow changing magnetic flux through a receive coil to an induced voltage.</p><span class="uses">New visualization</span></li>
+<li class="planned" data-n="11"><span class="n">11</span><span class="t">Fourier fundamentals in one dimension</span><span class="state">Planned</span><p class="ask">Combine two tones. Recover their frequencies and explore amplitude and phase.</p><span class="uses">Signal Processing</span></li>
+</ol>
 </section>
-<section id="quiz" hidden>
-<h2 tabindex="-1">What changed?</h2>
-<p>Why does the fluid look dark on FLAIR?</p>
-<div class="answers">
-<button id="gone">The ventricles emptied.</button>
-<button id="signal">The fluid gave less signal than on T2.</button>
-<button id="slice">The scanner switched to a new slice.</button>
-</div>
-<p role="status" id="hint"></p>
-<button id="again">Compare again</button>
+<section aria-labelledby="part-3">
+<h2 id="part-3"><small>Part III</small>Determining where the signal originates</h2>
+<ol>
+<li class="planned" data-n="12"><span class="n">12</span><span class="t">Magnetic field gradients</span><span class="state">Planned</span><p class="ask">Move two water samples along a gradient. Relate field strength and frequency to position.</p><span class="uses">New visualization</span></li>
+<li class="planned" data-n="13"><span class="n">13</span><span class="t">Slice selection</span><span class="state">Planned</span><p class="ask">Change the RF bandwidth or gradient strength. Predict the thickness of the excited slice.</p><span class="uses">Signal Processing</span></li>
+<li class="planned" data-n="14"><span class="n">14</span><span class="t">Frequency encoding</span><span class="state">Planned</span><p class="ask">Acquire both samples together. Use their spectral peaks to locate them along one axis.</p><span class="uses">New experiment</span></li>
+<li class="planned" data-n="15"><span class="n">15</span><span class="t">Phase encoding</span><span class="state">Planned</span><p class="ask">Apply a brief gradient on the second axis. Which phase differences remain after it ends?</p><span class="uses">New experiment</span></li>
+<li class="planned" data-n="16"><span class="n">16</span><span class="t">The pulse sequence</span><span class="state">Planned</span><p class="ask">Trace excitation, refocusing, gradients and sampling on one shared timeline.</p><span class="uses">K-space Explorer</span></li>
+</ol>
 </section>
-<section id="done" hidden>
-<h2 tabindex="-1">Same anatomy, different contrast</h2>
-<p id="response"></p>
-<p>The fluid stayed in place. Changing the scan timing changed how much signal each tissue contributed.</p>
-<ul class="recap">
-  <li><strong>T1</strong> The fluid looked darker than nearby brain tissue.</li>
-  <li><strong>T2</strong> The fluid looked brighter.</li>
-  <li><strong>FLAIR</strong> An extra pulse and a timed delay suppressed the fluid signal, making it look very dark.</li>
-</ul>
-<p class="takeaway"><b>An MRI image maps signals from tissues.</b> Changing how we collect those signals can reveal different features of the same anatomy.</p>
-<div class="buttons"><button id="repeat">Replay experiment</button><a href="../contrast/">Explore the Contrast Simulator →</a></div>
-<p>Which parts of the scanner make this possible?</p>
-<a class="next-lesson primary" href="lesson-2/">Lesson 2 · Inside an MRI Scanner →</a>
+<section aria-labelledby="part-4">
+<h2 id="part-4"><small>Part IV</small>Constructing the image</h2>
+<ol>
+<li class="planned" data-n="17"><span class="n">17</span><span class="t">Sampling the MRI signal</span><span class="state">Planned</span><p class="ask">Sample a waveform at different rates. When can two frequencies look identical?</p><span class="uses">Signal Processing</span></li>
+<li class="planned" data-n="18"><span class="n">18</span><span class="t">K-space and the 2D Fourier transform</span><span class="state">Planned</span><p class="ask">Connect a point in k-space to a spatial pattern extending across the image.</p><span class="uses">Signal Processing and K-space Explorer</span></li>
+<li class="planned" data-n="19"><span class="n">19</span><span class="t">Filling k-space</span><span class="state">Planned</span><p class="ask">Follow gradient area and acquisition windows. Which parts of the trajectory supply data?</p><span class="uses">K-space Explorer</span></li>
+<li class="planned" data-n="20"><span class="n">20</span><span class="t">Image reconstruction</span><span class="state">Planned</span><p class="ask">Reconstruct the reference slice. What appears first as more central lines arrive?</p><span class="uses">K-space Explorer</span></li>
+</ol>
 </section>
-</div>
-<noscript>Enable JavaScript to compare images.</noscript>
-</article>
-</div>
-<section id="feedback" hidden>
-<h2>Was this lesson helpful?</h2>
-<p>Feedback is optional. The Google Form asks for a rating and an optional comment. Please leave out names, contact details and patient information.</p>
-<div class="buttons">
-  <button id="give-feedback" class="primary" aria-controls="feedback-form" aria-expanded="false">Give anonymous feedback</button>
-  <a id="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSd2VkjX8WZvKeE9TMSo2195LYJ7J_ztynpYmzQTmU0LKgaT6A/viewform?usp=pp_url&amp;entry.356725798=Lesson+1+-+The+MRI+Image" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
-</div>
-<iframe id="feedback-form" title="MRI Physics Bench student feedback for Lesson 1" referrerpolicy="no-referrer" hidden></iframe>
+<section aria-labelledby="part-5">
+<h2 id="part-5"><small>Part V</small>Controlling the image</h2>
+<ol>
+<li class="planned" data-n="21"><span class="n">21</span><span class="t">Tissue contrast</span><span class="state">Planned</span><p class="ask">Compare white matter, gray matter and fluid in the same slice. Which looks brightest?</p><span class="uses">Head Phantom</span></li>
+<li class="planned" data-n="22"><span class="n">22</span><span class="t">T1, T2 and proton density weighting</span><span class="state">Planned</span><p class="ask">Vary repetition time and echo time. Predict how the relative tissue intensities change.</p><span class="uses">Contrast Simulator</span></li>
+<li class="planned" data-n="23"><span class="n">23</span><span class="t">Spatial resolution</span><span class="state">Planned</span><p class="ask">Change field of view and matrix size. Compare pixel dimensions and visible detail.</p><span class="uses">K-space Explorer and Contrast Simulator</span></li>
+<li class="planned" data-n="24"><span class="n">24</span><span class="t">Signal, noise and scan time</span><span class="state">Planned</span><p class="ask">Pin a baseline. Can white matter signal-to-noise rise while contrast-to-noise falls?</p><span class="uses">Contrast Simulator</span></li>
+<li class="planned" data-n="25"><span class="n">25</span><span class="t">Your first MRI examination</span><span class="state">Planned</span><p class="ask">Reproduce the opening brain image in simulation. Justify the settings and trade-offs.</p><span class="uses">Contrast Simulator</span></li>
+</ol>
 </section>
-<details><summary>About this simulation and the anatomy</summary>
-<p>One fixed Colin27 slice at z = 22 mm, 250 mm field of view, 256 × 256 pixels. We use the bench’s 3 T tissue table, idealized signal equations and independent brightness scaling for each view. Compare tissues within each image. Pixel brightness is not an absolute signal measurement.</p>
-<p>Times in milliseconds (TR / TE). T1 uses 500 / 15, T2 uses 4000 / 100 and FLAIR uses 9000 / 100 with inversion time 2500. Educational model only.</p>
-<p>Copyright (C) 1993-2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. <a href="../data/colin27/LICENSE">License and citations</a></p></details>
-<p><a href="../phantom/">Explore the Head Phantom</a> &nbsp; · &nbsp; <a href="../explainers/t1-vs-t2-flair/">Read about T1, T2 and FLAIR</a></p>
+<p class="how"><b>Who it is for.</b> MRI technologist students and early STEM learners. You need basic algebra, trigonometry, vectors and introductory physics; no prior MRI or calculus. Prefer to go straight to the tools? <a href="../#modules">Browse the simulators</a>.</p>
 </main>
-<footer class="site-foot"><span class="site-foot-links"><a href="../">MRI Physics Bench home</a> · <a href="../#tour">Take the tour</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
-<script type="module" src="lesson.js"></script>
-</body></html>
+<footer class="site-foot"><span class="site-foot-links"><a href="../">MRI Physics Bench home</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
+<script type="module" src="course-page.js"></script>
+
+</body>
+</html>

@@ -2,26 +2,26 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {WEIGHTINGS,labelLut} from '../home/showcase.js';
-import {LABELS} from '../phantom/phantom.js';
+import {WEIGHTINGS,labelLut} from '../../home/showcase.js';
+import {LABELS} from '../../phantom/phantom.js';
 const read=file=>readFileSync(new URL(file,import.meta.url));
-const slice=read('../data/colin27/home-axial-slice.u8.gz');
+const slice=read('../../data/colin27/home-axial-slice.u8.gz');
 const html=read('./index.html').toString();
 test('the homepage offers both Learn and Explore',()=>{
-  const home=read('../index.html').toString();
+  const home=read('../../index.html').toString();
 
-  const links=[...home.matchAll(/<a [^>]*id="(lesson-one|lesson-two|explore)" href="([^"]+)">([\s\S]*?)<\/a>/g)];
+  const links=[...home.matchAll(/<a [^>]*id="(lesson-start|lesson-all|explore)" href="([^"]+)">([\s\S]*?)<\/a>/g)];
   assert.deepEqual(links.map(([,id,href])=>[id,href]),[
-    ['lesson-one','learn/'],['lesson-two','learn/lesson-2/'],['explore','#modules']
+    ['lesson-start','learn/lesson-1/'],['lesson-all','learn/'],['explore','#modules']
   ]);
-  assert.match(links[0][3],/Lesson 1 · The MRI Image/);
-  assert.match(links[1][3],/Lesson 2 · Inside an MRI Scanner/);
+  assert.match(links[0][3],/Start Lesson 1/);
+  assert.match(links[1][3],/See all lessons/);
   assert.match(links[2][3],/Browse 7 simulators/);
 });
 test('Lesson 1 links to Lesson 2 from its header and completion screen',()=>{
-  assert.match(html,/<nav aria-label="Main">[\s\S]*?href="lesson-2\/">Lesson 2/);
-  assert.match(html.match(/<section id="done"[\s\S]*?<\/section>/)[0],/href="lesson-2\/">Lesson 2 · Inside an MRI Scanner/);
-  assert.match(read('./lesson-2/index.html').toString(),/<h1>Inside an MRI Scanner<\/h1>/);
+  assert.match(html,/<nav aria-label="Main">[\s\S]*?href="..\/lesson-2\/">Lesson 2/);
+  assert.match(html.match(/<section id="done"[\s\S]*?<\/section>/)[0],/href="..\/lesson-2\/">Lesson 2 · Inside an MRI Scanner/);
+  assert.match(read('../lesson-2/index.html').toString(),/<h1>Inside an MRI Scanner<\/h1>/);
 });
 test('the markers identify CSF and the contrast matches the lesson',()=>{
   assert.match(html, /<svg id="marks" viewBox="0 0 256 256" aria-hidden="true">/);
@@ -90,7 +90,7 @@ test('prediction, comparison, retry, feedback and replay with simulated page con
 });
 
 test('Lesson 2 uses the same feedback form with its own prefill and no initial iframe request',()=>{
-  const lesson2=read('./lesson-2/index.html').toString();
+  const lesson2=read('../lesson-2/index.html').toString();
   const feedbackURL=page=>new URL(page.match(/id="feedback-link" href="([^"]+)"/)[1].replaceAll('&amp;','&'));
   const url=feedbackURL(lesson2);
   assert.equal(url.origin, 'https://docs.google.com');

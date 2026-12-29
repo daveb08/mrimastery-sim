@@ -5,7 +5,9 @@ Plotly (pinned, from jsDelivr) draws the plots.
 
 | Path | Simulator |
 |---|---|
-| `/` | Home page: rotating showcase (Bloch bench, contrast and k-space on a Colin27 slice cut by `tools/prepare-home-slice.mjs`), site tour, guided sessions and links to each simulator (`home/`: `tour-data.js` content, `bench.js` and `showcase.js` physics, `home.js` drawing) |
+| `/` | Home page: rotating showcase (Bloch bench, contrast and k-space on a Colin27 slice cut by `tools/prepare-home-slice.mjs`), the Learn and Explore cards, and a card for each simulator with three things to try (`home/`: `tour-data.js` content, `bench.js` and `showcase.js` physics, `benchview.js` and `home.js` drawing) |
+| `/learn/` | From Proton to Pixel: the course outline (`learn/course.js`, 25 lessons, the live ones linked) and one folder per lesson (`learn/lesson-1/`, `learn/lesson-2/`); `learn/progress.js` remembers finished lessons in the browser |
+| `/sessions/` | Guided sessions: predict-then-check questions on a small Bloch bench and across the simulators (content in `home/tour-data.js`) |
 | `bloch/` | Bloch-equation magnetization simulator (3D vector, spin echo, inversion recovery; rotating and lab frame views) |
 | `signal/` | Fourier transforms, sampling/aliasing, RF pulse and slice profile |
 | `coil/` | Biot-Savart coil fields, B1+ and flip-angle maps (coil geometry to excitation) |

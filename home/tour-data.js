@@ -1,34 +1,41 @@
 /*
- * Content for the home page: the simulators, the site tour (one stop per simulator, in an order that depends on what
- * the visitor is studying) and the guided sessions (predict, try, then reveal the answer). Text only; home/home.js draws it.
- * Each tour "Try this" line names a control that exists on that simulator's page; check them when a page changes.
- * `bench` settings (flip in degrees, T1 and T2 in ms) set up the home page's Bloch bench.
+ * Content shared by the home page and the guided-sessions page. MODS: the simulators, each with what it shows (d),
+ * three things to try (try; every line names a control that exists on that simulator's page, so check them when a
+ * page changes) and who it suits (good). The home page's simulator cards are written from MODS and
+ * home/tour-data.test.js keeps the two in step. SESS: the guided sessions (predict, try, then reveal the answer);
+ * `set` (flip in degrees, T1 and T2 in ms) sets up the Bloch bench on the sessions page.
  */
 
 export const MODS = [
- {id:"bloch",n:"Bloch Simulator",u:"bloch/",d:"Watch the magnetization vector respond to RF pulses, off-resonance, T1 and T2. Spin echo and inversion recovery in 3D."},
- {id:"signal",n:"Signal Processing",u:"signal/",d:"Fourier transforms, sampling and aliasing, and how RF pulse shape sets the slice profile."},
- {id:"coil",n:"Coil Fields & RF Excitation",u:"coil/",d:"Biot-Savart fields of loops and Helmholtz pairs, B1+ and flip-angle maps, and how coil geometry sets excitation."},
- {id:"tuning",n:"Coil Tuning & Matching",u:"tuning/",t:"Preview",d:"Tune and match a loop coil to the Larmor frequency on a live S11 plot and Smith chart, then watch a patient detune it and lower its Q."},
- {id:"contrast",n:"MRI Contrast Simulator",u:"contrast/",t:"In progress",d:"Pick a sequence and field strength, then watch SNR, resolution and scan time trade off, with phantom images and pulse-sequence diagrams."},
- {id:"kspace",n:"K-space Explorer",u:"kspace/",d:"A pulse sequence built from real gradients, drawn to scale. Play it and watch each gradient move through k-space while the image builds up."},
- {id:"phantom",n:"Head Phantom",u:"phantom/",t:"Preview",d:"A 3D head with real anatomy (the Colin27 brain) in a three-plane viewer. See how it looks on T1, T2, PD and FLAIR."}];
-
-export const TOUR = {
- intro:{t:"Welcome to the bench",k:"Start here",p:"Seven free simulators, each built around one idea in MRI physics. Pick what you're studying and the tour will visit them in the order that suits you, with what each one shows and what to try first.",try:[],for:""},
- bloch:{t:"Bloch Simulator",k:"Spins and relaxation",p:"See the magnetization vector in 3D as RF pulses tip it, off-resonance spins drift, and T1 and T2 pull it back. It covers spin echo and inversion recovery.",try:["Apply a 90° pulse and watch Mxy decay while Mz recovers.","Add off-resonance and watch the spins fan out.","Run a spin echo and see the spins come back into phase."],for:"Everyone; it is the foundation for every other module.",bench:{flip:180,t1:780,t2:90,n:"On the bench: a 180° inversion. Mz starts at −1 and recovers through zero."}},
- signal:{t:"Signal Processing",k:"Fourier and sampling",p:"The maths behind the image, made visible: Fourier transforms, sampling and aliasing, and how the shape of an RF pulse sets the slice profile.",try:["Shorten a pulse and watch its spectrum widen.","Lower the sampling rate until aliasing appears.","Raise the time-bandwidth product and watch the slice profile sharpen."],for:"Residents, grad students and engineers."},
- coil:{t:"Coil Fields & RF Excitation",k:"RF coils",p:"Biot-Savart fields of loops and Helmholtz pairs, B1+ and flip-angle maps, and how coil geometry shapes the excitation.",try:["Move away from a loop and watch the field fall off.","Switch to a coaxial pair at d/R = 1 (a Helmholtz pair) and compare the uniformity.","Look at the flip-angle map where B1+ is weak."],for:"Engineering and physics students.",bench:{flip:45,t1:780,t2:90,n:"On the bench: where B1+ is weak, a pulse meant to give 90° may give only 45°, and less signal."}},
- tuning:{t:"Coil Tuning & Matching",k:"Preview",p:"Tune and match a loop coil to the Larmor frequency on a live S11 plot and Smith chart, then watch a patient detune it and lower its Q.",try:["Tune until the S11 dip sits at the Larmor frequency.","Match until the point reaches the center of the Smith chart.","Add a patient load and see what moves."],for:"Engineering students and anyone curious about RF hardware."},
- contrast:{t:"MRI Contrast Simulator",k:"In progress",p:"Pick a sequence and field strength, then watch SNR, resolution and scan time trade off, with phantom images and pulse-sequence diagrams.",try:["Switch between T1 and T2 weighting with TR and TE.","Halve the voxel size and watch SNR and scan time.","Change field strength and compare the images."],for:"Registry candidates and residents.",bench:{flip:90,t1:4000,t2:2000,n:"On the bench: CSF. Its long T2 keeps the signal for seconds, which is why fluid is bright on T2-weighted images."}},
- kspace:{t:"K-space Explorer",k:"From signal to image",p:"A pulse sequence built from real gradients, drawn to scale. Play it and watch each gradient move through k-space while the image builds up.",try:["Step one TR at a time and follow each gradient.","Switch the gradient heights to their true relative strength.","Play it and watch the image sharpen as the outer lines fill in."],for:"Everyone who has wondered what k-space really is."},
- phantom:{t:"Head Phantom",k:"Preview",p:"A 3D head with real anatomy (the Colin27 brain) in a three-plane viewer. See how it looks on T1, T2, PD and FLAIR.",try:["Compare gray and white matter on T1 and T2.","Find the ventricles on FLAIR.","Turn on the example lesions and see which weightings show them."],for:"Registry candidates practising image appearance.",bench:{flip:90,t1:260,t2:80,n:"On the bench: fat. Its short T1 makes it recover fast, so it is bright on T1-weighted images."}}};
-
-export const PATHS = [
- {id:"registry",n:"ARRT MRI registry",d:"Technologists and students",o:["intro","bloch","contrast","kspace","phantom","signal","coil","tuning"]},
- {id:"resident",n:"Radiology residency",d:"Physics boards and practice",o:["intro","bloch","kspace","contrast","signal","phantom","coil","tuning"]},
- {id:"grad",n:"Graduate course",d:"Imaging physics, BME",o:["intro","bloch","signal","kspace","contrast","coil","tuning","phantom"]},
- {id:"eng",n:"Engineering",d:"RF, coils and signals",o:["intro","coil","tuning","signal","bloch","kspace","contrast","phantom"]}];
+  { id: "bloch", n: "Bloch Simulator", u: "bloch/",
+    d: "Watch the magnetization vector respond to RF pulses, off-resonance, T1 and T2. Spin echo and inversion recovery in 3D.",
+    try: ["Apply a 90° pulse and watch Mxy decay while Mz recovers.", "Add off-resonance and watch the spins fan out.", "Run a spin echo and see the spins come back into phase."],
+    good: "Everyone; it is the foundation for every other module." },
+  { id: "signal", n: "Signal Processing", u: "signal/",
+    d: "Fourier transforms, sampling and aliasing, and how RF pulse shape sets the slice profile.",
+    try: ["Shorten a pulse and watch its spectrum widen.", "Lower the sampling rate until aliasing appears.", "Raise the time-bandwidth product and watch the slice profile sharpen."],
+    good: "Residents, grad students and engineers." },
+  { id: "coil", n: "Coil Fields & RF Excitation", u: "coil/",
+    d: "Biot-Savart fields of loops and Helmholtz pairs, B1+ and flip-angle maps, and how coil geometry sets excitation.",
+    try: ["Move away from a loop and watch the field fall off.", "Switch to a coaxial pair at d/R = 1 (a Helmholtz pair) and compare the uniformity.", "Look at the flip-angle map where B1+ is weak."],
+    good: "Engineering and physics students." },
+  { id: "tuning", n: "Coil Tuning & Matching", u: "tuning/", t: "Preview",
+    d: "Tune and match a loop coil to the Larmor frequency on a live S11 plot and Smith chart, then watch a patient detune it and lower its Q.",
+    try: ["Tune until the S11 dip sits at the Larmor frequency.", "Match until the point reaches the center of the Smith chart.", "Add a patient load and see what moves."],
+    good: "Engineering students and anyone curious about RF hardware." },
+  { id: "contrast", n: "MRI Contrast Simulator", u: "contrast/", t: "In progress",
+    d: "Pick a sequence and field strength, then watch SNR, resolution and scan time trade off, with phantom images and pulse-sequence diagrams.",
+    try: ["Switch between T1 and T2 weighting with TR and TE.", "Halve the voxel size and watch SNR and scan time.", "Change field strength and compare the images."],
+    good: "Registry candidates and residents." },
+  { id: "kspace", n: "K-space Explorer", u: "kspace/",
+    d: "A pulse sequence built from real gradients, drawn to scale. Play it and watch each gradient move through k-space while the image builds up.",
+    try: ["Step one TR at a time and follow each gradient.", "Switch the gradient heights to their true relative strength.", "Play it and watch the image sharpen as the outer lines fill in."],
+    good: "Everyone who has wondered what k-space really is." },
+  { id: "phantom", n: "Head Phantom", u: "phantom/", t: "Preview",
+    d: "A 3D head with real anatomy (the Colin27 brain) in a three-plane viewer. See how it looks on T1, T2, PD and FLAIR.",
+    try: ["Compare gray and white matter on T1 and T2.", "Find the ventricles on FLAIR.", "Turn on the example lesions and see which weightings show them."],
+    good: "Registry candidates practising image appearance." },
+];
 
 export const SESS = [
  {id:"signal-origin",n:"Where the signal comes from",w:"Start here. Registry candidates and first-year students.",s:[

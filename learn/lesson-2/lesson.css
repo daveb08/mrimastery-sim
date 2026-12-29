@@ -119,3 +119,5 @@ main {max-width:720px;width:92%}
 #feedback {border-top:1px solid #303948;margin-top:32px;padding-top:22px}
 #feedback .row {gap:14px 22px}
 #feedback-form:not([hidden]) {display:block;width:100%;height:clamp(480px,80svh,1040px);margin:18px auto 0;border:0;border-radius:10px;background:white}
+/* footer: the same width as the lesson, not flush with the window edge */
+.site-foot {max-width:1180px;width:92%;margin:0 auto;padding:18px 0 28px;border-top:1px solid #303948;color:#adbcd2;font-size:14px}
