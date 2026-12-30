@@ -759,6 +759,10 @@ const PAGES = [
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
   { name: "learn-3", path: "learn/lesson-3/", plots: false, steps: [
+    ["expect", "the brain slice is drawn: bright fluid in the ventricles, black outside the head", `(() => {
+      const c = document.querySelector("#diagram canvas").getContext("2d"), v = (x, y) => c.getImageData(x, y, 1, 1).data[0];
+      return (v(247, 144) === 255 && v(100, 10) === 0) || "fluid " + v(247, 144) + ", corner " + v(100, 10);
+    })()`],
     ["expect", "equal baseline and matching signals at 100 ms", `(() => {
       const el = id => document.getElementById(id);
       if (el("valueA").textContent !== "20 units" || el("valueB").textContent !== "20 units") return false;
