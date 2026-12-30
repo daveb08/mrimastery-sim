@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>What Low Field Gives Back in MRI</title>
+<meta name="description" content="What MRI gains when the field goes down from 1.5 T to 0.5 T: shorter T1, longer T2 and T2*, lower receiver bandwidth and lower SAR, and how much of the SNR loss they recover. With a free interactive simulator.">
+<link rel="canonical" href="https://mriphysicsbench.com/explainers/low-field-gives-back/">
+<meta name="author" content="David Bennett, PhD">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MRI Physics Bench">
+<meta property="og:title" content="What Low Field Gives Back in MRI | MRI Physics Bench">
+<meta property="og:description" content="What MRI gains when the field goes down from 1.5 T to 0.5 T: shorter T1, longer T2 and T2*, lower receiver bandwidth and lower SAR, and how much of the SNR loss they recover. With a free interactive simulator.">
+<meta property="og:url" content="https://mriphysicsbench.com/explainers/low-field-gives-back/">
+<meta property="og:image" content="https://mriphysicsbench.com/shared/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "What Low Field Gives Back in MRI", "description": "What MRI gains when the field goes down from 1.5 T to 0.5 T: shorter T1, longer T2 and T2*, lower receiver bandwidth and lower SAR, and how much of the SNR loss they recover. With a free interactive simulator.", "datePublished": "2026-12-30", "dateModified": "2026-12-30", "mainEntityOfPage": "https://mriphysicsbench.com/explainers/low-field-gives-back/", "image": "https://mriphysicsbench.com/shared/og-image.png", "author": {"@type": "Person", "name": "David Bennett", "honorificSuffix": "PhD", "url": "https://davidbennettphd.com"}, "publisher": {"@type": "Organization", "name": "MRI Physics Bench", "url": "https://mriphysicsbench.com/"}, "about": ["Signal-to-noise ratio", "Low-field MRI", "T1 relaxation", "Receiver bandwidth", "Chemical shift", "Specific absorption rate"]}</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; background: #fff; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d5dbe3; }
+  h3 { font-size: 1rem; margin: 14px 0 2px; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 22px; margin: 4px 0; }
+  .sub { color: #5a6675; margin: 0 0 12px; }
+  .note { background: #fff6e0; border: 1px solid #e8c875; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .tip { color: #38506b; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid #e3e8ee; }
+  th { background: #f2f5f9; }
+  td:first-child { font-weight: 600; }
+  a { color: #1456a8; }
+  @media print { main { padding: 0; } h2 { break-after: avoid; } tr, .note { break-inside: avoid; } }
+  .site-foot { max-width: 760px; margin: 0 auto; padding: 14px 20px 28px; border-top: 1px solid #d5dbe3; color: #5a6675; font-size: .85rem; }
+  @media print { .site-foot { padding: 8px 0 0; } }
+  .formula { font: 1.05rem/1.6 "Cambria Math", "STIX Two Math", Georgia, serif; background: #f6f8fb; border-left: 3px solid #4D8DFF; padding: 8px 14px; margin: 10px 0; }
+  .try { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  .short { font-size: 1.02rem; }
+  .crumb { font-size: .85rem; color: #5a6675; margin: 0 0 8px; }
+  .alist { list-style: none; padding: 0; }
+  .alist li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
+  .alist a { font-weight: 600; font-size: 1.05rem; }
+  .ask { background: #eef5ff; border: 1px solid #c4d8f5; border-radius: 6px; padding: 10px 14px; margin: 22px 0 12px; }
+  .ask-h { font-weight: 700; font-size: 1.05rem; margin: 0 0 4px; }
+  .ask-btn { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 5px; background: #1456a8; color: #fff; font-weight: 600; text-decoration: none; }
+  .ask-btn:hover, .ask-btn:focus { background: #0f447f; }
+  @media print { .ask { display: none; } }
+  .formula.eq { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .eqn { color: #5a6675; }
+</style>
+<link rel="stylesheet" href="../../shared/brand.css">
+<script src="../../shared/clarity.js" async></script>
+</head>
+<body>
+<header class="site-top"><div class="site-top-in">
+  <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
+  <nav aria-label="Site">
+    <a href="../../#modules">All simulators</a>
+    <a class="site-opt" href="../../guide/">Quick guide</a>
+    <a class="site-opt" href="../../explainers/">Explainers</a>
+    <a class="site-opt" href="https://davidbennettphd.com">davidbennettphd.com</a>
+    <a class="site-pill" href="../../learn/">Lessons</a>
+  </nav>
+</div></header>
+<main>
+  <p class="crumb"><a href="../">Explainers</a></p>
+  <h1>What Low Field Gives Back in MRI</h1>
+  <p class="sub">David Bennett, PhD · December 30, 2026 · Second in a series on signal-to-noise ratio (SNR) below 1&nbsp;T</p>
+
+  <p class="short"><strong>The short answer:</strong> Going down in field costs SNR, but it also changes the tissue and the rules of the scan in ways that give some of that SNR back. Going from 1.5&nbsp;T to 0.5&nbsp;T, four things change in the scanner's favor:</p>
+  <ul>
+    <li><strong>T1 gets shorter</strong>, so magnetization recovers faster and each minute of scanning yields more signal.</li>
+    <li><strong>T2 and T2* get longer</strong>, so the signal lasts longer after each excitation.</li>
+    <li><strong>The receiver bandwidth can be lower</strong>, because the artifacts that force a high bandwidth shrink with the field. Lower bandwidth means less noise.</li>
+    <li><strong>RF heating (SAR) falls by a factor of 9</strong>, which removes limits on flip angles and on the number of refocusing pulses.</li>
+  </ul>
+  <p>None of these is automatic. Each one is collected only if the protocol is rewritten for the lower field. A 1.5&nbsp;T protocol copied to 0.5&nbsp;T collects almost none of them.</p>
+
+  <h2 id="debt">The debt from the first article</h2>
+  <p>The <a href="../low-field-snr/">first article in this series</a> showed that the same scan, moved from 1.5&nbsp;T to 0.5&nbsp;T, loses a factor of 3.0 to 6.8 in SNR. Which end of that range applies depends on whether the patient or the coil is the main source of noise. A reasonable middle figure for 0.5&nbsp;T is 5.2.</p>
+  <p>That comparison held everything else fixed: same TR, same TE, same bandwidth, same flip angles. This article is about what happens when those are no longer held fixed. Every comparison below runs in the same direction, from the higher field (1.5&nbsp;T) down to the lower field (0.5&nbsp;T).</p>
+
+  <h2 id="t1">Shorter T1: more signal per minute</h2>
+  <p>T1 is the time constant with which magnetization recovers along the main field after an RF pulse. In most tissues T1 gets shorter as the field goes down. Rooney and colleagues measured human brain T1 from 0.2&nbsp;T to 7&nbsp;T and fitted a curve to it. Reading that curve at the two fields:</p>
+  <table>
+    <tr><th>Tissue</th><th>T1 at 1.5&nbsp;T</th><th>T1 at 0.5&nbsp;T</th><th>Change</th></tr>
+    <tr><td>White matter</td><td>681&nbsp;ms</td><td>447&nbsp;ms</td><td>34% shorter</td></tr>
+    <tr><td>Deep gray matter</td><td>998&nbsp;ms</td><td>660&nbsp;ms</td><td>34% shorter</td></tr>
+  </table>
+  <p>Cerebrospinal fluid is the exception: in the same study its T1 stayed at about 4.3&nbsp;s at every field.</p>
+  <p>Why shorter T1 helps comes from how much magnetization has recovered when the next excitation arrives. For a spin echo with a 90&deg; excitation, the recovered fraction after a time TR is:</p>
+  <p class="formula eq"><span>recovered fraction = 1 &minus; e<sup>&minus;TR/T<sub>1</sub></sup></span><span class="eqn" aria-label="Equation 1">(1)</span></p>
+  <p>There are two ways to use a shorter T1, and a protocol uses one or the other.</p>
+  <p><strong>Option A: keep TR the same and collect more signal each time.</strong> Put white matter into Equation 1 with TR = 500&nbsp;ms.</p>
+  <ul>
+    <li>At 1.5&nbsp;T (T1 = 681&nbsp;ms): recovered fraction = 0.52.</li>
+    <li>At 0.5&nbsp;T (T1 = 447&nbsp;ms): recovered fraction = 0.67.</li>
+  </ul>
+  <p>The signal from each excitation is 0.67 / 0.52 = 1.29 times larger, a gain of 29%, with no change in scan time.</p>
+  <p><strong>Option B: shorten TR and repeat more often.</strong> If TR is shortened by the same 34% that T1 fell, TR/T1 is unchanged, so Equation 1 gives the same recovered fraction as before. But the scanner now fits 1.52 times as many repetitions into each minute. Used as extra averages, 1.52 times the repetitions gives the square root of 1.52, or 1.23 times, the SNR in the same scan time.</p>
+  <p>Either way the gain is between 20% and 30% for brain tissue. Two limits apply:</p>
+  <ul>
+    <li>The gain exists only where T1 limits the signal, which means short-TR scans. A T2-weighted scan with a TR several times longer than T1 has already recovered nearly everything at 1.5&nbsp;T, so there is little left to gain.</li>
+    <li>Shorter T1 changes T1 contrast as well as signal. TR and inversion times that give a certain contrast at 1.5&nbsp;T will not give the same contrast at 0.5&nbsp;T and have to be chosen again.</li>
+  </ul>
+
+  <h2 id="t2">Longer T2 and T2*: the signal lasts longer</h2>
+  <p>T2 and T2* are the time constants with which the signal fades after excitation. T2 governs spin echoes and T2* governs gradient echoes. Both get longer as the field goes down. On a research scanner at 0.55&nbsp;T, Campbell-Washburn and colleagues measured, on average across the tissues they studied and compared with 1.5&nbsp;T:</p>
+  <table>
+    <tr><th>Time constant</th><th>Change at 0.55&nbsp;T compared with 1.5&nbsp;T</th></tr>
+    <tr><td>T1</td><td>32% shorter</td></tr>
+    <tr><td>T2</td><td>26% longer</td></tr>
+    <tr><td>T2*</td><td>40% longer</td></tr>
+  </table>
+  <p>T2* changes the most because part of it comes from small differences in the magnetic field inside the tissue, at air spaces, bone and iron deposits. Those field differences are proportional to B<sub>0</sub>, so at a third of the field they are a third as large, and the spins fall out of step more slowly.</p>
+  <p>A longer T2 helps directly whenever the echo time is long. The signal left at the echo time TE is:</p>
+  <p class="formula eq"><span>signal remaining = e<sup>&minus;TE/T<sub>2</sub></sup></span><span class="eqn" aria-label="Equation 2">(2)</span></p>
+  <p>A worked example, for a tissue whose T2 is 80&nbsp;ms at 1.5&nbsp;T and 26% longer, 101&nbsp;ms, at the lower field, imaged at TE = 100&nbsp;ms:</p>
+  <ul>
+    <li>At 1.5&nbsp;T: signal remaining = 0.29.</li>
+    <li>At the lower field: signal remaining = 0.37.</li>
+  </ul>
+  <p>That is 0.37 / 0.29 = 1.29 times the signal, a gain of 29%, from the longer T2 alone. The 80&nbsp;ms starting value is an example chosen to make the arithmetic easy to follow. The gain is larger at longer echo times and smaller at shorter ones.</p>
+  <p>The longer T2* matters in a second way, which the next section uses: the signal survives a longer readout.</p>
+
+  <h2 id="bandwidth">Lower bandwidth: the largest single gain</h2>
+  <p>This is the gain that most low-field protocols are built around, so it is worth taking in three steps.</p>
+  <p><strong>Step 1: noise depends on bandwidth.</strong> The receiver bandwidth is the range of frequencies the scanner listens to during the readout. Thermal noise is spread evenly across frequency, so a wider bandwidth lets in more of it. The noise voltage is proportional to the square root of the bandwidth, which makes SNR inversely proportional to it:</p>
+  <p class="formula eq"><span>SNR &prop; 1 / &radic;BW</span><span class="eqn" aria-label="Equation 3">(3)</span></p>
+  <p>By Equation 3, halving the bandwidth raises SNR by the square root of 2, which is 1.41. Cutting it to a third raises SNR by the square root of 3, which is 1.73.</p>
+  <p><strong>Step 2: what stops you lowering the bandwidth at 1.5&nbsp;T.</strong> If lower bandwidth is free SNR, why not always use it? Because two artifacts grow as the bandwidth falls, and both are tied to the field.</p>
+  <p>The first is chemical shift. Fat and water protons resonate at slightly different frequencies, 3.5 parts per million apart. In hertz that difference is proportional to the field:</p>
+  <p class="formula eq"><span>&Delta;f<sub>fat&ndash;water</sub> = 3.5 ppm &times; (&gamma;/2&pi;) B<sub>0</sub></span><span class="eqn" aria-label="Equation 4">(4)</span></p>
+  <p>Here &gamma;/2&pi; is 42.58&nbsp;MHz per tesla for protons. Equation 4 gives 224&nbsp;Hz at 1.5&nbsp;T and 75&nbsp;Hz at 0.5&nbsp;T. The scanner places signal along the readout direction by its frequency, so fat appears shifted from its true position. The size of that shift in pixels is the frequency difference divided by the bandwidth per pixel:</p>
+  <p class="formula eq"><span>shift in pixels = &Delta;f<sub>fat&ndash;water</sub> / (BW per pixel)</span><span class="eqn" aria-label="Equation 5">(5)</span></p>
+  <p>The second is distortion and signal loss near air and metal. The field errors that cause them are also proportional to B<sub>0</sub>, and they displace signal in the same way.</p>
+  <p><strong>Step 3: at the lower field the same artifact allows a lower bandwidth.</strong> Use Equation 5 at both fields.</p>
+  <ul>
+    <li>At 1.5&nbsp;T with 150&nbsp;Hz per pixel: shift = 224 / 150 = 1.5 pixels.</li>
+    <li>At 0.5&nbsp;T with 150&nbsp;Hz per pixel: shift = 75 / 150 = 0.5 pixels. The artifact is a third the size, so there is room to spare.</li>
+    <li>At 0.5&nbsp;T with 50&nbsp;Hz per pixel: shift = 75 / 50 = 1.5 pixels. The artifact is back to what it was at 1.5&nbsp;T.</li>
+  </ul>
+  <p>So a 0.5&nbsp;T scan can run at one third of the bandwidth of a 1.5&nbsp;T scan and show the same chemical shift. By Equation 3, one third of the bandwidth gives 1.73 times the SNR.</p>
+  <p><strong>What it costs.</strong> A lower bandwidth means a longer readout: one third of the bandwidth takes three times as long to collect each line. That has three consequences.</p>
+  <ul>
+    <li>The shortest possible TE gets longer, and in a fast spin echo so does the spacing between echoes.</li>
+    <li>The signal must survive the longer readout. This is where the longer T2* from the previous section is needed. The signal is still fading with T2* while the readout is in progress. If the readout lasts a large fraction of T2*, the samples collected at its end are much weaker than those collected at its start. The scanner then has an unevenly weighted record of the image along the readout direction, and the result is that each point in the image is smeared into its neighbors along that direction: fine detail and sharp edges soften. That smearing is the blur. At 1.5&nbsp;T a readout three times longer would run deep into the decay and blur visibly; at 0.5&nbsp;T the slower decay makes room for it.</li>
+    <li>Fewer slices fit in each TR, and the scan is more sensitive to motion during the readout.</li>
+  </ul>
+  <p>The gain is therefore largest for sequences that can afford a long readout, and it is the reason low-field protocols favor them.</p>
+
+  <h2 id="sar">Lower SAR: a limit removed</h2>
+  <p>SAR, the specific absorption rate, is the RF power deposited in the patient as heat. For the same RF pulses it is proportional to the square of the field:</p>
+  <p class="formula eq"><span>SAR &prop; B<sub>0</sub><sup>2</sup></span><span class="eqn" aria-label="Equation 6">(6)</span></p>
+  <p>By Equation 6, going from 1.5&nbsp;T to 0.5&nbsp;T divides SAR by 3 squared, which is 9.</p>
+  <p>The limits a scanner enforces come from the international standard for MR equipment, IEC 60601-2-33. The values below are as summarized by Tang and Yamamoto from the 2010 edition of that standard. They are averages over 6 minutes, in watts per kilogram of tissue (W/kg):</p>
+  <table>
+    <tr><th>Operating mode</th><th>Whole body</th><th>Head</th><th>Local, head or trunk</th><th>Local, arms and legs</th></tr>
+    <tr><td>Normal</td><td>2</td><td>3.2</td><td>10</td><td>20</td></tr>
+    <tr><td>First level controlled</td><td>4</td><td>3.2</td><td>20</td><td>40</td></tr>
+  </table>
+  <p>Normal mode is where routine scanning is done. First level controlled mode can cause physiological stress, so the patient needs medical supervision. Over any 10 seconds, SAR may not exceed twice the values in the table. Which column applies depends on the coil that transmits the RF. The head limit, 3.2&nbsp;W/kg in both modes, is for a head transmit coil. When the body coil transmits, the whole-body limit applies, together with a partial-body limit that depends on how much of the patient is inside the coil (2 to 10&nbsp;W/kg in normal mode). The two local columns are for local transmit coils, and are averaged over any 10&nbsp;g of tissue.</p>
+  <p>These limits are the same at every field strength. What changes with field is how close a given sequence comes to them.</p>
+  <p>Lower SAR does not add SNR by itself. What it does is remove a limit that shapes many 1.5&nbsp;T and 3&nbsp;T protocols. At those fields, sequences with many high-flip-angle pulses close together often have to be slowed down, or run with reduced flip angles, to stay inside the heating limits. With a ninth of the heating, that compromise is rarely needed at 0.5&nbsp;T. In practice this allows:</p>
+  <ul>
+    <li><strong>Fast spin echo with full 180&deg; refocusing pulses and long echo trains.</strong> Each echo is as large as it can be.</li>
+    <li><strong>Balanced steady-state sequences at their best flip angle.</strong> These collect signal very efficiently but are RF-intensive.</li>
+    <li><strong>Shorter RF pulses</strong>, which shorten the echo spacing and partly offset the longer readouts from the previous section.</li>
+  </ul>
+  <p>The same reduction in heating is why Campbell-Washburn and colleagues could use metallic guidewires during MRI-guided heart catheterization at 0.55&nbsp;T: the nine devices they tested heated by less than 1&nbsp;&deg;C.</p>
+
+  <h2 id="adding-up">Adding it up</h2>
+  <p>How much of the loss comes back? Two answers follow: a simple illustration, then a published calculation.</p>
+  <p><strong>An illustration.</strong> Take two of the gains above for a short-TR scan of brain tissue.</p>
+  <ol>
+    <li>Shorter T1, used as in Option B: SNR times 1.23.</li>
+    <li>One third of the bandwidth: SNR times 1.73.</li>
+  </ol>
+  <p>Gains multiply, so together they give 1.23 times 1.73, which is 2.1. Divide each raw loss from the first article by 2.1:</p>
+  <table>
+    <tr><th>Noise regime</th><th>Raw loss, 1.5&nbsp;T to 0.5&nbsp;T</th><th>After a gain of 2.1</th></tr>
+    <tr><td>Patient noise dominates</td><td>3.0</td><td>1.4</td></tr>
+    <tr><td>Mixed</td><td>5.2</td><td>2.4</td></tr>
+    <tr><td>Coil noise dominates</td><td>6.8</td><td>3.2</td></tr>
+  </table>
+  <p>This is an illustration, not a prediction for any one scan. The gains are not fully independent: a lower bandwidth lengthens the echo time, which costs some signal through Equation 2, and not every sequence can use every gain.</p>
+  <p><strong>A published calculation.</strong> Marques, Simonis and Webb did the optimization properly for gradient-echo brain imaging. Their result is stated as an exponent, so first a word on what an exponent tells you.</p>
+  <p><strong>Reading an exponent.</strong> Every scaling law in this series has the same form: SNR is proportional to B<sub>0</sub> raised to an exponent, written n here.</p>
+  <p class="formula eq"><span>SNR &prop; B<sub>0</sub><sup>n</sup></span><span class="eqn" aria-label="Equation 7">(7)</span></p>
+  <p>The exponent says how steeply SNR falls as the field goes down. With n = 1, a third of the field gives a third of the SNR. With a larger n, SNR falls faster than the field does. The three cases in the first article were n = 1 (patient noise dominates), n = 3/2 (mixed) and n = 7/4 (coil noise dominates).</p>
+  <p>To compare two fields, write Equation 7 once for each field and divide one by the other. The loss is the ratio of the two fields, raised to the exponent. From 1.5&nbsp;T to 0.5&nbsp;T the ratio is 3:</p>
+  <p class="formula eq"><span>loss = (1.5&nbsp;T / 0.5&nbsp;T)<sup>n</sup> = 3<sup>n</sup></span><span class="eqn" aria-label="Equation 8">(8)</span></p>
+  <p><strong>What they did, in three steps.</strong></p>
+  <ol>
+    <li><strong>The starting point.</strong> For the same scan run at every field, they assumed n = 3/2, the mixed case. By Equation 8 that is a loss of 3<sup>1.5</sup> = 5.2, the middle figure from the first article.</li>
+    <li><strong>Re-optimize at each field.</strong> At each field separately, they chose the TR, TE, flip angle and bandwidth that gave the best result, using the tissue T1 and T2* at that field. They did this for three kinds of image: T1-weighted, proton-density-weighted and T2*-weighted.</li>
+    <li><strong>Find the new exponent.</strong> For each optimized scan they calculated the gray-white matter contrast-to-noise per unit of scan time, then looked at how it changed with field. Each kind of image followed Equation 7 again, but with a smaller exponent than 3/2.</li>
+  </ol>
+  <p>The table puts each exponent into Equation 8. The first row is what went into the calculation. The other three rows are what came out.</p>
+  <table>
+    <tr><th>Scan</th><th>Exponent n</th><th>Loss from 1.5&nbsp;T to 0.5&nbsp;T, by Equation 8</th></tr>
+    <tr><td>Same scan at both fields (the starting point)</td><td>3/2</td><td>3<sup>1.5</sup> = 5.2</td></tr>
+    <tr><td>Re-optimized, T2*-weighted</td><td>1.04</td><td>3<sup>1.04</sup> = 3.1</td></tr>
+    <tr><td>Re-optimized, proton-density-weighted</td><td>0.92</td><td>3<sup>0.92</sup> = 2.7</td></tr>
+    <tr><td>Re-optimized, T1-weighted</td><td>0.90</td><td>3<sup>0.90</sup> = 2.7</td></tr>
+  </table>
+  <p>The exponent is smaller after re-optimizing because the gains in this article (shorter T1, longer T2*, lower bandwidth) get larger as the field goes down, and they cancel part of the loss. Nothing about the noise has changed between the first row and the others. The three results differ from each other because each kind of image benefits from those gains to a different degree.</p>
+  <p>Re-optimizing the scan recovered a factor of 1.7 to 1.9: the starting loss divided by the loss that remains, 5.2 / 3.1 = 1.7 and 5.2 / 2.7 = 1.9. That is close to the 2.1 of the illustration, and it leaves a real loss of about 3 between 1.5&nbsp;T and 0.5&nbsp;T. Low field gives back a good part of what it takes, but not all of it.</p>
+  <p>Measurement agrees in direction. On the 0.55&nbsp;T system, Campbell-Washburn and colleagues found that spiral acquisitions, which use long readouts, produced higher SNR than conventional line-by-line acquisitions.</p>
+
+  <h2 id="not-back">What low field does not give back</h2>
+  <p>The same scaling that helps in some places hurts in others. Going from 1.5&nbsp;T to 0.5&nbsp;T:</p>
+  <ul>
+    <li><strong>Fat and water are harder to separate by frequency.</strong> By Equation 4 they are only 75&nbsp;Hz apart at 0.5&nbsp;T. A frequency-selective fat-suppression pulse has to be narrower in frequency, which makes it longer in time. In Dixon imaging, fat and water take 6.7&nbsp;ms to move from in phase to opposed phase at 0.5&nbsp;T, compared with 2.2&nbsp;ms at 1.5&nbsp;T, so the echoes are spaced further apart. You can see both numbers in the <a href="../../contrast/" target="_blank" rel="noopener">Contrast Simulator</a>: choose the Dixon sequence and switch the field between 1.5&nbsp;T and 0.5&nbsp;T. It reports the fat-water shift and sets the two echo times to match.</li>
+    <li><strong>Contrast that depends on susceptibility is weaker.</strong> The field differences that shorten T2* are the signal in susceptibility-weighted and BOLD imaging. A third of the field gives a third of the effect.</li>
+    <li><strong>Parallel imaging has less to offer.</strong> Acceleration trades SNR for time, and at low field there is less SNR to trade. Marques and colleagues also expect more noise amplification from parallel imaging at low field, because the RF wavelength is longer and the coil elements' sensitivities are less distinct.</li>
+    <li><strong>Resolution usually comes down.</strong> After every gain in this article, a loss of about 3 remains for brain imaging, and part of it is normally paid in voxel size.</li>
+  </ul>
+
+  <h2 id="try-it">Try it in the simulators</h2>
+  <div class="try"><strong>Try it:</strong> the <a href="../../contrast/" target="_blank" rel="noopener">Contrast Simulator</a> lets you see the bandwidth gain and its cost. It changes tissue T1 and T2 with field and scales noise with the square root of bandwidth, as in Equation 3.
+    <ol>
+      <li>Choose <strong>FSE</strong> at <strong>1.5&nbsp;T</strong>. Set TR 500&nbsp;ms, TE eff. 30&nbsp;ms, ETL 1, NEX 1 and bandwidth 150&nbsp;Hz/px. Open the <strong>Signal &amp; SNR</strong> tab. White matter SNR is about 26 and CSF about 11.5 with the page's default geometry.</li>
+      <li>Change the field to <strong>0.5&nbsp;T</strong> and leave everything else alone. White matter falls to about 12 and CSF to about 3.8. This is the 1.5&nbsp;T protocol copied to 0.5&nbsp;T.</li>
+      <li>Now lower the <strong>bandwidth</strong> to 50&nbsp;Hz/px, one third of what it was. White matter rises to about 21 and CSF to about 6.7. Both rose by 1.73, the square root of 3, as Equation 3 says. White matter is back to about 80% of its 1.5&nbsp;T value.</li>
+      <li>See the cost. With the bandwidth still at 50&nbsp;Hz/px, try to set TE eff. to 15&nbsp;ms. The simulator reports that the echo spacing cannot be below 24&nbsp;ms at this bandwidth. The longer readout has pushed the shortest TE out.</li>
+    </ol>
+  </div>
+  <p>Two limits of the simulator to keep in mind. It uses the patient-noise law (SNR proportional to B<sub>0</sub>) at every field, the kindest of the three cases in the first article. And it does not draw the chemical-shift artifact, so it cannot show you that the fat shift at 0.5&nbsp;T and 50&nbsp;Hz/px equals the shift at 1.5&nbsp;T and 150&nbsp;Hz/px. That part you have from Equation 5.</p>
+
+  <h2 id="questions">Questions students ask</h2>
+  <p><strong>If low field gives all this back, is 0.5&nbsp;T as good as 1.5&nbsp;T?</strong><br>No. For brain imaging the published calculation leaves a loss of about 3 after re-optimizing. Low field narrows the gap; it does not close it.</p>
+  <p><strong>Why does T1 get shorter at low field?</strong><br>T1 relaxation is driven by molecular motion at the Larmor frequency. At a lower field the Larmor frequency is lower, and in tissue more of the molecular motion happens at that lower frequency, so relaxation is more efficient. Free water such as CSF is the exception because its molecules tumble far faster than the Larmor frequency at any clinical field.</p>
+  <p><strong>Does a lower bandwidth always improve the image?</strong><br>It always lowers the noise. Whether the image improves depends on the costs: more chemical shift, more distortion, a longer minimum TE and more blur if T2* is short. At low field those costs are smaller, which is the whole point.</p>
+  <p><strong>Why is the chemical shift artifact smaller at low field if fat and water are still 3.5 ppm apart?</strong><br>Because the scanner works in hertz, not ppm. 3.5 ppm of a lower frequency is fewer hertz: 75&nbsp;Hz at 0.5&nbsp;T, 224&nbsp;Hz at 1.5&nbsp;T.</p>
+  <p><strong>Is SAR ever a concern at 0.5&nbsp;T?</strong><br>It is still calculated and limited on every scan. But with a ninth of the heating of 1.5&nbsp;T for the same pulses, it is seldom the thing that shapes the protocol.</p>
+  <p><strong>Registry-style check.</strong> A scan at 0.5&nbsp;T uses a receiver bandwidth of 60&nbsp;Hz per pixel. What is the fat-water chemical shift in pixels, and what happens to it and to SNR if the bandwidth is doubled?<br><em>The shift is 75 / 60 = 1.25 pixels. Doubling the bandwidth to 120&nbsp;Hz per pixel halves it to about 0.6 pixels, and lowers SNR by the square root of 2, to 71% of its value.</em></p>
+
+  <h2 id="sources">Sources</h2>
+  <ol>
+    <li>Marques JP, Simonis FFJ, Webb AG. Low-field MRI: an MR physics perspective. <em>J Magn Reson Imaging</em> 2019;49:1528&ndash;1542. <a href="https://doi.org/10.1002/jmri.26637" target="_blank" rel="noopener">doi:10.1002/jmri.26637</a></li>
+    <li>Campbell-Washburn AE, Ramasawmy R, Restivo MC, et al. Opportunities in interventional and diagnostic imaging by using high-performance low-field-strength MRI. <em>Radiology</em> 2019;293:384&ndash;393. <a href="https://doi.org/10.1148/radiol.2019190452" target="_blank" rel="noopener">doi:10.1148/radiol.2019190452</a></li>
+    <li>Rooney WD, Johnson G, Li X, et al. Magnetic field and tissue dependencies of human brain longitudinal <sup>1</sup>H<sub>2</sub>O relaxation in vivo. <em>Magn Reson Med</em> 2007;57:308&ndash;318. <a href="https://doi.org/10.1002/mrm.21122" target="_blank" rel="noopener">doi:10.1002/mrm.21122</a></li>
+    <li>Tang M, Yamamoto T. Progress in understanding radiofrequency heating and burn injuries for safer MR imaging. <em>Magn Reson Med Sci</em> 2023;22:7&ndash;25. <a href="https://doi.org/10.2463/mrms.rev.2021-0047" target="_blank" rel="noopener">doi:10.2463/mrms.rev.2021-0047</a> (SAR limits from its Table 2)</li>
+  </ol>
+
+  <aside class="ask" aria-label="Questions and corrections">
+    <p class="ask-h">Question about this article, or spotted an error?</p>
+    <p>Send it through the contact form on davidbennettphd.com and mention &ldquo;Low field gives back&rdquo; so I know which article you mean. Questions that would help other readers are added to the article.</p>
+    <a class="ask-btn" href="https://davidbennettphd.com/#contact" target="_blank" rel="noopener">Ask a question or report an error</a>
+  </aside>
+  <div class="note">The simulators are teaching tools: the physics is real, the scanner is idealized. Real scanners and vendors differ, so treat the numbers as illustrative.</div>
+</main>
+<footer class="site-foot"><span class="site-foot-links"><a href="../../">MRI Physics Bench home</a> · <a href="../../learn/">Lessons</a></span>MRI Physics Bench is free and built by <a href="https://davidbennettphd.com" rel="author">David Bennett, PhD</a>, MRI physicist and physics educator. Visits are counted with Cloudflare Web Analytics, and Microsoft Clarity records how pages are used (clicks, scrolling; typed text is masked). <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "229a572cb7644dedbb333b9e00e8141d"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
