@@ -52,3 +52,10 @@ test("the outline and every live lesson page are counted: each loads Clarity and
     assert.match(html, /static\.cloudflareinsights\.com\/beacon\.min\.js/, file + ": Cloudflare");
   }
 });
+
+test("the outline and every live lesson page show the footer with the privacy note", () => {
+  for (const file of ["index.html", ...LIVE.map((l) => l.url + "index.html")]) {
+    const html = readFileSync(here + file, "utf8");
+    assert.match(html, /<footer class="site-foot">[^]*Microsoft Privacy Statement[^]*<\/footer>/, file);
+  }
+});
