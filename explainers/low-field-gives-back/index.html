@@ -86,7 +86,7 @@
   <p>That comparison held everything else fixed: same TR, same TE, same bandwidth, same flip angles. This article is about what happens when those are no longer held fixed. Every comparison below runs in the same direction, from the higher field (1.5&nbsp;T) down to the lower field (0.5&nbsp;T).</p>
 
   <h2 id="t1">Shorter T1: more signal per minute</h2>
-  <p>T1 is the time constant with which magnetization recovers along the main field after an RF pulse. In most tissues T1 gets shorter as the field goes down. Rooney and colleagues measured human brain T1 from 0.2&nbsp;T to 7&nbsp;T and fitted a curve to it. Reading that curve at the two fields:</p>
+  <p>T1 is the time constant for which magnetization recovers along the main field after an RF pulse. In most tissues T1 gets shorter as the field goes down. Rooney and colleagues measured human brain T1 from 0.2&nbsp;T to 7&nbsp;T and fitted a curve to it. Reading that curve at the two fields:</p>
   <table>
     <tr><th>Tissue</th><th>T1 at 1.5&nbsp;T</th><th>T1 at 0.5&nbsp;T</th><th>Change</th></tr>
     <tr><td>White matter</td><td>681&nbsp;ms</td><td>447&nbsp;ms</td><td>34% shorter</td></tr>
@@ -110,7 +110,7 @@
   </ul>
 
   <h2 id="t2">Longer T2 and T2*: the signal lasts longer</h2>
-  <p>T2 and T2* are the time constants with which the signal fades after excitation. T2 governs spin echoes and T2* governs gradient echoes. Both get longer as the field goes down. On a research scanner at 0.55&nbsp;T, Campbell-Washburn and colleagues measured, on average across the tissues they studied and compared with 1.5&nbsp;T:</p>
+  <p>T2 and T2* are the time constants for which the signal fades after excitation. T2 governs spin echoes and T2* governs gradient echoes. Both get longer as the field goes down. On a research scanner at 0.55&nbsp;T, Campbell-Washburn and colleagues measured the following changes compared with 1.5&nbsp;T, averaged across the tissues they studied:</p>
   <table>
     <tr><th>Time constant</th><th>Change at 0.55&nbsp;T compared with 1.5&nbsp;T</th></tr>
     <tr><td>T1</td><td>32% shorter</td></tr>
@@ -183,7 +183,7 @@
   </ol>
   <p>Gains multiply, so together they give 1.23 times 1.73, which is 2.1. Divide each raw loss from the first article by 2.1:</p>
   <table>
-    <tr><th>Noise regime</th><th>Raw loss, 1.5&nbsp;T to 0.5&nbsp;T</th><th>After a gain of 2.1</th></tr>
+    <tr><th>Noise regime</th><th>Raw loss, 1.5&nbsp;T to 0.5&nbsp;T</th><th>Loss remaining after dividing the raw loss by 2.1</th></tr>
     <tr><td>Patient noise dominates</td><td>3.0</td><td>1.4</td></tr>
     <tr><td>Mixed</td><td>5.2</td><td>2.4</td></tr>
     <tr><td>Coil noise dominates</td><td>6.8</td><td>3.2</td></tr>
