@@ -759,13 +759,29 @@ const PAGES = [
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
   { name: "learn-4", path: "learn/lesson-4/", plots: false, steps: [
+    ["expect", "the steps run in page order: one proton, two arrows, the connection, then the water challenge", `(() => {
+      const el = id => document.getElementById(id), shown = id => el(id).checkVisibility();
+      const tab = () => [...document.querySelectorAll("#investigate button")].findIndex((b) => b.getAttribute("aria-pressed") === "true");
+      const seen = [];
+      seen.push([tab(), shown("bench4"), shown("math4"), el("stage").textContent]);
+      el("next").click(); seen.push([tab(), shown("bench4"), shown("math4"), el("stage").textContent]);
+      el("next").click(); el("next").click(); seen.push([tab(), shown("bench4"), shown("math4"), ""]);
+      el("tryWater").click(); seen.push([tab(), shown("bench4"), shown("math4"), el("stage").textContent]);
+      const got = JSON.stringify(seen);
+      el("restart").click();
+      return got === JSON.stringify([[0, true, false, "1 · One proton"], [1, true, false, "2 · Two arrows"], [2, false, true, ""], [3, true, false, "3 · The water challenge"]]) || got;
+    })()`],
+    ["expect", "the proton's arrows are drawn at a tilt, not along the field, and the two stay parallel", `(() => {
+      const turn = id => document.querySelector("#" + id + " > g").getAttribute("transform");
+      return (turn("muArrow") === turn("jArrow") && /^rotate\\(-?[1-9]/.test(turn("muArrow"))) || turn("muArrow") + " | " + turn("jArrow");
+    })()`],
     ["expect", "the proton comparison, water challenge, RF channels and restart work", `(() => {
       const el = id => document.getElementById(id);
       const click = (id, n) => el(id).querySelectorAll("button")[n].click();
       if (el("feedback-form").hasAttribute("src") || !el("stat1").textContent.includes("0 T")) return false;
       click("field", 2);
       if (!el("stat1").textContent.includes("3 T")) return false;
-      click("investigate", 2);
+      click("investigate", 3);
       click("choice", 0);
       if (el("tuning").open || el("tuning").hidden || el("hring").style.display === "none") return false;
       el("tuning").open = true;
