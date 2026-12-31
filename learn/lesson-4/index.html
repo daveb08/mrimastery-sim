@@ -45,7 +45,9 @@ canvas{position:absolute;left:0;top:0;width:40%}
 #field button,#arrows button,#isotopes button,#choice button{flex:auto}
 #viewer #readout{display:flex;justify-content:space-between;gap:10px;padding:12px;background:#151f32;border-radius:8px;color:#e0ebff}
 #stat2{color:#73eddb;text-align:right}
-#math4{border-top:1px solid #354052;margin-top:32px;padding:28px 0 0}
+#math4{padding:6px 0 0}
+#bench4[hidden],#math4[hidden]{display:none}
+@media(min-width:901px){#investigate{grid-template-columns:repeat(4,1fr)}}
 .formula{font:italic 36px Georgia,serif;text-align:center;padding:15px;background:#101a29;border:1px solid #2d4059;border-radius:10px}
 .mu{color:#6cf7dc}.spin{color:#ffd480}
 .symbols{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:8px 22px;margin:12px 0;color:#d2dcef}
@@ -124,7 +126,21 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <div id="investigate" role="group" aria-label="Experiments">
 <button style="--accent:#6cf7dc"><strong>1 &nbsp; One proton</strong>Compare the same proton inside and outside a magnetic field.</button>
 <button style="--accent:#ffd480"><strong>2 &nbsp; Two arrows</strong>Reveal spin and magnetic moment. Which way do the arrows point?</button>
+<button style="--accent:#94c2ff"><strong>The connection</strong>Put a name to the link between spin and magnetic moment.</button>
 <button style="--accent:#c6a0ff"><strong>3 &nbsp; Challenge · Water</strong>Can we image water if its oxygen nucleus has zero spin?</button></div>
+<div id="math4" tabindex="-1" hidden>
+<small>Connecting the mathematics</small>
+<h2>How are spin and magnetic moment related?</h2>
+<p>The gold spin arrow and green magnetic moment arrow in Experiment 2 go together. Physicists use a short equation to describe their relationship. If the Greek letters look unfamiliar, that’s fine. You can follow the rest of the lesson without memorizing the equation or doing a calculation.</p>
+<div class="formula" aria-label="Magnetic moment equals the gyromagnetic ratio times spin angular momentum"><b class="mu">μ</b> = <i>γ</i> <b class="spin">J</b></div>
+<div class="symbols"><span><b class="mu">μ</b> (mu) is the magnetic moment.</span><span><b>γ</b> (gamma) is the gyromagnetic ratio.</span><span><b class="spin">J</b> is spin angular momentum.</span></div>
+<p class="note"><strong>Key concept</strong><br>A proton has a magnetic moment associated with its spin. The scanner supplies the external field. The proton brings its own magnetic moment.</p>
+<details><summary>Explore the physics · What does γ tell us?</summary>
+<p>Think of γ as the factor that connects spin angular momentum to magnetic moment for a particular type of nucleus. The bold letters represent vectors, quantities with a magnitude and a direction. Multiplying a vector by a positive number preserves its direction. That’s why the two arrows point the same way for a proton, whose γ is positive.</p>
+<p>For some other nuclei, γ is negative. The magnetic moment then points opposite to the spin angular momentum. The sign tells us about direction. The lengths of the arrows on this page are drawn for clarity because J and μ have different units.</p>
+<p>Later, we’ll use the same γ to find how quickly a magnetic moment precesses in a magnetic field. You’ll see it again in Lesson 6.</p>
+</details>
+<button class="primary" id="tryWater">Try the water challenge →</button></div>
 <div id="bench4" tabindex="-1" class="split">
 <div><div class="panel" id="viewer">
 <svg id="atom" class="art" viewBox="0 0 480 250" role="img" aria-label="Single proton">
@@ -139,8 +155,8 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <circle cx="240" cy="163" r="51" fill="#113330" stroke="#387571"/>
 <circle cx="240" cy="163" r="39" fill="url(#proton)"/>
 <path d="M225 163H255 M240 148V178" stroke="#092d38" stroke-width="6" stroke-linecap="round"/>
-<g id="jArrow" color="#ffd480"><use href="#vector" x="228" y="133"/><path stroke="currentColor" d="M210 57H185"/><text x="177" y="63" fill="currentColor" text-anchor="end">Spin J</text></g>
-<g id="muArrow" color="#6cf7dc"><use href="#vector" x="252" y="133"/><path stroke="currentColor" d="M268 57H280"/><text stroke="#060b13" stroke-width="6" paint-order="stroke" x="286" y="63" fill="currentColor" font-size="17">Magnetic Moment μ</text></g>
+<g id="jArrow" color="#ffd480"><g transform="rotate(-20 240 163)"><use href="#vector" x="228" y="133"/></g><path stroke="currentColor" d="M184 68H159"/><text x="151" y="74" fill="currentColor" text-anchor="end">Spin J</text></g>
+<g id="muArrow" color="#6cf7dc"><g transform="rotate(-20 240 163)"><use href="#vector" x="252" y="133"/></g><path stroke="currentColor" d="M225 59H233"/><text stroke="#060b13" stroke-width="6" paint-order="stroke" x="237" y="65" fill="currentColor" font-size="17">Magnetic Moment μ</text></g>
 <text id="atomLabel" x="240" y="238" text-anchor="middle">One proton</text></g>
 <g id="molecule" text-anchor="middle">
 <path d="M116 169L240 76L364 169" fill="none" stroke="#8496b2" stroke-width="22"/>
@@ -193,19 +209,6 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <p class="caption">Rings mark the nuclei contributing to each direct signal. The schematic traces illustrate the difference in frequency. Their heights and decay rates are illustrative. The model assumes pure oxygen isotopes, enough sample for detection and ideal tuning.</p>
 <div class="row"><button id="rfReset">Reset RF experiment</button><button class="primary" data-go="quiz">Quick check ↓</button></div>
 </div></details>
-<div id="math4" tabindex="-1">
-<small>Connecting the mathematics</small>
-<h2>How are spin and magnetic moment related?</h2>
-<p>The gold spin arrow and green magnetic moment arrow in Experiment 2 go together. Physicists use a short equation to describe their relationship. If the Greek letters look unfamiliar, that’s fine. You can follow the rest of the lesson without memorizing the equation or doing a calculation.</p>
-<div class="formula" aria-label="Magnetic moment equals the gyromagnetic ratio times spin angular momentum"><b class="mu">μ</b> = <i>γ</i> <b class="spin">J</b></div>
-<div class="symbols"><span><b class="mu">μ</b> (mu) is the magnetic moment.</span><span><b>γ</b> (gamma) is the gyromagnetic ratio.</span><span><b class="spin">J</b> is spin angular momentum.</span></div>
-<p class="note"><strong>Key concept</strong><br>A proton has a magnetic moment associated with its spin. The scanner supplies the external field. The proton brings its own magnetic moment.</p>
-<details><summary>Explore the physics · What does γ tell us?</summary>
-<p>Think of γ as the factor that connects spin angular momentum to magnetic moment for a particular type of nucleus. The bold letters represent vectors, quantities with a magnitude and a direction. Multiplying a vector by a positive number preserves its direction. That’s why the two arrows point the same way for a proton, whose γ is positive.</p>
-<p>For some other nuclei, γ is negative. The magnetic moment then points opposite to the spin angular momentum. The sign tells us about direction. The lengths of the arrows on this page are drawn for clarity because J and μ have different units.</p>
-<p>Later, we’ll use the same γ to find how quickly a magnetic moment precesses in a magnetic field. You’ll see it again in Lesson 6.</p>
-</details>
-<button class="primary" id="tryWater">Try the water challenge ↑</button></div>
 </section>
 <section id="quiz" tabindex="-1">
 <article><small>03 &nbsp; Quick check · 1 of 2</small><h2>What does “spin” mean for a proton?</h2>
@@ -376,6 +379,8 @@ bind('#predict button:not([data-go])',i=>{
  $('prediction').textContent=['If the moment disappeared, the proton would lose a property it carries even outside the scanner. Look for the green arrow at 0 T.','Look at the green arrow as you compare fields. Does it get shorter?','Yes. The proton carries its magnetic moment even at zero field. Look for what does change as you apply the field.'][i]
 })
 let mode=0
+// The four steps in page order. Step 3 is the mathematics; the numbered experiments are 0, 1 and 2.
+const TABS=[0,1,3,2]
 function visible(id,on){$(id).style.display=on?'':'none'}
 function report(a,b,c,d){$('stat1').textContent=a;$('stat2').textContent=b;$('result').textContent=c;$('atom').setAttribute('aria-label',d)}
 function field(i){
@@ -387,10 +392,10 @@ function field(i){
  report('Field B₀ · '+f,'Spin ½ · Magnetic moment present',[
  'Even at zero field the proton has a magnetic moment. The arrow represents that moment. Now select 1.5 T.',
  'The blue arrows show the applied field. The green arrow stays the same length. What will happen at 3 T?',
- 'Doubling the field from 1.5 T to 3 T leaves the proton’s own magnetic moment unchanged. The field can affect how the moment behaves.'][i], 'At '+f+' the proton has the same magnetic moment, shown by an upward arrow.')
+ 'Doubling the field from 1.5 T to 3 T leaves the proton’s own magnetic moment unchanged. The field can affect how the moment behaves.'][i], 'At '+f+' the proton has the same magnetic moment, shown by a tilted arrow of the same length.')
 }
 function arrows(i){
- $('next').textContent=i===2?'See the connection ↓':'Show both arrows'
+ $('next').textContent=i===2?'See the connection →':'Show both arrows'
  select('#arrows button',i)
  visible('jArrow',i!==1);visible('muArrow',i!==0)
  $('atomLabel').textContent='One proton'
@@ -424,9 +429,11 @@ function inspect(i){
 }
 function show(i){
  mode=i
+ $('math4').hidden=i!==3;$('bench4').hidden=i===3
  $("tuning").hidden=i!==2;$("tuning").open=false;resetRF()
  $('inside').hidden=true;$('why4').hidden=true;$('why4').open=false;$('caption4').hidden=false
- select('#investigate button',i)
+ select('#investigate button',TABS.indexOf(i))
+ if(i===3)return
  for(const b of ['field','arrows','choice','isotopes'])$(b).hidden=true
  $(['field','arrows','choice'][i]).hidden=false
  visible('lines',false);visible('single',i!==2);visible('molecule',i===2)
@@ -434,8 +441,8 @@ function show(i){
  $('muArrow').setAttribute('transform','translate(-12 0)')
  $('stage').textContent=['1 · One proton','2 · Two arrows','3 · The water challenge'][i]
  $('task').textContent=['Start at zero field. Change the main field B₀, measured in tesla (T). Watch the length of the green arrow.','Start with spin angular momentum. Then reveal the magnetic moment and compare both arrows.','Each water molecule in this sample has two hydrogen-1 nuclei and one oxygen-16 nucleus. Oxygen-16 has zero nuclear spin. Can conventional proton MRI detect a signal from this water sample?'][i]
- $('caption4').textContent=['The + sign indicates electric charge. Blue arrows get brighter as the field increases. Spin ½ (one-half) is the proton’s spin quantum number.','The arrows are side by side so you can see both. Compare directions only. The two quantities have different units.','The small number beside each symbol counts protons and neutrons together in that nucleus.'][i]
- $('next').textContent=['Compare the arrows →','See the connection ↓','Quick check ↓'][i]
+ $('caption4').textContent=['The green arrow is drawn at a tilt on purpose. The moment of a single proton does not have to line up with the field. The + sign indicates electric charge. Blue arrows get brighter as the field increases. Spin ½ (one-half) is the proton’s spin quantum number.','The arrows are side by side so you can see both. Compare directions only. The two quantities have different units. The tilt is arbitrary.','The small number beside each symbol counts protons and neutrons together in that nucleus.'][i]
+ $('next').textContent=['Compare the arrows →','See the connection →','Quick check ↓'][i]
  $('next').hidden=false
  if(i===0)field(0)
  if(i===1)arrows(0)
@@ -446,7 +453,7 @@ function show(i){
  }
 }
 function move(id){$(id).focus({preventScroll:true});$(id).scrollIntoView({block:'start'})}
-bind('#investigate button',i=>{show(i);if(matchMedia('(max-width:900px)').matches)move('bench4')})
+bind('#investigate button',k=>{const i=TABS[k];show(i);if(matchMedia('(max-width:900px)').matches)move(i===3?'math4':'bench4')})
 bind('#field button',field);bind('#arrows button',arrows)
 bind('#choice button',i=>{
  $('choice').hidden=true;$('isotopes').hidden=false
@@ -458,7 +465,7 @@ bind('#isotopes button',inspect)
 $('base').onclick=()=>show(mode)
 $('next').onclick=()=>{
  if(mode===0){show(1);move('bench4')}
- else if(mode===1){if(all("#arrows button")[2].getAttribute("aria-pressed")==="true")move("math4");else{arrows(2);move("bench4")}}
+ else if(mode===1){if(all("#arrows button")[2].getAttribute("aria-pressed")==="true"){show(3);move("math4")}else{arrows(2);move("bench4")}}
  else move('quiz')
 }
 $('tryWater').onclick=()=>{show(2);move('bench4')}
