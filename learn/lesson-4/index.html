@@ -89,7 +89,7 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
 <nav aria-label="Main"><a href="../lesson-3/">← Lesson 3</a><a class="site-opt" href="../">All lessons</a><a class="site-opt" href="../../#modules">Simulators</a></nav>
 </div></header>
-<main><div class="path"><strong>From Proton to Pixel</strong><span>Lesson 4 &nbsp; / &nbsp; 3–5 min</span></div>
+<main><div class="path"><strong>From Proton to Pixel</strong><span>Lesson 4 &nbsp; / &nbsp; 6–8 min</span></div>
 <h1 tabindex="-1">Nuclear Spin and Magnetic Moments</h1>
 <p class="lead">What lets a hydrogen nucleus respond to the scanner’s magnetic field?</p>
 <section class="split" id="intro">
@@ -106,7 +106,7 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <circle cx="425" cy="159" r="31" stroke="#6cf7dc" stroke-width="2" fill="none"/>
 <g font-size="23" fill="#111827" text-anchor="middle"><text x="360" y="117">O</text><text x="295" y="167">H</text><text x="425" y="167">H</text></g>
 <circle cx="550" cy="142" r="60" fill="#123033" stroke="#488986"/><circle cx="550" cy="142" r="43" fill="url(#proton)"/><path d="M533 142H567 M550 125V159" stroke="#092d38" stroke-width="6" stroke-linecap="round"/>
-<g text-anchor="middle"><text x="128" y="271">Ventricle</text><text x="360" y="271">Water</text><text x="550" y="271">Proton</text></g>
+<g text-anchor="middle"><text x="128" y="271">Brain fluid</text><text x="360" y="271">Water</text><text x="550" y="271">Proton</text></g>
 <path id="focusline" d="M72 284h112" stroke="#6cf7dc" stroke-width="4" stroke-linecap="round"/>
 </svg></div>
 <p class="caption">Simulated T2-weighted image. The diagrams show what the highlighted fluid contains at different scales.</p>
@@ -137,7 +137,7 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <p class="note"><strong>Key concept</strong><br>A proton has a magnetic moment associated with its spin. The scanner supplies the external field. The proton brings its own magnetic moment.</p>
 <details><summary>Explore the physics · What does γ tell us?</summary>
 <p>Think of γ as the factor that connects spin angular momentum to magnetic moment for a particular type of nucleus. The bold letters represent vectors, quantities with a magnitude and a direction. Multiplying a vector by a positive number preserves its direction. That’s why the two arrows point the same way for a proton, whose γ is positive.</p>
-<p>For some other nuclei, γ is negative. The magnetic moment then points opposite to the spin angular momentum. The sign tells us about direction. The lengths of the arrows on this page are drawn for clarity because J and μ have different units.</p>
+<p>For some other nuclei, γ is negative. Oxygen-17, which you’ll meet in the water challenge, is one of them. The magnetic moment then points opposite to the spin angular momentum. The sign tells us about direction. The lengths of the arrows on this page are drawn for clarity because J and μ have different units.</p>
 <p>Later, we’ll use the same γ to find how quickly a magnetic moment precesses in a magnetic field. You’ll see it again in Lesson 6.</p>
 </details>
 <button class="primary" id="tryWater">Try the water challenge →</button></div>
@@ -156,7 +156,7 @@ canvas{position:absolute;left:0;top:0;width:40%}
 <circle cx="240" cy="163" r="39" fill="url(#proton)"/>
 <path d="M225 163H255 M240 148V178" stroke="#092d38" stroke-width="6" stroke-linecap="round"/>
 <g id="jArrow" color="#ffd480"><g transform="rotate(-20 240 163)"><use href="#vector" x="228" y="133"/></g><path stroke="currentColor" d="M184 68H159"/><text x="151" y="74" fill="currentColor" text-anchor="end">Spin J</text></g>
-<g id="muArrow" color="#6cf7dc"><g transform="rotate(-20 240 163)"><use href="#vector" x="252" y="133"/></g><path stroke="currentColor" d="M225 59H233"/><text stroke="#060b13" stroke-width="6" paint-order="stroke" x="237" y="65" fill="currentColor" font-size="17">Magnetic Moment μ</text></g>
+<g id="muArrow" color="#6cf7dc"><g transform="rotate(-20 240 163)"><use href="#vector" x="252" y="133"/></g><path stroke="currentColor" d="M225 59H233"/><text stroke="#060b13" stroke-width="6" paint-order="stroke" x="237" y="65" fill="currentColor" font-size="17">Magnetic moment μ</text></g>
 <text id="atomLabel" x="240" y="238" text-anchor="middle">One proton</text></g>
 <g id="molecule" text-anchor="middle">
 <path d="M116 169L240 76L364 169" fill="none" stroke="#8496b2" stroke-width="22"/>
@@ -376,7 +376,7 @@ function trace(i){
 bind('#trail button',trace)
 bind('#predict button:not([data-go])',i=>{
  select('#predict button:not([data-go])',i)
- $('prediction').textContent=['If the moment disappeared, the proton would lose a property it carries even outside the scanner. Look for the green arrow at 0 T.','Look at the green arrow as you compare fields. Does it get shorter?','Yes. The proton carries its magnetic moment even at zero field. Look for what does change as you apply the field.'][i]
+ $('prediction').textContent=['Keep that prediction in mind. In the experiment, look for the green arrow when the field is 0 T.','Look at the green arrow as you compare fields. Does it get shorter?','Yes. The proton carries its magnetic moment even at zero field. Look for what does change as you apply the field.'][i]
 })
 let mode=0
 // The four steps in page order. Step 3 is the mathematics; the numbered experiments are 0, 1 and 2.
@@ -392,7 +392,7 @@ function field(i){
  report('Field B₀ · '+f,'Spin ½ · Magnetic moment present',[
  'Even at zero field the proton has a magnetic moment. The arrow represents that moment. Now select 1.5 T.',
  'The blue arrows show the applied field. The green arrow stays the same length. What will happen at 3 T?',
- 'Doubling the field from 1.5 T to 3 T leaves the proton’s own magnetic moment unchanged. The field can affect how the moment behaves.'][i], 'At '+f+' the proton has the same magnetic moment, shown by a tilted arrow of the same length.')
+ 'Doubling the field from 1.5 T to 3 T leaves the proton’s own magnetic moment unchanged. The field changes how the moment behaves, not its size. Lessons 5 and 6 show how.'][i], 'At '+f+' the proton has the same magnetic moment, shown by a tilted arrow of the same length.')
 }
 function arrows(i){
  $('next').textContent=i===2?'See the connection →':'Show both arrows'
