@@ -10,7 +10,7 @@ export const PARTS = [
     { n: 3, title: "Why hydrogen?", url: "lesson-3/", ask: "How do proton density and signal decay affect the strength of the MRI signal?", uses: "Signal decay curves" },
   ] },
   { title: "The origin of the MRI signal", lessons: [
-    { n: 4, title: "Nuclear spin and magnetic moments", ask: "Connect intrinsic spin to a magnetic moment. Discuss the limits of the tiny-magnet analogy.", uses: "New visualization" },
+    { n: 4, title: "Nuclear spin and magnetic moments", url: "lesson-4/", ask: "What makes a proton respond to a magnetic field? Compare the nuclei in water.", uses: "Proton and water models" },
     { n: 5, title: "Equilibrium magnetization", ask: "See how a small population imbalance produces a net magnetization along the field.", uses: "Bloch Simulator" },
     { n: 6, title: "Precession and resonance", ask: "Change the main field and predict how the proton precession frequency changes.", uses: "Bloch Simulator" },
     { n: 7, title: "RF excitation", ask: "Compare 30° and 90° pulses. Is the initial transverse signal one third as large?", uses: "Coil Fields and Bloch Simulator" },

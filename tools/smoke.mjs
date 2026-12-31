@@ -719,8 +719,8 @@ const sweepCase = (address) => [
 
 const PAGES = [
   { name: "course", path: "learn/", plots: false, steps: [
-    ["expect", "the outline lists 25 lessons, three of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
-      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/,lesson-3/"
+    ["expect", "the outline lists 25 lessons, four of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
+      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/,lesson-3/,lesson-4/"
       && document.getElementById("start").getAttribute("href") === "lesson-1/"`],
     ["expect", "every link on the outline loads", `(async () => {
       const bad = [];
@@ -758,6 +758,29 @@ const PAGES = [
       && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
+  { name: "learn-4", path: "learn/lesson-4/", plots: false, steps: [
+    ["expect", "the proton comparison, water challenge, RF channels and restart work", `(() => {
+      const el = id => document.getElementById(id);
+      const click = (id, n) => el(id).querySelectorAll("button")[n].click();
+      if (el("feedback-form").hasAttribute("src") || !el("stat1").textContent.includes("0 T")) return false;
+      click("field", 2);
+      if (!el("stat1").textContent.includes("3 T")) return false;
+      click("investigate", 2);
+      click("choice", 0);
+      if (el("tuning").open || el("tuning").hidden || el("hring").style.display === "none") return false;
+      el("tuning").open = true;
+      for (let sample = 0; sample < 2; sample++) {
+        click("samplePick", sample);
+        for (let channel = 0; channel < 3; channel++) {
+          click("channelPick", channel);
+          if (el("hydLine").querySelector("b").textContent !== (channel === 1 ? "Off" : "Signal")) return false;
+          if (el("oxyLine").querySelector("b").textContent !== (!channel ? "Off" : sample ? "Signal" : "No signal")) return false;
+        }
+      }
+      el("restart").click();
+      return el("tuning").hidden && !el("tuning").open && el("stat1").textContent.includes("0 T");
+    })()`],
+  ] },
   { name: "learn-3", path: "learn/lesson-3/", plots: false, steps: [
     ["expect", "the brain slice is drawn: bright fluid in the ventricles, black outside the head", `(() => {
       const c = document.querySelector("#diagram canvas").getContext("2d"), v = (x, y) => c.getImageData(x, y, 1, 1).data[0];
