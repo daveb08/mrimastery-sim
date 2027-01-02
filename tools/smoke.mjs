@@ -719,8 +719,8 @@ const sweepCase = (address) => [
 
 const PAGES = [
   { name: "course", path: "learn/", plots: false, steps: [
-    ["expect", "the outline lists 25 lessons, four of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
-      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/,lesson-3/,lesson-4/"
+    ["expect", "the outline lists 25 lessons, five of them live, and starts at Lesson 1", `document.querySelectorAll("main li").length === 25
+      && [...document.querySelectorAll("li.live a.t")].map((a) => a.getAttribute("href")).join() === "lesson-1/,lesson-2/,lesson-3/,lesson-4/,lesson-5/"
       && document.getElementById("start").getAttribute("href") === "lesson-1/"`],
     ["expect", "every link on the outline loads", `(async () => {
       const bad = [];
@@ -758,6 +758,26 @@ const PAGES = [
       && new URL(document.getElementById('feedback-link').href).searchParams.get('entry.356725798') === 'Lesson 1 - The MRI Image'`],
     ["click","repeat"], ["expect","replay","!document.getElementById('predict').hidden && document.getElementById('feedback').hidden"]
   ]},
+  { name: "learn-5", path: "learn/lesson-5/", plots: false, steps: [
+    ["expect", "net magnetization, optional energy levels, reversal and restart", `(() => {
+      const el = id => document.getElementById(id);
+      const click = (id, n) => el(id).querySelectorAll("button")[n].click();
+      if (el("deep").open || el("feedback-form").hasAttribute("src") || el("countUp").textContent !== "1,000,000") return false;
+      click("controls", 2);
+      if (el("excess").querySelectorAll("use").length !== 20 || el("deep").open) return false;
+      el("deep").open = true;
+      click("deepControls", 1);
+      if (el("excess").querySelectorAll("use").length !== 10) return false;
+      click("investigate", 2);
+      click("guess", 1);
+      if (el("countDown").textContent !== "1,000,010" || !el("result").textContent.includes("Exactly")) return false;
+      click("quiz", 1);
+      click("quiz", 6);
+      if (![...el("quiz").querySelectorAll("p")].every(p => p.textContent.includes("Exactly"))) return false;
+      el("restart").click();
+      return !el("deep").open && el("ask").hidden && el("countUp").textContent === "1,000,000" && el("excess").querySelectorAll("use").length === 0;
+    })()`],
+  ] },
   { name: "learn-4", path: "learn/lesson-4/", plots: false, steps: [
     ["expect", "the steps run in page order: one proton, two arrows, the connection, then the water challenge", `(() => {
       const el = id => document.getElementById(id), shown = id => el(id).checkVisibility();
