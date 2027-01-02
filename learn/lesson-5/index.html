@@ -15,9 +15,9 @@ svg.art{display:block;width:100%;font:650 16px Manrope,Arial,sans-serif;fill:#d5
 #experiment .split{align-items:start;grid-template-columns:1.15fr 1fr}
 #experiment .panel{padding:10px}
 #investigate button{min-height:95px}
-#controls,#view{display:flex;gap:7px}
-#controls button,#view button{flex:auto;padding:8px 10px}
-#controls button[aria-pressed=true],#view button[aria-pressed=true]{color:#a4d5ff;background:#142f54;border-color:#86beff}
+:is(#controls,#deepControls),#view{display:flex;gap:7px}
+:is(#controls,#deepControls) button,#view button{flex:auto;padding:8px 10px}
+:is(#controls,#deepControls) button[aria-pressed=true],#view button[aria-pressed=true]{color:#a4d5ff;background:#142f54;border-color:#86beff}
 #readout,.pop{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;font-size:15px}
 #readout{background:#151f32;border-radius:7px}
 #gap,.teal{color:#6cf7dc}.gold{color:#ffd480}
@@ -34,8 +34,8 @@ summary{font-weight:700;color:#aacdff}
 #intro .caption{font-size:14px}
 .formula{padding:15px;text-align:center;color:#f1f7ff;background:#101a29;border-radius:10px;font-size:19px}
 #plot{max-height:355px}
-@media(max-width:900px){#intro,#experiment .split,#quiz .answers{grid-template-columns:1fr}#intro{gap:14px}#predict{margin:0}#experiment .panel{padding:5px}#readout,.pop{font-size:14px;padding:9px}#controls button,#view button{font-size:14px;padding:8px}#investigate button{min-height:0}#quiz button{margin:4px 0}#trace .art{font-size:21px}#experiment .split{gap:0}#controls{margin-top:9px}}
-</style></head><body>
+@media(max-width:900px){#intro,#experiment .split,#quiz .answers{grid-template-columns:1fr}#intro{gap:14px}#predict{margin:0}#experiment .panel{padding:5px}#readout,.pop{font-size:14px;padding:9px}:is(#controls,#deepControls) button,#view button{font-size:14px;padding:8px}#investigate button{min-height:0}#quiz button{margin:4px 0}#trace .art{font-size:21px}#experiment .split{gap:0}:is(#controls,#deepControls){margin-top:9px}}
+#deepControls{margin-bottom:12px}#deep summary{cursor:pointer}#deep .split{margin-top:18px}.pop{padding-inline:6px}</style></head><body>
 <header class="site-top"><div class="site-top-in">
 <a class="site-brand" href="../../"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M4 26 L20 26 L32 6" fill="none" stroke="#4D8DFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 26 L20 4" fill="none" stroke="#C4CCDA" stroke-width="2.1" stroke-linecap="round"/></svg>MRI Physics Bench <small>by David Bennett, Ph.D.</small></a>
 <nav aria-label="Main"><a href="../lesson-4/">← Lesson 4</a><a class="site-opt" href="../">All lessons</a><a class="site-opt" href="../../#modules">Simulators</a></nav>
@@ -67,14 +67,34 @@ summary{font-weight:700;color:#aacdff}
 <p id="prediction" role="status" class="note"></p><button data-go="experiment" class="primary">Test your prediction ↓</button></div></section>
 <section id="experiment" tabindex="-1"><small>02 &nbsp; Virtual experiment</small>
 <h2>How much survives cancellation?</h2>
-<p>Imagine measuring each proton’s magnetic moment along a vertical axis. For a spin-½ proton, there are two possible results, which we’ll call <strong class="teal">up ↑</strong> and <strong class="gold">down ↓</strong>. These are measurements along one axis. The opening sketch uses arrows pointing in many directions to illustrate how vectors add.</p>
-<p>In a field, the state that contributes <strong>along B₀</strong> has lower energy. At equilibrium, slightly more protons occupy that state. At body temperature, thermal energy is much larger than the gap between the two levels, so the preference is tiny.</p>
+<p>Look at the arrows in the voxel again. Imagine adding just the part of each arrow that points up or down. Equal amounts cancel. If a little more points up, the sum points up too.</p>
+<p>We’ll use a sample of two million protons. The two counts below tell us how much each direction contributes on average, expressed in proton units. Start at zero field and watch the last few digits as you change B₀.</p>
 <p class="note"><strong>Key concept</strong><br>Add the magnetic moments in a voxel as vectors and divide by the voxel’s volume. The result is <strong>magnetization</strong>. At equilibrium, the average sideways contributions cancel. A small contribution remains along the main field. We call this equilibrium magnetization, <strong>M₀</strong>.</p>
-<div id="investigate"><button style="--accent:#6cf7dc"><strong>1 &nbsp; Apply a 1.5 T field</strong>Which energy level moves lower? Compare the two populations.</button>
-<button style="--accent:#ffd480"><strong>2 &nbsp; Double the field</strong>Compare 1.5 T with 3 T. Does the population difference double too?</button>
-<button style="--accent:#c6a0ff"><strong>3 &nbsp; Reverse the field</strong>Predict which state will have more protons after equilibrium returns.</button></div>
+<div id="investigate"><button style="--accent:#6cf7dc"><strong>1 &nbsp; Apply a 1.5 T field</strong>Which direction gains a slight advantage? Subtract the two counts.</button>
+<button style="--accent:#ffd480"><strong>2 &nbsp; Double the field</strong>Compare 1.5 T with 3 T. Does the difference between the counts double too?</button>
+<button style="--accent:#c6a0ff"><strong>3 &nbsp; Reverse the field</strong>Which way will M₀ point once the sample settles?</button></div>
 <div class="split" id="lab" tabindex="-1"><div>
-<div class="panel"><svg class="art" viewBox="0 0 464 272" id="plot" role="img" aria-label="Two possible states at equal energy">
+<div class="panel"><svg class="art" viewBox="0 0 420 282" role="img" aria-labelledby="chartTitle">
+<text id="chartTitle" x="210" y="28" text-anchor="middle">What remains after cancellation?</text>
+<g stroke="#314358" stroke-dasharray="4 4"><path d="M86 62H392M86 108H392M86 200H392M86 246H392"/></g>
+<path stroke="#8d9db7" d="M86 154H392"/>
+<g text-anchor="end"><text x="76" y="68">20 ↑</text><text x="76" y="114">10 ↑</text><text x="76" y="160">0</text><text x="76" y="206">10 ↓</text><text x="76" y="252">20 ↓</text></g>
+<g id="excess"></g></svg></div>
+<p class="caption">Each arrow represents one proton’s worth of net contribution. We’ve left out all the contributions that cancel. All two million protons still contribute to the average.</p></div>
+<div>
+<div id="controls"><button>0 T</button><button>1.5 T ↑</button><button>3 T ↑</button><button>3 T ↓</button></div>
+<h3 id="stage"></h3>
+<p class="caption">2,000,000 protons at 37 °C · Expected counts, rounded</p>
+<div class="pop teal"><span>↑ Upward contribution</span><b id="countUp"></b></div>
+<div class="pop gold"><span>↓ Downward contribution</span><b id="countDown"></b></div>
+<div id="net" role="status"><svg width="40" height="82" viewBox="0 0 40 100" style="float:right" aria-hidden="true"><path d="M2 50H38" stroke="#6d8cac"/><g id="netArrow"></g></svg><strong id="balance"></strong><p id="sub"></p></div>
+<div id="ask" hidden><p>Right now the field points up. Reverse it at 3 T and wait for equilibrium. Which way will M₀ point?</p><div class="row" id="guess"><button>Up ↑</button><button>Down ↓</button><button>No net magnetization</button></div></div>
+<p id="result" class="note" role="status"></p><div class="row"><button id="base">Reset to zero field</button><button class="primary" data-go="quiz">Quick check ↓</button></div>
+</div></div>
+
+<details id="deep"><summary>Explore the physics · Why does the field favor one direction? (optional)</summary>
+<p>You can go straight to the quick checks. If you’re curious about the tiny imbalance, try the same experiment with a quantum mechanical picture.</p>
+<div class="split"><div><div id="deepControls" aria-label="Change the field in both views"><button>0 T</button><button>1.5 T ↑</button><button>3 T ↑</button><button>3 T ↓</button></div><div class="panel"><svg class="art" viewBox="0 0 464 272" id="plot" role="img" aria-label="Two possible states at equal energy">
 <defs><g id="up"><path d="M0 18V-11" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M-9 -6L0 -22L9 -6Z" fill="currentColor"/></g></defs>
 <g text-anchor="middle"><text x="56" y="24">Field B₀</text><text x="280" y="24">Proton energy</text></g>
 <path d="M111 8V257 M134 135H449" stroke="#39485f" stroke-dasharray="4 4"/>
@@ -86,28 +106,18 @@ summary{font-weight:700;color:#aacdff}
 <path id="bracket" fill="none" stroke="#c2cfea" stroke-width="2"/><text x="418" y="141" id="gaplabel" text-anchor="middle">Gap</text>
 </svg><div id="readout"><span>Proton spin <b>½</b></span><span>Energy gap <b id="gap">0</b></span></div></div>
 
-<p class="caption">The blue arrow shows the main field. The height of each line shows energy. The gap at 1.5 T sets the scale. The two short arrows keep the same length because the proton’s magnetic moment stays the same.</p></div>
-<div>
-<div id="controls"><button>0 T</button><button>1.5 T ↑</button><button>3 T ↑</button><button>3 T ↓</button></div>
-<h3 id="stage"></h3>
-<p class="caption">2,000,000 protons at 37 °C · Expected counts, rounded</p>
-<div class="pop teal"><span>↑ Up state</span><b id="countUp"></b></div>
-<div class="pop gold"><span>↓ Down state</span><b id="countDown"></b></div>
-<div id="net" role="status"><svg width="40" height="82" viewBox="0 0 40 100" style="float:right" aria-hidden="true"><path d="M2 50H38" stroke="#6d8cac"/><g id="netArrow"></g></svg><strong id="balance"></strong><p id="sub"></p></div>
-<div id="ask" hidden><p>Right now the field points up. Reverse it at 3 T and wait for equilibrium. Which state will have more protons?</p><div class="row" id="guess"><button>Up ↑</button><button>Down ↓</button><button>Equal</button></div></div>
-<p id="result" class="note" role="status"></p><div class="row"><button id="base">Reset to zero field</button><button class="primary" data-go="quiz">Quick check ↓</button></div>
-</div></div>
-
-<details><summary>Explore the Physics · Where do the numbers come from?</summary>
-<p>Think of the two populations as votes in opposite directions. At 3 T, about 1,000,010 vote up and 999,990 vote down. The difference is 20 votes. That’s equivalent to 10 extra contributions per million. All the protons are part of the average.</p>
+<p class="caption">The blue arrow shows the main field. The height of each line shows energy. The gap at 1.5 T sets the scale. The two short arrows keep the same length because the proton’s magnetic moment stays the same.</p></div><div><h3>Two energy levels</h3><p>Imagine measuring each proton’s magnetic moment along a vertical axis. For a spin-½ proton, there are two possible results, which we’ll call <strong class="teal">up ↑</strong> and <strong class="gold">down ↓</strong>. These are measurements along one axis. The opening sketch uses arrows pointing in many directions to illustrate how vectors add.</p>
+<p>In a field, the state that contributes <strong>along B₀</strong> has lower energy. At equilibrium, slightly more protons occupy that state. At body temperature, thermal energy is much larger than the gap between the two levels, so the preference is tiny.</p>
+<p class="note" id="why" role="status"></p></div></div>
+<details><summary>Go further · Calculate the imbalance</summary>
 <p>For a fixed volume and proton density, the population difference tells us how M₀ changes. If you’re curious about the calculation, the Boltzmann distribution gives this ratio for a proton in a nonzero field.</p>
 <div class="formula"><i>N</i><sub>lower</sub> / <i>N</i><sub>higher</sub> = exp(ΔE / kT)</div>
 <p>ΔE is the energy gap, k is Boltzmann’s constant and T is the absolute temperature in kelvin. Here, 37 °C is 310.15 K. The gap is ΔE = ℏγ|B₀|. Remember γ from Lesson 4? It links angular momentum to magnetic moment. ℏ is the reduced Planck constant.</p>
-<p>You don’t need to memorize these equations. At clinical field strengths and a fixed body temperature, doubling the field approximately doubles both the population difference and M₀.</p></details>
+<p>You don’t need to memorize these equations. At clinical field strengths and a fixed body temperature, doubling the field approximately doubles both the population difference and M₀.</p></details></details>
 </section>
-<section id="quiz" tabindex="-1"><article><small>03 &nbsp; Quick check · 1 of 2</small><h2>How can a voxel have a net magnetic moment when almost all contributions cancel?</h2><div class="answers"><button>Every proton points along B₀.</button><button>A small excess favors the lower-energy state.</button><button>The field makes individual magnetic moments larger.</button><button>The higher-energy state is empty.</button></div><p class="note" role="status"></p></article>
+<section id="quiz" tabindex="-1"><article><small>03 &nbsp; Quick check · 1 of 2</small><h2>How can a voxel have a net magnetic moment when almost all contributions cancel?</h2><div class="answers"><button>Every proton points along B₀.</button><button>Contributions along the field slightly outweigh those against it.</button><button>The field makes individual magnetic moments larger.</button><button>Only the sideways contributions add together.</button></div><p class="note" role="status"></p></article>
 <article><small>Quick check · 2 of 2</small><h2>The field points down at 3 T. After equilibrium returns, which way does the net magnetization point?</h2><div class="answers"><button>Up, because the original field pointed up.</button><button>Sideways, perpendicular to the field.</button><button>Down, along the new field.</button><button>It vanishes because the strength stayed the same.</button></div><p class="note" role="status"></p></article></section>
-<section id="recap"><small>Lesson 5 &nbsp; / &nbsp; Review</small><h2>What have you learned?</h2><dl><div><dt>One voxel, many moments</dt><dd>Magnetization is the vector sum of magnetic moments per unit volume.</dd></div><div><dt>A small imbalance</dt><dd>At 3 T and 37 °C the lower-energy population exceeds the higher by about 10 per million.</dd></div><div><dt>Equilibrium magnetization</dt><dd>In a nonzero field, M₀ points along B₀. The average transverse (sideways) magnetization is zero.</dd></div></dl>
+<section id="recap"><small>Lesson 5 &nbsp; / &nbsp; Review</small><h2>What have you learned?</h2><dl><div><dt>One voxel, many moments</dt><dd>Magnetization is the vector sum of magnetic moments per unit volume.</dd></div><div><dt>A small imbalance</dt><dd>At 3 T and 37 °C about 10 extra contributions per million point along the field.</dd></div><div><dt>Equilibrium magnetization</dt><dd>In a nonzero field, M₀ points along B₀. The average transverse (sideways) magnetization is zero.</dd></div></dl>
 <small>Something to think about</small><h3>If we tip the magnetization away from the field, which way will it move? How fast?</h3>
 <p>Next in Lesson 6 · Precession and Resonance</p><div class="row"><button data-go="experiment">Compare again ↑</button><button id="restart">Restart lesson</button><a href="../lesson-4/">Return to Lesson 4</a></div></section>
 <details><summary>About this lesson</summary><p>Adapted from David Bennett’s graduate MRI physics notes on the magnetization vector at the University of Massachusetts Lowell. The tumbling-compass analogy follows Lars G. Hanson’s introductory materials. Further reading includes Hanson, “Is quantum mechanics necessary for understanding magnetic resonance?” (2008).</p>
@@ -274,30 +284,34 @@ function show(i,challenge=false){
  $('gap').textContent=['0','1 × reference','2 × reference','2 × reference'][i]
  $('stage').textContent=challenge?'3 · Predict before reversing':['Baseline · Zero field','1 · Field pointing up','2 · Twice the field strength','3 · Field pointing down'][i]
 
+ select('#deepControls button',i)
  $('ask').hidden=!challenge
  const n=2000000
  const polarization=Math.tanh(6.62607015e-34*42.577478461e6*B/(2*1.380649e-23*310.15))
  const up=Math.round(n*(1+polarization)/2),down=n-up,extra=Math.abs(up-down)
  const direction=B>0?'up':'down'
+ $('excess').innerHTML=B?Array.from({length:extra},(_,k)=>'<use href="#needle" color="'+(B>0?'#6cf7dc':'#ffd480')+'" transform="translate('+(104+k%10*30)+' '+(154-Math.sign(B)*(23+46*Math.floor(k/10)))+') rotate('+(-90*Math.sign(B))+')"/>').join(''):'<text x="239" y="137" text-anchor="middle">Complete cancellation</text>'
+ $('why').textContent=B?'At '+Math.abs(B)+' T with the field pointing '+direction+', the '+direction+' state has lower energy. It has about '+extra+' more protons on average in this sample.':'At zero field the two energies are equal. Try 1.5 T, then 3 T. Watch the gap between the lines.'
  $('countUp').textContent=up.toLocaleString('en-US')
  $('countDown').textContent=down.toLocaleString('en-US')
- $('balance').textContent=B?extra+' more '+direction+' '+(B>0?'↑':'↓'):'Both populations are equal'
+ $('balance').textContent=B?extra+' more '+direction+' '+(B>0?'↑':'↓'):'Both contributions are equal'
  $('sub').textContent=B?'About '+extra/2+' extra per million. M₀ points '+direction+'.':'The average magnetization is zero.'
  $('netArrow').innerHTML=B?'<path stroke="#91c2ff" stroke-width="5" d="M20 50V'+(50-22*B/1.5+11*Math.sign(B))+'"/><path fill="#91c2ff" d="M11 0L20 -11L29 0Z" transform="translate(0 '+(50-22*B/1.5+11*Math.sign(B))+') scale(1 '+Math.sign(B)+')"/>':'<circle cx="20" cy="50" r="4" fill="#91c2ff"/>'
  $('plot').setAttribute('aria-label',B?'Field points '+direction+'. The '+direction+' state has lower energy. Energy gap '+gap+' times the reference.':'Zero field. The two states have equal energy.')
  $('result').textContent=challenge?'Make your prediction above to reverse the field.':[
- 'Neither state is favored. Select 1.5 T ↑ to see what changes.',
- 'The up state has lower energy. Five above a million and five below give a difference of ten. Try 3 T ↑.',
- 'The energy gap doubled. The excess grew from about 10 to 20. The arrow beside the counts shows how much the net magnetization grew.',
- 'The down state now has lower energy. M₀ reverses direction, but its magnitude stays the same as at 3 T pointing up.'][i]
+ 'Both directions contribute equally. Select 1.5 T ↑ to see what changes.',
+ 'Five above a million and five below give a difference of ten. Try 3 T ↑.',
+ 'At 1.5 T, 10 upward contributions remained. At 3 T, 20 remain. M₀ is about twice as large.',
+ 'M₀ reverses direction, but its magnitude stays the same as at 3 T pointing up.'][i]
 }
+bind('#deepControls button',i=>show(i))
 bind('#controls button',i=>show(i))
 bind('#investigate button',i=>{show(i===2?2:i+1,i===2);if(matchMedia('(max-width:900px)').matches)$('lab').scrollIntoView()})
-bind('#guess button',i=>{show(3);$('result').textContent=(i===1?'Exactly. ':i===2?'The gap is still present. ':'The up state now has higher energy. ')+$('result').textContent;$('lab').focus({preventScroll:true});if(innerWidth<900)$('lab').scrollIntoView()})
+bind('#guess button',i=>{show(3);$('result').textContent=(i===1?'Exactly. ':i===2?'The field still has the same strength. ':'The field now points down. ')+$('result').textContent;$('lab').focus({preventScroll:true});if(innerWidth<900)$('lab').scrollIntoView()})
 $('base').onclick=()=>show(0)
 const replies=[
- ['Compare the two counts. Both are close to a million.','Exactly. The small difference is enough to produce a net magnetic moment.','The individual moments stay the same size. Which population changes?','Thermal energy keeps both states populated.'],
- ['We’re asking about the new equilibrium, after the field has reversed.','At equilibrium the sideways components cancel on average.','Exactly. At equilibrium the net magnetization follows the new field direction.','The two states still have different energies. Which is lower now?']]
+ ['Compare the two counts. Both are close to a million.','Exactly. The small difference is enough to produce a net magnetic moment.','The individual moments stay the same size. How do the two counts compare?','The sideways contributions cancel on average.'],
+ ['We’re asking about the new equilibrium, after the field has reversed.','At equilibrium the sideways components cancel on average.','Exactly. At equilibrium the net magnetization follows the new field direction.','The field is still 3 T. Which direction does it favor now?']]
 all('#quiz article').forEach((a,j)=>{const s='#quiz article:nth-child('+(j+1)+') button';bind(s,i=>{select(s,i);a.querySelector('p').textContent=replies[j][i]})})
 all('[data-go]').forEach(b=>b.onclick=()=>{const t=$(b.dataset.go);t.focus({preventScroll:true});t.scrollIntoView()})
 
